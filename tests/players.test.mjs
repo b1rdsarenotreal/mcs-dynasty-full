@@ -103,7 +103,7 @@ const s2 = startNextSeason(L), i1 = playerIndex(s), i2 = playerIndex(s2);
 let stayed = 0;
 for (const [id, { p }] of i1) { const n = i2.get(id)?.p; if (p.cls === 4) assert.ok(!n, 'seniors leave'); else if (n) { stayed++; assert.equal(n.cls, p.cls + 1); assert.equal(n.name, p.name); } }
 assert.ok(stayed > 700, `${stayed} players came back`);
-for (const [school, ros] of Object.entries(s2.rosters)) { assert.equal(ros.players.length, 25, school); assert.equal(new Set(ros.players.map(p => p.num)).size, 25, `${school} numbers`); }
+for (const [school, ros] of Object.entries(s2.rosters)) { assert.ok(ros.players.length >= 25 && ros.players.length <= 27, `${school}: ${ros.players.length} players`); assert.equal(new Set(ros.players.map(p => p.num)).size, ros.players.length, `${school} numbers`); }
 
 // New teams get a roster; a renamed team keeps its players.
 const lib = libraryTeams(L, s2.teams); assert.ok(lib.some(t => t.school === 'Auburn') && !lib.some(t => t.school === 'Texas'));

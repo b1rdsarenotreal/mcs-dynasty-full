@@ -1,0 +1,93 @@
+// The player-driven offseason. Run with `node tests/offseason.test.mjs`
+import assert from 'node:assert/strict';
+import { newLeague, currentSeason, simGames, beginOffseason, syncOffseason, startNextSeason, addTeam, draftRemoveTeam, hireCoach, migrateLeague, afterChange } from '../js/league.js';
+import { overall, current, rosterLevels, isPitcher, playerIndex, refreshTeam } from '../js/roster.js';
+import { slim } from '../js/store.js';
+
+const L = newLeague(), s = currentSeason(L), K = ['off', 'pit', 'def'];
+simGames(s, () => true, { autoLock: true });
+const d = beginOffseason(L);
+let plan = syncOffseason(L);
+const snap = p => JSON.stringify([p.rosters, p.levels, p.entries.map(e => [e.id, e.to])]);
+assert.equal(snap(syncOffseason(L)), snap(plan), 'working it out again changes nothing');
+
+// Ratings come only from the players.
+const check = (rosters, teams) => { for (const [k, ros] of Object.entries(rosters)) { const lv = rosterLevels(ros); for (const x of K) assert.equal(teams[k][x], Math.min(99, Math.max(40, Math.round(lv[x]))), `${k} ${x} is its roster's level`); assert.ok(ros.players.length >= 25 && ros.players.length <= 27, `${k} has ${ros.players.length}`); assert.ok(ros.players.filter(isPitcher).length >= 8); } };
+check(plan.rosters, d.teams);
+const all = Object.values(plan.rosters).flatMap(r => r.players);
+assert.equal(new Set(all.map(p => p.id)).size, all.length, 'nobody is on two teams');
+assert.equal(new Set(all.map(p => p.name)).size, all.length, 'every name is different');
+
+// Seniors leave; the portal moves the same people, with their classes and names.
+const was = new Map(Object.entries(s.rosters).flatMap(([k, r]) => r.players.map(p => [p.id, { k, p }])));
+for (const { p } of was.values()) if (p.cls === 4) assert.ok(!all.some(q => q.id === p.id), 'a senior graduated');
+const moved = plan.entries.filter(e => e.to);
+assert.ok(moved.length > 40 && moved.length < 140, `${moved.length} transfers`);
+for (const e of moved) { const q = plan.rosters[e.to].players.find(p => p.id === e.id); assert.ok(q && q.name === was.get(e.id).p.name && q.cls === was.get(e.id).p.cls + 1 && q.from === e.from); assert.ok(!plan.rosters[e.from].players.some(p => p.id === e.id)); }
+const into = {}; for (const e of moved) into[e.to] = (into[e.to] || 0) + 1;
+assert.ok(Object.values(into).every(n => n <= 3) && Object.keys(into).length > 25, 'transfers spread out');
+
+// Development is realistic: most change a little, a few a lot, and both ways.
+const ch = Object.values(plan.changes).map(c => c.to - c.from).sort((a, b) => a - b), q = p => ch[Math.floor(p * ch.length)];
+assert.ok(q(0.5) >= 1 && q(0.5) <= 4, `median change ${q(0.5)}`);
+assert.ok(q(0.05) >= -7 && q(0.05) <= -1 && q(0.95) <= 10 && q(0.95) >= 5, `5% ${q(0.05)}, 95% ${q(0.95)}`);
+assert.ok(ch[0] >= -16 && ch[ch.length - 1] <= 16, `extremes ${ch[0]} to ${ch[ch.length - 1]}`);
+
+// Results count: teams that beat expectations develop at least as well as
+// teams that fell short.
+{ const o = t => 0.4 * t.off + 0.4 * t.pit + 0.2 * t.def, by = Object.values(s.teams).map(t => [o(t) - o(t.base), plan.note[t.school].parts.development]).sort((a, b) => a[0] - b[0]);
+  const m = l => l.reduce((n, x) => n + x[1], 0) / l.length; assert.ok(m(by.slice(-15)) > m(by.slice(0, 15)) - 0.4, `over ${m(by.slice(-15)).toFixed(1)}, under ${m(by.slice(0, 15)).toFixed(1)}`); }
+
+// Recruits: named people with stars and hometowns; better programs sign better ones.
+assert.ok(d.pool.every(p => p.name && p.home && p.stars >= 2 && p.pot >= overall(p) && p.cls === 1));
+const avg = l => l.reduce((a, b) => a + b, 0) / l.length, starOf = n => avg(d.pool.filter(p => p.stars === n).map(overall));
+assert.ok(starOf(5) > starOf(4) && starOf(4) > starOf(3) && starOf(3) > starOf(2));
+const order = Object.values(d.teams).sort((a, b) => b.dev.prestige - a.dev.prestige).map(t => t.school), rk = l => avg(l.map(k => plan.classes[k].rank));
+assert.ok(rk(order.slice(0, 12)) < rk(order.slice(-12)) - 6, 'big programs recruit better');
+assert.ok(d.pool.filter(p => p.stars >= 4).some(p => overall(p) < overall(d.pool.find(x => x.stars === 3))), 'scouts miss sometimes');
+
+// The commissioner's calls.
+const e0 = moved[0], star = d.pool[0], weak = order.filter(k => k !== 'Bemidji State' && k !== e0.from).pop(), before = { ...d.teams[weak] };
+d.calls.portal[e0.id] = ''; d.calls.sign[star.id] = weak;
+const mover = plan.rosters.Texas.players.find(p => plan.changes[p.id] && !p.from && p.id !== e0.id); d.calls.portal[mover.id] = 'Iowa';
+plan = syncOffseason(L);
+assert.ok(plan.rosters[e0.from].players.some(p => p.id === e0.id), 'he stays'); assert.ok(plan.rosters[weak].players.some(p => p.id === star.id), 'the top recruit signs where he was sent');
+assert.ok(plan.rosters.Iowa.players.some(p => p.id === mover.id && p.from === 'Texas'));
+check(plan.rosters, d.teams);
+assert.ok(K.some(k => d.teams[weak][k] >= before[k]));
+
+// Coaches matter: the same roster develops better under a better coach.
+{ const t = d.teams[weak], id = t.coachId, dev = () => avg(Object.keys(plan.changes).filter(i => was.get(i).k === weak).map(i => plan.changes[i].to));
+  const a = dev(); t.dev.coach0 = null; hireCoach(d.teams, weak, null); plan = syncOffseason(L); const b = dev();
+  assert.ok(d.teams[weak].dev.coach < 0); hireCoach(d.teams, weak, id); t.dev.coach0 = id; plan = syncOffseason(L); assert.equal(dev(), a); assert.notEqual(a, b); }
+
+// A new school brings its own roster at the ratings it was given; a school
+// that leaves sends its players to the portal.
+addTeam(L, d.teams, { school: 'Auburn', conference: 'Sun Belt', coachName: 'New Guy', off: 74, pit: 61, def: 68 }); const sent = plan.rosters.UCLA.players.find(p => plan.changes[p.id] && !p.from && p.id !== e0.id); d.calls.portal[sent.id] = 'Bemidji State';
+draftRemoveTeam(L, 'Bemidji State');
+plan = syncOffseason(L); syncOffseason(L);
+assert.ok(!plan.entries.find(e => e.id === sent.id)?.override, 'a call to a school that left no longer counts'); delete d.calls.portal[sent.id]; plan = syncOffseason(L);
+assert.ok(Math.abs(d.teams.Auburn.off - 74) <= 2 && Math.abs(d.teams.Auburn.pit - 61) <= 2 && plan.rosters.Auburn.players.length === 25);
+assert.ok(plan.entries.filter(e => e.from === 'Bemidji State').length > 10 && !plan.rosters['Bemidji State']);
+
+// Saving mid-offseason and starting the season give the same rosters.
+const back = JSON.parse(slim(L)); assert.ok(back.draft.pool.length && back.draft.calls.sign[star.id] === weak);
+const want = JSON.stringify(plan.rosters), s2 = startNextSeason(L);
+assert.equal(JSON.stringify(s2.rosters), want); check(s2.rosters, s2.teams);
+assert.ok(!L.draft && Object.values(s2.teams).every(t => !t.dev && !t.units && !t.given));
+assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recruiting.signees[weak].includes(star.id));
+
+// Editing a player moves his team's ratings.
+{ const ros = s2.rosters.Texas, b4 = rosterLevels(ros), off = s2.teams.Texas.off, lu = ros.players.filter(p => !isPitcher(p)).sort((a, b) => overall(b) - overall(a))[0];
+  for (const k of ['con', 'pow', 'eye']) lu[k] -= 30; refreshTeam(s2, 'Texas', b4); afterChange(s2); assert.ok(s2.teams.Texas.off < off, `Texas OFF ${off} -> ${s2.teams.Texas.off}`); }
+
+// An offseason saved by the old version (rating points, class units) is picked up.
+{ const M = newLeague(), m = currentSeason(M); simGames(m, () => true, { autoLock: true });
+  const teams = JSON.parse(JSON.stringify(m.teams)); for (const t of Object.values(teams)) { t.units = []; t.dev = { pts: 3, start: {}, prev: { off: t.off, pit: t.pit, def: t.def }, coach0: t.coachId }; t.off += 3; }
+  teams.Houston.conference = 'Big 12'; M.draft = { year: 2017, teams, removed: {}, moves: [], recruit: { stars: {}, portal: {} }, plan: {} };
+  migrateLeague(M); const od = beginOffseason(M); assert.ok(od.pool.length && !od.recruit); const n = startNextSeason(M); assert.equal(n.teams.Houston.conference, 'Big 12'); check(n.rosters, n.teams); }
+
+// Eight full seasons: talent neither drifts nor bunches up, and teams rise and fall.
+{ const M = newLeague(), o = t => 0.4 * t.off + 0.4 * t.pit + 0.2 * t.def; let sd = 0, m = 0;
+  for (let y = 0; y < 8; y++) { simGames(currentSeason(M), () => true, { autoLock: true }); const n = startNextSeason(M), v = Object.values(n.teams).map(o); m = avg(v); sd = Math.sqrt(avg(v.map(x => (x - m) ** 2))); assert.ok(m > 66 && m < 75, `${n.year}: average ${m.toFixed(1)}`); assert.ok(sd > 5, `${n.year}: spread ${sd.toFixed(1)}`); } }
+console.log(`offseason ok: ${moved.length} transfers, ${d.pool.length} recruits, player change ${q(0.05)} / ${q(0.5)} / ${q(0.95)}`);

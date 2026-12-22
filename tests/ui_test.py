@@ -218,10 +218,13 @@ try:
         pg.click("#n-save"); pg.wait_for_timeout(300)
         # Offseason: new conference, move teams, add a team, start the season
         pg.goto(url + "#/offseason"); pg.wait_for_selector("#o-start")
+        pg.screenshot(path=f"{OUT}/15t-offseason-teams.png", full_page=True)
+        pg.click("[data-otab='coaches']"); pg.wait_for_selector(".hotseat")
         assert pg.locator(".hotseat h2", has_text="Hot seat").count() == 1, "hot seat panel"
         assert pg.locator(".hotseat [data-fire]").count() == pg.locator(".hotseat [data-keep]").count(), "every suggestion has Fire and Keep"
         pg.screenshot(path=f"{OUT}/15-offseason.png", full_page=True)
         pg.click("#o-conf"); pg.fill("#cf-name", "Summit"); pg.click("#cf-save"); pg.wait_for_timeout(300)
+        pg.click("[data-otab='teams']")
         for t in ["Saint Louis", "UMKC", "North Dakota State"]:
             pg.select_option(f"select[data-dconf='{t}']", "Summit"); pg.wait_for_timeout(150)
         pg.click("button[data-addto='Summit']"); pg.fill("#f-school", "Omaha"); pg.fill("#f-coach", "Pat Casey"); pg.click("#f-save"); pg.wait_for_timeout(300)
@@ -232,54 +235,57 @@ try:
         pg.screenshot(path=f"{OUT}/15a-shortlist.png")
         pg.click("dialog[open] details summary")
         pg.locator("dialog[open] .cand", has_text="Roman Foore").locator("[data-pick]").click(); pg.wait_for_timeout(300)
+        pg.click("[data-otab='coaches']"); pg.wait_for_selector(".carousel")
         assert pg.locator(".job", has_text="Green Bay").count() == 1, "Green Bay job is open"
         assert "leaves Green Bay for" in pg.locator(".moves").inner_text(), "move logged"
         pg.locator(".job", has_text="Green Bay").locator("[data-hire]").click(); pg.wait_for_selector("#hm-new")
         pg.click("#hm-new"); pg.wait_for_selector("#cn-name")
         pg.fill("#cn-name", "Sam Newman"); pg.click("#cn-save"); pg.wait_for_timeout(300)
         # An unnamed shortlist candidate: fire Iowa's coach, hire "<school> assistant", name him on hire
-        pg.locator(".off-table tr", has_text="Iowa").first.locator("[data-fire]").click(); pg.wait_for_timeout(300)
+        pg.click("[data-otab='teams']"); pg.locator(".off-table tr", has_text="Iowa").first.locator("[data-fire]").click(); pg.wait_for_timeout(300)
+        pg.click("[data-otab='coaches']")
         pg.locator(".job", has_text="Iowa").locator("[data-hire]").click(); pg.wait_for_selector("dialog[open] .short-list")
         unnamed = pg.locator("dialog[open] .short-list .cand", has=pg.locator(".badge", has_text="Unnamed")).first
         label = unnamed.locator("b").first.inner_text()
         unnamed.locator("[data-short]").click(); pg.wait_for_selector("#cn-name")
         pg.fill("#cn-name", "Alex Pedigree"); pg.click("#cn-save"); pg.wait_for_timeout(400)
+        pg.click("[data-otab='teams']")
         assert pg.locator(".off-table tr", has_text="Iowa").first.locator(".coach-cell", has_text="Alex Pedigree").count() == 1, f"hired {label} as Alex Pedigree"
-        # Recruiting: class rankings and the portal, with overrides
-        assert pg.locator(".recruit h2", has_text="Recruiting").count() == 1, "recruiting card"
-        assert pg.locator(".recruit .rec-table tbody tr").count() >= 25
-        school = pg.locator(".recruit select[data-stars]").nth(12).get_attribute("data-stars")
-        pg.select_option(f"select[data-stars='{school}']", "5"); pg.wait_for_timeout(400)
-        assert pg.locator(".recruit .rec-table tr", has_text=school).first.locator(".badge", has_text="Set").count() == 1, "stars override"
-        if pg.locator("select[data-portal]").count():
-            pg.locator("select[data-portal]").first.select_option(index=1); pg.wait_for_timeout(400)
-            assert "Stays" in pg.locator(".recruit section", has_text="Transfer portal").inner_text(), "keep a player home"
-        assert pg.evaluate("Math.max(0, document.documentElement.scrollWidth - innerWidth)") <= 1, "no sideways page scroll"
-        pg.screenshot(path=f"{OUT}/15c-recruiting.png", full_page=True)
-        # Rating points: one more point on Texas's offense puts it one over budget
-        row = pg.locator(".off-table tr", has_text="Texas Tech").first
-        before = row.locator(".pts-cell").inner_text()
-        row.scroll_into_view_if_needed(); y0 = pg.evaluate("scrollY")
-        row.locator("[data-step='1'][data-k='off']").click(); pg.wait_for_timeout(200)
-        assert pg.evaluate("scrollY") == y0, "page stays put after +"
-        row = pg.locator(".off-table tr", has_text="Texas Tech").first
-        assert row.locator(".pts-cell").inner_text() != before, "points left updates"
+        # Ratings come from the players: no rating inputs, a breakdown and a roster for every team
+        assert pg.locator(".off-table input").count() == 0 and pg.locator(".chg").count() >= 40, "ratings come from the roster"
         assert pg.evaluate("Math.max(...[...document.querySelectorAll('.off-conf .table-wrap')].map(w => w.scrollWidth - w.clientWidth))") <= 1, "offseason tables fit without sideways scrolling"
-        if row.locator("[data-auto]").count():
-            row.locator("[data-auto]").click(); pg.wait_for_timeout(200)
-            row = pg.locator(".off-table tr", has_text="Texas Tech").first
-            assert "all placed" in row.locator(".pts-cell").inner_text(), "Auto places the rest"
-        row.locator("[data-clear]").click(); pg.wait_for_timeout(200)
-        row = pg.locator(".off-table tr", has_text="Texas Tech").first
-        assert row.locator(".pts-cell").inner_text().replace("Auto", "").replace("Reset", "").strip() == before.replace("Auto", "").replace("Reset", "").strip() or "to place" in row.locator(".pts-cell").inner_text() or "to take off" in row.locator(".pts-cell").inner_text(), "Reset"
+        pg.click("[data-roster='Texas Tech']"); pg.wait_for_selector(".roster-modal")
+        assert pg.locator(".roster-modal tbody tr").count() >= 25; pg.screenshot(path=f"{OUT}/15d-roster.png"); pg.click("dialog [data-x]")
+        # The portal: real players, and the commissioner's overrides
+        pg.click("[data-otab='portal']"); pg.wait_for_selector("select[data-portal]"); pg.screenshot(path=f"{OUT}/15e-portal.png", full_page=True)
+        pid = pg.locator("select[data-portal]").first.get_attribute("data-portal")
+        pg.select_option(f"select[data-portal='{pid}']", index=1); pg.wait_for_timeout(700)
+        assert "Stays (your call)" in pg.locator("tr", has=pg.locator(f"select[data-portal='{pid}']")).inner_text(), "keep a player home"
+        pg.select_option("#mv-from", "Texas"); who = pg.locator("#mv-player option").first.inner_text().split(" (")[0]
+        pg.select_option("#mv-to", "Iowa"); pg.click("#mv-go"); pg.wait_for_timeout(700)
+        pg.select_option("#ot-team", "Iowa"); pg.wait_for_timeout(300)
+        assert "Iowa" in pg.locator(".rec-table tr", has_text=who).inner_text() and "Your call" in pg.locator(".rec-table tr", has_text=who).inner_text(), "moved a player"
+        # Recruiting: named recruits, class rankings, sending a recruit elsewhere
+        pg.select_option("#ot-team", ""); pg.click("[data-otab='recruits']"); pg.wait_for_selector("select[data-sign]"); pg.screenshot(path=f"{OUT}/15c-recruiting.png")
+        rid = pg.locator("select[data-sign]").first.get_attribute("data-sign")
+        pg.select_option(f"select[data-sign='{rid}']", "Omaha"); pg.wait_for_timeout(700)
+        assert "Omaha" in pg.locator("tr", has=pg.locator(f"select[data-sign='{rid}']")).locator("td").nth(5).inner_text(), "sent a recruit to Omaha"
+        pg.locator(f"[data-pcard='{rid}']").click(); pg.wait_for_selector("dialog[open] .kpi"); pg.screenshot(path=f"{OUT}/15g-recruit.png"); pg.click("dialog [data-x]")
+        pg.click("[data-otab='develop']"); pg.wait_for_selector(".recruit-grid"); pg.screenshot(path=f"{OUT}/15f-develop.png")
+        for w in (390, 768, 1400):
+            pg.set_viewport_size({"width": w, "height": 900})
+            for tab in ("teams", "coaches", "portal", "recruits", "develop"):
+                pg.click(f"[data-otab='{tab}']"); pg.wait_for_timeout(60)
+                assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1, f"{tab} at {w}: no sideways page scroll"
+        pg.set_viewport_size({"width": int(os.environ.get("VW", "1400")), "height": 1000}); pg.click("[data-otab='teams']")
         pg.screenshot(path=f"{OUT}/15b-offseason-realigned.png", full_page=True)
         pg.click("#o-start"); pg.wait_for_timeout(800)
         pg.goto(url + "#/standings"); pg.wait_for_timeout(300)
         assert "Summit" in pg.content() and "Omaha" in pg.content()
         pg.goto(url + "#/team/Oklahoma"); pg.wait_for_timeout(300)
         assert "Roman Foore" in pg.content()
-        assert pg.locator(".team-pipeline h2", has_text="Roster pipeline").count() == 1, "pipeline card"
-        assert "2017 class" in pg.locator(".team-pipeline").inner_text()
+        assert pg.locator(".team-pipeline h2", has_text="Offseason moves").count() == 1, "offseason moves card"
+        assert "Signing class" in pg.locator(".team-pipeline").inner_text()
         pg.screenshot(path=f"{OUT}/16c-team-2017.png", full_page=True)
         # Trophy case: the 2016 champion has a national-title badge in its header and on Program history
         champ = pg.evaluate("(async () => { const m = await import('./js/store.js'); const L = await m.loadLeague(); return L.seasons[2016].post.champion; })()")

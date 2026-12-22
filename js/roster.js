@@ -10,8 +10,8 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261222124259';
-import { playerName } from './names.js?v=20261222124259';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261222132634';
+import { playerName } from './names.js?v=20261222132634';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -39,7 +39,7 @@ export function current(p, ros, t) {
 
 // ---------- making players ----------
 
-const HIT_NEEDS = ['C', 'C', 'C', '1B', '1B', '2B', '2B', '3B', '3B', 'SS', 'SS', 'LF', 'LF', 'CF', 'CF', 'RF', 'RF'];
+export const HIT_NEEDS = ['C', 'C', 'C', '1B', '1B', '2B', '2B', '3B', '3B', 'SS', 'SS', 'LF', 'LF', 'CF', 'CF', 'RF', 'RF'];
 const ALT = { C: ['1B', '3B'], '1B': ['3B', 'LF'], '2B': ['SS', '3B'], '3B': ['1B', '2B', 'SS'], SS: ['2B', '3B'], LF: ['RF', '1B', 'CF'], CF: ['LF', 'RF'], RF: ['LF', 'CF'] };
 // Speed and shape by position: middle of the diamond runs, corners hit for power.
 const SHAPE = { C: [-9, 1, 0], '1B': [-9, 5, 0], '2B': [4, -3, 0], '3B': [-3, 3, 0], SS: [5, -2, 0], LF: [2, 2, 0], CF: [10, -2, 1], RF: [2, 3, 0], P: [-6, 2, 0] };
@@ -54,8 +54,8 @@ function batRatings(r, pos, talent) {
   const [spd, pow] = SHAPE[pos];
   return { con: cl(talent + normal(r) * 5 - pow * 0.6), pow: cl(talent + pow + normal(r) * 7.5), eye: cl(talent + normal(r) * 6.5), spd: cl(68 + spd + normal(r) * 9) };
 }
-function makePlayer(season, r, { pos, cls, talent, glove, arm = null, names, nums }) {
-  const p = { id: `${season.year % 100}x${season.nextPid++}`, name: playerName(r, names), num: 0, cls, pos, alt: [], ...hands(r, pos) };
+export function makePlayer(season, r, { pos, cls, talent, glove, arm = null, names, nums }) {
+  const p = { id: `${season.tag ?? `${season.year % 100}x`}${season.nextPid++}`, name: playerName(r, names), num: 0, cls, pos, alt: [], ...hands(r, pos) };
   do { p.num = Math.floor(r() * 100); } while (nums.has(p.num) && nums.size < 99);
   nums.add(p.num);
   if (pos !== 'P') {
@@ -72,7 +72,7 @@ function makePlayer(season, r, { pos, cls, talent, glove, arm = null, names, num
 const CLASS_EDGE = [0, -3, -0.5, 1.5, 2.5];
 const randCls = r => { const x = r(); return x < 0.28 ? 1 : x < 0.54 ? 2 : x < 0.78 ? 3 : 4; };
 
-function buildRoster(season, t, names) {
+export function buildRoster(season, t, names) {
   const r = rng(hashStr(`roster|${season.year}|${t.school}`));
   const nums = new Set(), players = [], seen = {};
   for (const pos of HIT_NEEDS) {
@@ -187,73 +187,17 @@ export function savedLineup(season, school) {
 }
 export const usualLineup = (season, school) => savedLineup(season, school) || pickLineup(season.rosters[school]);
 
-// ---------- between seasons ----------
-
-// Next season's roster: seniors leave, transfers move, everyone else gets a
-// year older and better, freshmen fill the holes, and the whole roster is
-// lined up with the team's new ratings.
-export function nextRosters(prev, season, names = usedNames([prev])) {
-  season.rosters = {}; season.nextPid = 1;
-  if (!prev?.rosters) return ensureRosters(season, names);
-  const r = rng(hashStr(`rollover|${season.year}`));
-  const keep = {};
-  for (const [school, ros] of Object.entries(prev.rosters)) {
-    if (!prev.teams[school] || !season.teams[school]) continue;
-    const t = prev.teams[school];
-    // Carry this season's form into the players before they move on.
-    keep[school] = ros.players.filter(p => p.cls < 4).map(p => { const c = current(p, ros, t); const { from, ...q } = c; return { ...q, alt: [...(p.alt || [])], cls: p.cls + 1, before: p.cls }; });
+// The team's ratings follow its players: after a player is edited, OFF, PIT
+// and DEF move by what the change does to the roster.
+export function refreshTeam(season, school, before) {
+  const ros = season.rosters[school], t = season.teams[school], now = rosterLevels(ros);
+  if (!ros || !t) return;
+  for (const k of ['off', 'pit', 'def']) {
+    const d = Math.round(now[k]) - Math.round(before[k]);
+    if (!d) continue;
+    ros.base[k] += d; t[k] = clamp(t[k] + d, 40, 99); if (t.base) t.base[k] += d;
   }
-  // Transfer portal: the plan names a hitter, pitcher or fielder with stars;
-  // a fitting player from that roster makes the move.
-  for (const e of season.recruiting?.portal || []) {
-    const from = keep[e.from], to = keep[e.to];
-    if (!from || !to) continue;
-    const val = e.pos === 'pit' ? armOvr : e.pos === 'def' ? p => p.fld : batOvr;
-    const c = from.filter(p => (e.pos === 'pit') === isPitcher(p) && !p.from).sort((a, b) => val(b) - val(a));
-    const p = c[Math.min(c.length - 1, Math.max(0, 5 - (e.stars || 3)) + Math.floor(r() * 2))];
-    if (!p) continue;
-    from.splice(from.indexOf(p), 1); p.from = e.from; to.push(p);
-  }
-  for (const t of Object.values(season.teams)) {
-    const list = keep[t.school];
-    if (!list) continue;
-    season.rosters[t.school] = refill(season, baseOf(t), list, r, names);
-  }
-  ensureRosters(season, names);
   season.rosterRev = (season.rosterRev || 0) + 1;
-}
-
-function refill(season, t, list, r, names) {
-  const nums = new Set();
-  for (const p of list) {
-    const g = [0, 3.2, 2, 1.2][p.before] ?? 1; delete p.before;
-    const d = g + normal(r) * 2.2;
-    for (const k of [...BAT_KEYS, ...ARM_KEYS]) if (p[k] !== undefined) p[k] = cl(p[k] + d + normal(r) * 1.5);
-    p.fld = cl(p.fld + d * 0.5 + normal(r));
-    if (p.sta !== undefined) p.sta = cl(p.sta + 1 + normal(r) * 1.5);
-    if (nums.has(p.num)) { let n; do { n = Math.floor(r() * 100); } while (nums.has(n) || list.some(q => q !== p && q.num === n)); p.num = n; }
-    nums.add(p.num);
-  }
-  // Too many at a spot after transfers: the least useful leave the team.
-  const trim = (group, max, val) => { group.sort((a, b) => val(b) - val(a)); for (const p of group.slice(max)) list.splice(list.indexOf(p), 1); };
-  trim(list.filter(p => !isPitcher(p)), HITTERS - 2, batOvr);
-  trim(list.filter(isPitcher), PITCHERS - 1, armOvr);
-  const have = {};
-  for (const p of list) if (!isPitcher(p)) have[p.pos] = (have[p.pos] || 0) + 1;
-  const need = [];
-  for (const pos of HIT_NEEDS) { if (have[pos] > 0) have[pos]--; else need.push(pos); }
-  // Fill the empty positions first, freshmen at every spot that lost someone.
-  let room = HITTERS - list.filter(p => !isPitcher(p)).length;
-  const depth = pos => list.filter(p => p.pos === pos).length;
-  while (room-- > 0) {
-    need.sort((a, b) => depth(a) - depth(b));
-    const pos = need.shift() || 'LF', open = depth(pos) === 0;
-    list.push(makePlayer(season, r, { pos, cls: 1, talent: t.off - (open ? 4 : 8) + normal(r) * 6, glove: t.def - 4 + normal(r) * 3, names, nums }));
-  }
-  while (list.filter(isPitcher).length < PITCHERS) {
-    list.push(makePlayer(season, r, { pos: 'P', cls: 1, arm: t.pit - 8 + normal(r) * 7, talent: r() < 0.12 ? t.off - 2 + normal(r) * 5 : null, glove: t.def - 3, names, nums }));
-  }
-  return fitRoster({ base: { off: t.off, pit: t.pit, def: t.def }, players: list });
 }
 
 // ---------- lookups ----------

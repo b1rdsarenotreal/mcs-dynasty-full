@@ -3,7 +3,7 @@
 // whatever the commissioner loads from an MCS Dynasty backup (kept with this
 // dynasty in league.library).
 
-import { SITES } from './data.js?v=20261222124259';
+import { SITES } from './data.js?v=20261222132634';
 
 // [school, abbr, mascot, color, altColor]
 const L = [

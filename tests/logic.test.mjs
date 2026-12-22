@@ -1,7 +1,7 @@
 import { confWeeksFor } from '../js/schedule.js';
 // Logic tests: run with `node tests/logic.test.mjs`
 import assert from 'node:assert/strict';
-import { estimateHE, backfillHitsErrors, applyResult, afterChange, newSeason, pointsLeft } from '../js/league.js';
+import { estimateHE, backfillHitsErrors, applyResult, afterChange, newSeason } from '../js/league.js';
 import { migrateLeague } from '../js/league.js';
 import { gameVenue, citySiteNames } from '../js/postseason.js';
 import { deleteConference, newLeague, currentSeason, simGames, startNextSeason, addTeam, addConference, renameTeam, beginOffseason, draftRemoveTeam, draftWarnings, coachName, weekName, hireCoach, newCoach, availableCoaches } from '../js/league.js';
@@ -342,103 +342,34 @@ for (const t of ['Saint Louis', 'UMKC', 'North Dakota State']) d.teams[t].confer
 d.teams['Houston'].conference = 'Big 12';
 draftRemoveTeam(league, 'Bemidji State');
 assert.deepEqual(draftWarnings(league), []);
-// Offseason rating points: earned from results plus luck, spread automatically, adjustable.
+// Coaches, prestige and the coaching search. (The player side of the
+// offseason is tested in tests/offseason.test.mjs.)
 {
-  const withDev = Object.values(d.teams).filter(t => t.dev);
-  assert.ok(withDev.length >= 40, 'returning teams get rating points');
-  const { devTotal, syncCoachBonus, coachPrestige, coachBonus, coachResumes } = await import('../js/league.js');
-  syncCoachBonus(league);
-  assert.ok(withDev.every(t => pointsLeft(t) === devTotal(t)), 'points start unplaced');
-  { const { placeRemaining, clearPoints } = await import('../js/league.js');
-    const u = withDev.find(x => x.dev.pts > 2 && x.off < 90 && x.pit < 90 && x.def < 90);
-    if (u) { u.off += 1; placeRemaining(u, Math.random); assert.equal(pointsLeft(u), 0, 'auto places the rest'); assert.ok(u.off >= u.dev.start.off + 1, 'keeps manual placement');
-      clearPoints(u); assert.equal(pointsLeft(u), devTotal(u), 'reset'); } }
-  // Coach prestige: winning, NCAA trips and titles raise it; a new hire counts double.
+  const { coachPrestige, coachResumes, programPrestiges, hireFit, coachShortlist, hireUnnamed, prestigeOf, jobAppeal, STEP_UP, syncOffseason } = await import('../js/league.js');
+  const { coachDevelopment } = await import('../js/offseason.js');
+  syncOffseason(league);
+  const back = Object.values(d.teams).filter(t => t.dev);
+  assert.ok(back.length >= 40);
   assert.equal(coachPrestige(null), 45);
   const avgC = coachPrestige({ w: 150, l: 150, seasons: 5, ncaa: 2, mcws: 0, titles: 0 }), star = coachPrestige({ w: 230, l: 70, seasons: 5, ncaa: 5, mcws: 3, titles: 2 });
   assert.ok(avgC >= 45 && avgC <= 55 && star >= 85, `prestige: average ${avgC}, star ${star}`);
   assert.ok(coachPrestige({ w: 50, l: 10, seasons: 1, ncaa: 1, mcws: 1, titles: 1 }) < star, 'one great season counts for less than a long run');
-  assert.ok(coachBonus(star, true) > coachBonus(star, false) && coachBonus(star, false) > 0 && coachBonus(30, true) < 0);
-  // Hiring the most prestigious coach at a struggling team raises its points.
-  { const res = coachResumes(league), best = Object.keys(res).sort((a, b) => coachPrestige(res[b]) - coachPrestige(res[a]))[0];
-    const weak = withDev.filter(t => t.coachId !== best).sort((a, b) => a.dev.pts - b.dev.pts)[0];
-    const before = devTotal(weak), was = weak.coachId, from = Object.values(d.teams).find(t => t.coachId === best);
-    hireCoach(d.teams, weak.school, best); syncCoachBonus(league);
-    const amp = 0.8 + weak.dev.prestige / 250;
-    assert.equal(weak.dev.cb, Math.round(coachBonus(coachPrestige(res[best]), true) * weak.dev.fit * amp), 'a new hire: prestige x 1.5, times his fit, a bit more at a big program');
-    assert.ok(coachBonus(coachPrestige(res[best]), true) * amp > coachBonus(coachPrestige(res[was]), false), `${weak.school} expects more from the big name`);
-    assert.ok(weak.dev.coachNew && weak.dev.fit > -1 && weak.dev.fit < 2);
-    if (from) assert.equal(from.dev.cb, -1, 'the job he left is open, which costs a point');
-    hireCoach(d.teams, weak.school, was); if (from) hireCoach(d.teams, from.school, best); syncCoachBonus(league);
-    assert.equal(devTotal(weak), before, 'hiring the old coach back restores the points'); }
-  // Program prestige: recent success counts most; the champion is well above average.
-  { const { programPrestiges, programBonus, hireFit } = await import('../js/league.js');
-    const pp = programPrestiges(league, d.teams), vals = Object.values(pp).sort((a, b) => a - b), med = vals[vals.length >> 1];
-    assert.ok(pp[s.post.champion] > med + 10, `champion prestige ${pp[s.post.champion]} vs median ${med}`);
-    assert.ok(programBonus(90) > 0 && programBonus(50) === 0 && programBonus(15) < 0);
-    assert.ok(withDev.every(t => t.dev.pb === 0), 'program prestige works through recruiting, not points');
-    assert.equal(hireFit(2020, 'A', 'c1'), hireFit(2020, 'A', 'c1'), 'a hire\'s fit is fixed');
-    const fits = Array.from({ length: 400 }, (_, i) => hireFit(2020, 'S' + i, 'c'));
-    assert.ok(fits.some(f => f < 0.3) && fits.some(f => f > 1.4), 'some hires flop, some take off'); }
-  // Recruiting: every team signs a class, the portal moves a few players, and
-  // the change lands on the ratings before development is placed.
-  { const { syncRecruiting, coachShortlist, hireUnnamed, prestigeOf } = await import('../js/league.js');
-    const { pipeline, STAR_VALUE } = await import('../js/recruiting.js');
-    const plan = syncRecruiting(league);
-    assert.ok(plan && withDev.every(t => plan.classes[t.school] && t.dev.recruit), 'a class for every team');
-    const stars = Object.values(plan.classes).map(c => c.stars);
-    assert.ok(stars.includes(5) && stars.includes(2) && stars.every(n => n >= 1 && n <= 5));
-    for (const t of withDev) for (const k of ['off', 'pit', 'def']) assert.equal(t.dev.start[k], Math.min(99, Math.max(40, t.dev.prev[k] + t.dev.recruit.delta[k])));
-    const moved = plan.entries.filter(e => e.to);
-    assert.ok(moved.length >= 3, `portal moves ${moved.length}`);
-    const per = {}; for (const e of moved) per[e.to] = (per[e.to] || 0) + 1;
-    assert.ok(Object.values(per).every(n => n <= 2), 'at most two transfers per school');
-    assert.ok(Object.keys(per).length >= moved.length * 0.6, `transfers spread out: ${Object.keys(per).length} schools for ${moved.length}`);
-    // Stable: syncing again changes nothing, and keeps placements.
-    const u = withDev.find(x => x.off < 95); u.off += 1;
-    const snap = JSON.stringify(withDev.map(t => [t.off, t.pit, t.def, t.dev.start]));
-    syncRecruiting(league);
-    assert.equal(JSON.stringify(withDev.map(t => [t.off, t.pit, t.def, t.dev.start])), snap, 're-syncing is stable');
-    u.off -= 1;
-    // Overrides: a five-star class for the weakest program; keeping a player home.
-    const weakest = Object.keys(plan.classes).sort((a, b) => plan.classes[b].rank - plan.classes[a].rank)[0];
-    d.recruit.stars[weakest] = 5;
-    const e0 = moved[0]; d.recruit.portal[e0.id] = '';
-    const before = d.teams[weakest].dev.start;
-    const p2 = syncRecruiting(league);
-    assert.equal(p2.classes[weakest].stars, 5); assert.equal(p2.classes[weakest].value, STAR_VALUE[5]);
-    assert.ok(p2.classes[weakest].rank <= 8, "a five-star class ranks near the top");
-    assert.ok(['off', 'pit', 'def'].reduce((n, k) => n + d.teams[weakest].dev.start[k] - before[k], 0) >= 1, 'the better class shows up in the ratings');
-    assert.ok(!p2.entries.find(x => x.id === e0.id).to, 'the player stays home');
-    delete d.recruit.stars[weakest]; delete d.recruit.portal[e0.id]; syncRecruiting(league);
-    // Units carry over: a class adds 35% in year one, all of it by year three.
-    assert.ok(p2.units[weakest].some(x => x.kind === 'class' && x.year === d.year));
-    assert.equal(pipeline([{ kind: 'class', year: 2017, pts: { off: 10, pit: 0, def: 0 } }], 2017).off, 3.5);
-    assert.equal(pipeline([{ kind: 'class', year: 2017, pts: { off: 10, pit: 0, def: 0 } }], 2019).off, 10);
-    assert.equal(pipeline([{ kind: 'class', year: 2017, pts: { off: 10, pit: 0, def: 0 } }], 2021).off, 0, 'graduated');
-    // The coaching search: a shortlist with named and unnamed candidates.
-    const open = withDev[3].school, list = coachShortlist(league, open);
-    assert.ok(list.length >= 5 && list.length <= 6 && list.some(c => c.kind === 'unnamed') && list.every(c => c.label && c.prestige >= 0));
-    assert.deepEqual(coachShortlist(league, open), list, 'the shortlist is fixed for the offseason');
-    // Sitting head coaches only appear when the job is a clear step up for them.
-    { const { jobAppeal, STEP_UP, programPrestiges } = await import('../js/league.js');
-      const ap = jobAppeal(d.teams, programPrestiges(league, d.teams));
-      const byAppeal = Object.keys(ap).sort((a, b) => ap[b] - ap[a]);
-      for (const sc of [byAppeal[0], byAppeal[byAppeal.length >> 1], byAppeal[byAppeal.length - 1]]) for (const c of coachShortlist(league, sc).filter(c => c.kind === 'head'))
-        assert.ok(ap[c.at] <= ap[sc] - STEP_UP, `${c.label} would leave ${c.at} (${ap[c.at]}) for ${sc} (${ap[sc]})`);
-      assert.ok(!coachShortlist(league, byAppeal[byAppeal.length - 1]).some(c => c.kind === 'head'), 'nobody leaves a better job for the worst one'); }
-    const was = d.teams[open].coachId, cand = list.find(c => c.kind === 'unnamed');
-    const id = hireUnnamed(league, open, cand, 'Pat Assistant');
-    assert.equal(d.teams[open].coachId, id); assert.equal(coachName(league, id), 'Pat Assistant');
-    assert.equal(prestigeOf(league, coachResumes(league), id), cand.prestige, 'his pedigree is his prestige until he coaches');
-    hireCoach(d.teams, open, was); syncCoachBonus(league); syncRecruiting(league); }
-  const champ = d.teams[s.post.champion];
-  const recs = records(s), byWp = withDev.filter(t => recs[t.school]).sort((a, b) => recs[b.school].w / (recs[b.school].w + recs[b.school].l) - recs[a.school].w / (recs[a.school].w + recs[a.school].l));
-  const avg = l => l.reduce((n, t) => n + t.dev.pts, 0) / l.length;
-  console.log('dev points: best third avg', avg(byWp.slice(0, 15)).toFixed(1), 'worst third avg', avg(byWp.slice(-15)).toFixed(1), 'champion', champ.dev.pts);
-  const t = withDev.find(x => x.off < 95), before = pointsLeft(t);
-  t.off += 1; assert.equal(pointsLeft(t), before - 1, 'raising a rating spends a point');
-  t.off -= 1;
+  assert.ok(coachDevelopment(star) > 1 && coachDevelopment(30) < 0 && coachDevelopment(null) < 0 && coachDevelopment(50, 1.8) > coachDevelopment(50, 0.2));
+  const pp = programPrestiges(league, d.teams), vals = Object.values(pp).sort((a, b) => a - b), med = vals[vals.length >> 1];
+  assert.ok(pp[s.post.champion] > med + 10, `champion prestige ${pp[s.post.champion]} vs median ${med}`);
+  assert.equal(hireFit(2020, 'A', 'c1'), hireFit(2020, 'A', 'c1'), 'a hire\'s fit is fixed');
+  const fits = Array.from({ length: 400 }, (_, i) => hireFit(2020, 'S' + i, 'c'));
+  assert.ok(fits.some(f => f < 0.3) && fits.some(f => f > 1.4), 'some hires flop, some take off');
+  const open = back[3].school, list = coachShortlist(league, open);
+  assert.ok(list.length >= 5 && list.length <= 6 && list.some(c => c.kind === 'unnamed') && list.every(c => c.label && c.prestige >= 0));
+  assert.deepEqual(coachShortlist(league, open), list, 'the shortlist is fixed for the offseason');
+  const ap = jobAppeal(d.teams, pp), byAppeal = Object.keys(ap).sort((a, b) => ap[b] - ap[a]);
+  for (const sc of [byAppeal[0], byAppeal[byAppeal.length >> 1], byAppeal[byAppeal.length - 1]]) for (const c of coachShortlist(league, sc).filter(c => c.kind === 'head'))
+    assert.ok(ap[c.at] <= ap[sc] - STEP_UP, `${c.label} would leave ${c.at} (${ap[c.at]}) for ${sc} (${ap[sc]})`);
+  const was = d.teams[open].coachId, cand = list.find(c => c.kind === 'unnamed'), id = hireUnnamed(league, open, cand, 'Pat Assistant');
+  assert.equal(coachName(league, d.teams[open].coachId), 'Pat Assistant');
+  assert.equal(prestigeOf(league, coachResumes(league), id), cand.prestige, 'his pedigree is his prestige until he coaches');
+  hireCoach(d.teams, open, was); syncOffseason(league);
 }
 assert.ok(s.teams['Bemidji State'], 'history keeps the team');
 const s2 = startNextSeason(league);
