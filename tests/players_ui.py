@@ -1,0 +1,74 @@
+"""Browser test for the player pages: box scores, rosters, stats, player pages,
+the team list, and saving. Run from the repo root: python3 tests/players_ui.py"""
+import json, os, subprocess, sys, time
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.environ.get("SHOTS", os.path.join(ROOT, "shots")); os.makedirs(OUT, exist_ok=True)
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "8767"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+errors = []
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1400, "height": 1000})
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.on("console", lambda m: m.type == "error" and "Failed to load" not in m.text and errors.append(m.text))
+        pg.on("dialog", lambda d: d.accept())
+        pg.route("**/gist.githubusercontent.com/**", lambda r: r.fulfill(status=404, body=""))
+        pg.route("**/fonts.g*/**", lambda r: r.abort())
+        url = "http://localhost:8767/"
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".game")
+        for w in range(1, 5):
+            pg.click(f".chip[data-week='{w}']"); pg.click("#w-sim"); pg.wait_for_timeout(500)
+        # Type a line score; the box score has to match it.
+        pg.click(".chip[data-week='5']"); pg.locator(".game:not(.placeholder)").first.click(); pg.wait_for_selector("dialog[open] #m-save")
+        vals = {"away": [0, 1, 0, 0, 3, 0, 0], "home": [0, 0, 2, 0, 0, 4, None]}
+        for side, arr in vals.items():
+            for i, v in enumerate(arr):
+                if v is not None: pg.fill(f"input[data-side='{side}'][data-inn='{i}']", str(v))
+        pg.fill("#m-homeH", "8"); pg.fill("#m-homeE", "2")
+        pg.click("#m-save"); pg.wait_for_timeout(400)
+        pg.locator(".game.final").first.click(); pg.wait_for_selector(".bx-players")
+        tots = pg.evaluate("[...document.querySelectorAll('.pbox tr.tot')].map(r => [...r.cells].slice(1).map(c => +c.textContent))")
+        assert tots[0][1] == 4 and tots[1][1] == 6 and tots[1][2] == 8, f"box score matches the typed line: {tots}"
+        pg.screenshot(path=f"{OUT}/p1-box.png")
+        pg.locator(".bx-pbp summary").click(); pg.locator(".bx-pbp").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/p2-pbp.png")
+        assert pg.locator(".pbp-half").count() == 13
+        pg.locator(".pbox .pl-link").first.click(); pg.wait_for_selector(".glog"); pg.wait_for_timeout(200)
+        assert not pg.locator("dialog[open]").count()
+        pg.screenshot(path=f"{OUT}/p3-player.png", full_page=True)
+        pg.fill("#pl-name", "Test Slugger"); pg.click("#pl-save"); pg.wait_for_timeout(500)
+        pg.goto(url + "#/stats"); pg.wait_for_selector(".rec-grid"); pg.screenshot(path=f"{OUT}/p4-leaders.png", full_page=True)
+        pg.click("[data-stab='batting']"); pg.wait_for_selector("#st-table"); pg.click("#st-table [data-sk='hr']")
+        hr = pg.evaluate("[...document.querySelectorAll('#st-table tbody tr')].map(r => +r.cells[11].textContent)")
+        assert hr == sorted(hr, reverse=True) and hr[0] > 0, hr[:9]
+        pg.screenshot(path=f"{OUT}/p5-batting.png")
+        pg.goto(url + "#/team/Oklahoma"); pg.click("[data-ttab='roster']"); pg.wait_for_selector("#lu"); pg.screenshot(path=f"{OUT}/p6-roster.png", full_page=True)
+        first = pg.input_value("[data-lp='0']"); fourth = pg.input_value("[data-lp='3']")
+        pg.select_option("[data-lp='0']", fourth); assert pg.input_value("[data-lp='3']") == first, "picking a player in the lineup swaps them"
+        pg.click("#lu-save"); pg.wait_for_selector("#lu-auto"); pg.wait_for_timeout(700)
+        # Team list, from the built-in schools and from an MCS backup.
+        pg.goto(url + "#/teams"); pg.click("#t-add"); pg.select_option("#f-lib", label="Auburn"); assert pg.input_value("#f-city") == "Auburn, Ala."
+        pg.screenshot(path=f"{OUT}/p7-add.png"); pg.click("#modal [data-x]")
+        lib = {"currentYear": 2026, "conferences": {"SEC": {"abbr": "SEC", "color": "#004B8D"}}, "coaches": {"c1": {"name": "Pat Smith"}}, "seasons": {"2026": {"teams": {"Arkansas": {"school": "Arkansas", "conference": "SEC", "abbr": "ARK", "mascot": "Razorbacks", "color": "#9D2235", "altColor": "#FFFFFF", "off": 80, "pit": 78, "def": 77, "coachId": "c1", "stadium": "Bogle Park", "city": "Fayetteville, Ark."}}}}}
+        pg.goto(url + "#/settings"); pg.set_input_files("#s-lib", {"name": "mcs.json", "mimeType": "application/json", "buffer": json.dumps(lib).encode()}); pg.wait_for_timeout(500)
+        pg.goto(url + "#/teams"); pg.click("#t-add"); pg.select_option("#f-lib", label="Arkansas (SEC)")
+        assert pg.input_value("#f-conf") == "SEC" and pg.input_value("#f-coach") == "Pat Smith" and pg.input_value("#f-off") == "80"
+        pg.click("#f-save"); pg.wait_for_timeout(700)
+        # Everything survives a reload.
+        pg.goto(url + "#/team/Arkansas"); pg.reload(); pg.wait_for_selector(".team-hero-name"); pg.click("[data-ttab='roster']"); pg.wait_for_selector("#lu")
+        pg.goto(url + "#/stats"); pg.wait_for_selector("[data-stab='batting']"); pg.click("[data-stab='batting']"); pg.check("#st-all")
+        for _ in range(12):
+            if pg.locator("#st-more").count(): pg.click("#st-more")
+        assert "Test Slugger" in pg.inner_text("#st-table"), "stats and names are saved"
+        for w in (390, 768):
+            pg.set_viewport_size({"width": w, "height": 850})
+            for h in ("stats", "team/Oklahoma", "schedule"):
+                pg.goto(url + "#/" + h); pg.wait_for_timeout(300)
+                if h.startswith("team"): pg.click("[data-ttab='roster']")
+                assert pg.evaluate("document.documentElement.scrollWidth") <= w, (w, h)
+            pg.click(".chip[data-week='1']"); pg.locator(".game.final").first.click(); pg.wait_for_selector(".bx-players"); pg.screenshot(path=f"{OUT}/p8-box-{w}.png")
+            assert pg.evaluate("(d => d.scrollWidth <= d.clientWidth + 1)(document.querySelector('dialog'))"), f"box score fits at {w}"
+            pg.click("dialog [data-x]")
+        assert not errors, errors
+        print("player pages ok")
+finally:
+    srv.terminate()

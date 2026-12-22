@@ -1,0 +1,101 @@
+// Player-level tests: rosters, box scores, line-score matching and rollover.
+// Run with `node tests/players.test.mjs`
+import assert from 'node:assert/strict';
+import { newLeague, currentSeason, simGames, lineResult, startNextSeason, applyResult, backfillBoxes, addTeam, renameTeam, afterChange } from '../js/league.js';
+import { rosterLevels, pickLineup, playerIndex, HITTERS, PITCHERS, isPitcher } from '../js/roster.js';
+import { seasonStats } from '../js/stats.js';
+import { BAT, PIT } from '../js/game.js';
+import { simulateGame } from '../js/sim.js';
+import { simResult } from '../js/league.js';
+import { slim, attachDeep } from '../js/store.js';
+import { libraryTeams, readLibrary } from '../js/library.js';
+
+const L = newLeague(), s = currentSeason(L);
+
+// Rosters: 25 players built to match the team.
+for (const [school, ros] of Object.entries(s.rosters)) {
+  assert.equal(ros.players.length, HITTERS + PITCHERS, school);
+  assert.equal(ros.players.filter(isPitcher).length, PITCHERS);
+  const lv = rosterLevels(ros), t = s.teams[school];
+  for (const k of ['off', 'pit', 'def']) assert.ok(Math.abs(lv[k] - t.base[k]) <= 2, `${school} ${k}: roster ${lv[k].toFixed(1)}, team ${t.base[k]}`);
+  const lu = pickLineup(ros);
+  assert.equal(new Set(lu.map(x => x.id)).size, 9); assert.equal(new Set(lu.map(x => x.pos)).size, 9);
+}
+assert.equal(new Set(Object.values(s.rosters).flatMap(r => r.players.map(p => p.id))).size, 45 * 25, 'ids are unique');
+
+// A box score adds up to its line score, both ways.
+const sum = (rows, i) => rows.reduce((n, x) => n + x[i], 0), total = l => l.reduce((n, x) => n + (x || 0), 0);
+function balanced(res, homeLine, awayLine) {
+  assert.deepEqual(res.homeLine, homeLine); assert.deepEqual(res.awayLine, awayLine);
+  for (const [k, line, o] of [['home', homeLine, 'away'], ['away', awayLine, 'home']]) {
+    const B = res.box[k], O = res.box[o];
+    assert.equal(res[k].R, total(line));
+    assert.equal(sum(B.bat, BAT.R), res[k].R); assert.equal(sum(O.pit, PIT.R), res[k].R);
+    assert.equal(sum(B.bat, BAT.H), res[k].H); assert.equal(sum(O.pit, PIT.H), res[k].H);
+    assert.equal(sum(B.bat, BAT.K), sum(O.pit, PIT.K)); assert.equal(sum(B.err, 1), res[k].E);
+    assert.ok(sum(O.pit, PIT.ER) <= res[k].R && sum(B.bat, BAT.RBI) <= res[k].R);
+    // Plate appearances = outs + runs + left on base (outs on the bases aside).
+    const pa = sum(B.bat, BAT.AB) + sum(B.bat, BAT.BB) + sum(B.bat, BAT.HBP) + sum(B.bat, BAT.SF);
+    assert.equal(pa, sum(O.pit, PIT.BF));
+    const tb = res.box.plays.filter((_, i) => i % 2 === (k === 'home' ? 1 : 0)).flat().filter(e => e[0] === 'tb').length;
+    assert.equal(pa + tb, sum(O.pit, PIT.OUTS) + res[k].R + B.lob, 'every batter is out, scored or left on');
+    if (k === 'away') assert.equal(sum(O.pit, PIT.OUTS), line.length * 3);
+  }
+  const winner = res.home.R > res.away.R ? 'home' : 'away', loser = winner === 'home' ? 'away' : 'home';
+  assert.ok(res.box[winner].pit.some(p => p[0] === res.box.w), 'the winner pitched for the winning team');
+  assert.ok(res.box[loser].pit.some(p => p[0] === res.box.l), 'the loser pitched for the losing team');
+}
+const g = s.games[0];
+for (let i = 0; i < 300; i++) { const r = simResult(s, s.games[i], i + 1); balanced(r, r.homeLine, r.awayLine); }
+
+// Typed line scores, with and without hits and errors.
+const LINES = [
+  [[0, 2, 0, 0, 1, 0, null], [1, 0, 0, 0, 0, 1, 0], {}], [[0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0], {}],
+  [[0, 0, 0, 0, 0], [0, 12, 0, 0, 1], { away: { H: 11, E: 0 }, home: { H: 2, E: 3 } }], [[0, 0, 0, 0, 0, 0, 0, 0, 2], [0, 0, 0, 0, 0, 0, 0, 0, 1], {}],
+  [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1], { home: { H: 0, E: 0 }, away: { H: 1, E: 0 } }], [[0, 0, 3, 0, 5], [0, 0, 0, 0, 0], { home: { H: 9, E: 0 }, away: { H: 1, E: 2 } }],
+];
+for (const [h, a, he] of LINES) {
+  const r = lineResult(s, g, h, a, he); assert.ok(r); balanced(r, h, a);
+  if (he.home) assert.deepEqual([r.home.H, r.home.E, r.away.H, r.away.E, r.exact], [he.home.H, he.home.E, he.away.H, he.away.E, true]);
+}
+
+// The player engine keeps the team engine's balance.
+{
+  const [A, B] = [s.teams.Oklahoma, s.teams.Michigan], gm = { ...g, home: 'Oklahoma', away: 'Michigan', neutral: true, id: 999999 };
+  let w1 = 0, w2 = 0, r1 = 0, r2 = 0; const N = 3000;
+  for (let i = 0; i < N; i++) { const x = simResult(s, gm, i + 1), y = simulateGame(A, B, gm, { seed: i + 1 }); w1 += x.home.R > x.away.R; w2 += y.home.R > y.away.R; r1 += x.home.R + x.away.R; r2 += y.home.R + y.away.R; }
+  assert.ok(Math.abs(w1 - w2) / N < 0.08, `win rate ${w1 / N} vs ${w2 / N}`); assert.ok(Math.abs(r1 - r2) / N / 2 < 0.7, `runs ${r1 / N / 2} vs ${r2 / N / 2}`);
+}
+
+// A full season, then the next: stats add up and rosters carry on.
+applyResult(g, lineResult(s, g, [0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 2, 0]), 'manual');
+delete g.box; afterChange(s);
+assert.equal(backfillBoxes(s), 1); assert.ok(g.box && g.awayR === 2);
+simGames(s, () => true, { autoLock: true });
+assert.equal(s.phase, 'complete');
+const st = seasonStats(s), W = Object.values(st.pit).reduce((n, p) => n + p.w, 0);
+assert.equal(W, s.games.filter(x => x.final).length); assert.equal(st.games, W);
+assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce((n, x) => n + x.homeR + x.awayR, 0));
+
+// Saving splits box scores and rosters off, and puts them back.
+{
+  const back = JSON.parse(slim(L)), se = back.seasons[2016];
+  assert.ok(!se.rosters && !se.games.some(x => x.box));
+  attachDeep(se, JSON.stringify({ rosters: s.rosters, box: Object.fromEntries(s.games.map(x => [x.id, x.box])) }));
+  assert.deepEqual(seasonStats(se).bat, st.bat);
+}
+
+const s2 = startNextSeason(L), i1 = playerIndex(s), i2 = playerIndex(s2);
+let stayed = 0;
+for (const [id, { p }] of i1) { const n = i2.get(id)?.p; if (p.cls === 4) assert.ok(!n, 'seniors leave'); else if (n) { stayed++; assert.equal(n.cls, p.cls + 1); assert.equal(n.name, p.name); } }
+assert.ok(stayed > 700, `${stayed} players came back`);
+for (const [school, ros] of Object.entries(s2.rosters)) { assert.equal(ros.players.length, 25, school); assert.equal(new Set(ros.players.map(p => p.num)).size, 25, `${school} numbers`); }
+
+// New teams get a roster; a renamed team keeps its players.
+const lib = libraryTeams(L, s2.teams); assert.ok(lib.some(t => t.school === 'Auburn') && !lib.some(t => t.school === 'Texas'));
+addTeam(L, s2.teams, { ...lib.find(t => t.school === 'Auburn'), conference: 'Sun Belt', coachName: 'Test Coach' }); afterChange(s2);
+assert.equal(s2.rosters.Auburn.players.length, 25);
+const one = s2.rosters.Texas.players[0].id; renameTeam(L, s2, 'Texas', 'Texas Austin');
+assert.equal(playerIndex(s2).get(one).school, 'Texas Austin');
+const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferences['Sun Belt'] && read.teams.find(t => t.school === 'Auburn').coach === 'Test Coach');
+console.log('players ok');
