@@ -284,6 +284,7 @@ try:
         assert "Summit" in pg.content() and "Omaha" in pg.content()
         pg.goto(url + "#/team/Oklahoma"); pg.wait_for_timeout(300)
         assert "Roman Foore" in pg.content()
+        assert pg.locator(".team-pipeline").count() == 0; pg.click("[data-ttab='roster']")
         assert pg.locator(".team-pipeline h2", has_text="Offseason moves").count() == 1, "offseason moves card"
         assert "Signing class" in pg.locator(".team-pipeline").inner_text()
         pg.screenshot(path=f"{OUT}/16c-team-2017.png", full_page=True)
@@ -292,9 +293,14 @@ try:
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
         assert pg.locator(".team-hero .hero-trophies .plate").count() >= 1, "national-title badge in the team header"
         pg.click("[data-ttab='history']"); pg.wait_for_selector(".trophy-case")
+        assert pg.locator("h2", has_text="Award winners").count() == 1 and pg.locator(".aw-year").count() >= 1, "award winners on program history"
         assert "2016" in pg.locator(".trophy-case .trophy-row").first.inner_text() or pg.locator(".trophy-case .trophy-row").first.locator(".plate title", has_text="2016").count() == 1, "2016 national title in the trophy case"
         assert pg.locator(".trophy-case .trophy-row").first.locator(".plate").count() >= 1
         pg.screenshot(path=f"{OUT}/16d-trophy-case.png", full_page=True)
+        pg.goto(url + "#/awards"); pg.wait_for_selector("#aw-scope"); assert "National winners" in pg.content(); pg.select_option("#aw-scope", "Big Ten"); pg.wait_for_timeout(200); assert "Big Ten winners" in pg.content(); pg.goto(url + "#/awards")
+        pg.select_option("#season-picker select", "2016"); pg.wait_for_selector(".aw-card"); assert "If the voting were today" not in pg.content(); pg.screenshot(path=f"{OUT}/17-awards.png", full_page=True)
+        pg.goto(url + "#/conference/Big Ten"); pg.wait_for_selector(".aw-mini"); pg.select_option("#season-picker select", "2017")
+        pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
         pg.click("[data-ttab=history]"); pg.wait_for_timeout(250)
         pg.screenshot(path=f"{OUT}/16c2-team-history.png", full_page=True)
         pg.click("[data-ttab=season]"); pg.wait_for_timeout(150)
@@ -399,7 +405,7 @@ try:
                             if r["truncatedCount"]: print(f"  {w}px {path}/{tab}: {r['truncatedCount']} names shortened, e.g. {r['truncated'][:3]}")
                     continue
                 if path.startswith("#/team/"):
-                    for tab in ["history", "h2h", "season"]:
+                    for tab in ["roster", "stats", "history", "h2h", "season"]:
                         lp.click(f"[data-ttab={tab}]"); lp.wait_for_timeout(150)
                         r = lp.evaluate(CHECK)
                         if r["problems"]: layout_issues.append((w, path + "/" + tab, r["problems"]))

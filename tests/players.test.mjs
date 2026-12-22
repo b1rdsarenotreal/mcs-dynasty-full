@@ -91,6 +91,25 @@ const st = seasonStats(s), W = Object.values(st.pit).reduce((n, p) => n + p.w, 0
 assert.equal(W, s.games.filter(x => x.final).length); assert.equal(st.games, W);
 assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce((n, x) => n + x.homeR + x.awayR, 0));
 
+// Awards: from the numbers, final when the games are, one set per conference.
+{
+  const { awardsOf, playerValues, playerAwards, schoolAwards } = await import('../js/awards.js');
+  const a = awardsOf(s), ix = playerIndex(s), all = playerValues(s).players;
+  assert.equal(awardsOf(s), a, 'kept until something changes');
+  assert.ok(a.nat.player && a.nat.pitcher && a.nat.freshman && a.nat.teams.length === 3);
+  assert.equal(ix.get(a.nat.freshman.id).p.cls, 1); assert.ok(a.nat.freshmen.every(x => ix.get(x.id).p.cls === 1));
+  const ids = a.nat.teams.flat().map(x => x.id); assert.equal(new Set(ids).size, ids.length, 'nobody is on two All-America teams');
+  for (const t of a.nat.teams) assert.deepEqual(t.map(x => x.pos), ['P', 'P', 'P', 'C', '1B', '2B', '3B', 'SS', 'OF', 'OF', 'OF', 'DP/UT']);
+  const poy = st.bat[a.nat.player.id], avgs = Object.values(st.bat).filter(b => b.pa > 100).map(b => b.ops).sort((x, y) => y - x);
+  assert.ok(poy.ops > avgs[Math.floor(avgs.length * 0.15)], `the player of the year can hit: ${poy.ops.toFixed(3)} OPS`);
+  assert.equal(Object.keys(a.conf).length, 6);
+  for (const [c, g] of Object.entries(a.conf)) for (const w of [g.player, g.pitcher, g.freshman, ...g.teams.flat()]) if (w) assert.equal(s.teams[ix.get(w.id).school].conference, c);
+  // Same line against better opponents is worth more.
+  const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');
+  assert.ok(playerAwards(s, a.nat.player.id).some(x => x.text === 'National Player of the Year' && x.big));
+  assert.ok(schoolAwards(s, ix.get(a.nat.pitcher.id).school).some(x => x.p.id === a.nat.pitcher.id));
+}
+
 // Saving splits box scores and rosters off, and puts them back.
 {
   const back = JSON.parse(slim(L)), se = back.seasons[2016];

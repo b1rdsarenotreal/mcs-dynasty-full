@@ -1,15 +1,17 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222132634';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222132634';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine } from './stats.js?v=20261222132634';
-import { BAT, PIT } from './game.js?v=20261222132634';
-import { playerHref } from './boxscore.js?v=20261222132634';
-import { isFinal, winnerOf } from './standings.js?v=20261222132634';
-import { styleOf } from './lineups.js?v=20261222132634';
-import { weekName, coachName } from './league.js?v=20261222132634';
-import { clamp, fmtPct } from './util.js?v=20261222132634';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222140034';
+import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222140034';
+import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine } from './stats.js?v=20261222140034';
+import { movesCard } from './views-offseason.js?v=20261222140034';
+import { playerAwardsCard } from './views-awards.js?v=20261222140034';
+import { BAT, PIT } from './game.js?v=20261222140034';
+import { playerHref } from './boxscore.js?v=20261222140034';
+import { isFinal, winnerOf } from './standings.js?v=20261222140034';
+import { styleOf } from './lineups.js?v=20261222140034';
+import { weekName, coachName } from './league.js?v=20261222140034';
+import { clamp, fmtPct } from './util.js?v=20261222140034';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -41,15 +43,18 @@ export function styleText(st) {
 
 // ---------- Stats page ----------
 
+// The tabs across Stats and Awards. Leaving Awards opens Stats on that tab.
+export const statTabs = on => `<div class="steps">${Object.entries({ leaders: 'Leaders', batting: 'Batting', pitching: 'Pitching', teambat: 'Team batting', teampit: 'Team pitching' }).map(([k, l]) => `<a href="#/stats" data-stab="${k}" class="${on === k ? 'active' : ''}">${l}</a>`).join('')}<a href="#/awards" class="${on === 'awards' ? 'active' : ''}">Awards</a></div>`;
+document.addEventListener('click', e => { const t = e.target.closest?.('[data-stab]'); if (t) { ui.tab = t.dataset.stab; ui.show = 50; } }, true);
+
 export function renderStats() {
   const s = S(), st = stats(), ix = playerIndex(s);
-  const tabs = { leaders: 'Leaders', batting: 'Batting', pitching: 'Pitching', teambat: 'Team batting', teampit: 'Team pitching' };
   const confs = [...new Set(Object.values(s.teams).map(t => t.conference))].sort();
   const inConf = school => !ui.conf || s.teams[school]?.conference === ui.conf;
   const okCls = id => !ui.cls || ix.get(id)?.p.cls === +ui.cls;
   const bats = Object.values(st.bat).filter(b => b.pa && ix.has(b.id) && inConf(b.school) && okCls(b.id)), arms = Object.values(st.pit).filter(p => p.bf && ix.has(p.id) && inConf(p.school) && okCls(p.id));
   const top = `<div class="section-head"><h1>${s.year} Stats</h1><span class="muted">${st.games} games with box scores</span></div>
-    <div class="steps">${Object.entries(tabs).map(([k, l]) => `<a href="#/stats" data-stab="${k}" class="${ui.tab === k ? 'active' : ''}">${l}</a>`).join('')}</div>
+    ${statTabs(ui.tab)}
     <div class="row" style="margin-bottom:14px"><label class="field">Conference <select id="st-conf"><option value="">All</option>${confs.map(c => `<option ${ui.conf === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       ${ui.tab.startsWith('team') ? '' : `<label class="field">Class <select id="st-cls"><option value="">All</option>${[1, 2, 3, 4].map(c => `<option value="${c}" ${+ui.cls === c ? 'selected' : ''}>${CLASS[c]}</option>`).join('')}</select></label>`}
       ${ui.tab === 'batting' || ui.tab === 'pitching' ? `<label class="check" style="align-self:flex-end"><input type="checkbox" id="st-all" ${ui.all ? 'checked' : ''}> Include players without enough playing time</label>` : ''}</div>`;
@@ -86,7 +91,7 @@ const rcell = v => `<td class="num"><span class="rt ${v >= 85 ? 'a' : v >= 75 ? 
 export function rosterTab(name) {
   const s = S(), ros = s.rosters?.[name], t = s.teams[name];
   if (!ros || !t) return '<div class="empty">No roster was kept for this season.</div>';
-  const st = stats(), now = ros.players.map(p => current(p, ros, t)), by = new Map(now.map(p => [p.id, p]));
+  const now = ros.players.map(p => current(p, ros, t));
   const hit = now.filter(p => !isPitcher(p)).sort((a, b) => overall(b) - overall(a)), arm = now.filter(isPitcher).sort((a, b) => armOvr(b) - armOvr(a));
   const lu = usualLineup(s, name), set = !!savedLineup(s, name), bats = now.filter(p => p.con !== undefined);
   const hand = p => `${p.bats}/${p.throws}`;
@@ -98,11 +103,17 @@ export function rosterTab(name) {
   const lineup = `<div class="card"><h2>Lineup</h2><p class="small muted" style="margin-top:0">${set ? 'You set this lineup, so it starts every game.' : 'The coach picks the lineup. This is the usual one; regulars get a day off now and then, more often midweek.'}${t.coachId ? ` <b>${esc(coachName(ctx.league, t.coachId))}</b>: ${styleText(styleOf(s, name))}.` : ''}</p>
     <div class="lu" id="lu">${lu.map((x, i) => `<div class="lu-row"><span class="lu-n">${i + 1}</span><select data-lp="${i}" aria-label="Batter ${i + 1}">${[...bats].sort((a, b) => batOvr(b) - batOvr(a)).map(p => `<option value="${p.id}" ${p.id === x.id ? 'selected' : ''}>${esc(p.name)} (${posLabel(p)}, ${Math.round(batOvr(p))})</option>`).join('')}</select><select data-lpos="${i}" aria-label="Position ${i + 1}">${[...FIELD, 'DP'].map(q => `<option ${q === x.pos ? 'selected' : ''}>${q}</option>`).join('')}</select></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="lu-save">Save lineup</button>${set ? '<button class="btn" id="lu-auto">Let the coach pick</button>' : ''}</div></div>`;
+  return `<div class="roster-grid" style="margin-top:0"><div>${ratings}${movesCard(s, name)}</div>${lineup}</div>
+    <p class="small muted">Players move with their team: when OFF, PIT or DEF goes up or down during the season, so do the ratings here.</p>`;
+}
+// ---------- Team stats tab ----------
+export function teamStatsTab(name) {
+  const s = S(), ros = s.rosters?.[name], t = s.teams[name];
+  if (!ros || !t) return '<div class="empty">No player stats were kept for this season.</div>';
+  const st = stats(), by = new Map(ros.players.map(p => [p.id, p]));
   const T = st.teams[name], line = (map, cols, o, ok, id) => { const l = sorted(Object.values(map).filter(x => x.school === name && ok(x) && by.has(x.id)), o); return l.length ? `<div class="table-wrap"><table class="stat-table" id="${id}"><thead><tr><th>Player</th>${head(o, cols)}</tr></thead><tbody>${l.map(x => `<tr><td>${pname(by.get(x.id))} <span class="muted small">${posLabel(by.get(x.id))}</span></td>${cells(o, cols, x)}</tr>`).join('')}<tr class="tot"><td>Team</td>${cells({}, cols, cols === BATC ? T.bat : T.pit)}</tr></tbody></table></div>` : '<p class="muted">Fills in as games are played.</p>'; };
   return `<div class="card"><h2>${s.year} batting</h2>${line(st.bat, BATC, ui.rBat, x => x.pa > 0, 'ros-bat')}</div>
-    <div class="card" style="margin-top:16px"><h2>${s.year} pitching</h2>${line(st.pit, PITC, ui.rPit, x => x.bf > 0, 'ros-pit')}</div>
-    <div class="roster-grid"><div>${ratings}</div>${lineup}</div>
-    <p class="small muted">Players move with their team: when OFF, PIT or DEF goes up or down during the season, so do the ratings here.</p>`;
+    <div class="card" style="margin-top:16px"><h2>${s.year} pitching</h2>${line(st.pit, PITC, ui.rPit, x => x.bf > 0, 'ros-pit')}</div>`;
 }
 export function bindRosterTab(name, redraw) {
   const s = S();
@@ -138,6 +149,7 @@ export function renderPlayer(id) {
       <div class="team-hero-sub">${posLabel(p)}${p.alt?.length ? ` (also ${p.alt.join(', ')})` : ''} · ${CLASS[p.cls]} · Bats ${p.bats}, throws ${p.throws} · <a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}${p.from ? ` · Transfer from ${esc(p.from)}` : ''}</div>${p.home || p.stars ? `<div class="team-hero-sub">${p.home ? esc(p.home) : ''}${p.stars > 1 ? `${p.home ? ' · ' : ''}${'★'.repeat(p.stars)} recruit${p.nat ? `, No. ${p.nat} in his class` : ''}` : p.stars === 1 ? ' · Walk-on' : ''}</div>` : ''}</div>
       <a class="btn" href="${teamHref(school)}" id="pl-team">Team roster</a></div>
     <div class="kpis kpis-sm"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${RTITLE[k].replace(/ \(.*/, '')}</div></div>`).join('')}</div>
+    ${playerAwardsCard(id, has)}
     ${table('bat', BATC)}${table('pit', PITC)}
     ${has.length > 1 ? `<div class="card" style="margin-top:16px"><h2>Development</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th><th class="num">OVR</th>${keys.map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>${has.map((yr, i) => { const e = playerIndex(L.seasons[yr]).get(id), q = current(e.p, e.ros, L.seasons[yr].teams[e.school]); const pr = i ? (x => overall(current(x.p, x.ros, L.seasons[has[i - 1]].teams[x.school])))(playerIndex(L.seasons[has[i - 1]]).get(id)) : null, dl = pr === null ? 0 : overall(q) - pr; return `<tr><td>${yr}</td><td>${team(e.school, { rank: false, size: 16 })}</td><td>${CLASS[e.p.cls]}</td><td class="num"><b>${overall(q)}</b>${dl ? ` <span class="${dl > 0 ? 'good' : 'bad'} small">${dl > 0 ? '+' : ''}${dl}</span>` : ''}</td>${keys.map(k => `<td class="num">${q[k] ?? ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>` : ''}
     ${per.some(x => x.bat?.pa || x.pit?.bf) ? '' : '<div class="card"><p class="muted" style="margin:0">Hasn\'t played in a game yet.</p></div>'}

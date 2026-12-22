@@ -8,11 +8,11 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222132634';
-import { cityPoint, miles } from './geo.js?v=20261222132634';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261222132634';
-import { seasonStats } from './stats.js?v=20261222132634';
-import { records } from './standings.js?v=20261222132634';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222140034';
+import { cityPoint, miles } from './geo.js?v=20261222140034';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261222140034';
+import { seasonStats } from './stats.js?v=20261222140034';
+import { records } from './standings.js?v=20261222140034';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);

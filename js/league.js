@@ -1,18 +1,19 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222132634';
-import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222132634';
-import { simulate, simulateLine } from './lineups.js?v=20261222132634';
-import { ensureRosters, usedNames } from './roster.js?v=20261222132634';
-import { estimateHitsErrors } from './sim.js?v=20261222132634';
-import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, RATING_KEYS } from './offseason.js?v=20261222132634';
-import { seasonStats } from './stats.js?v=20261222132634';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261222132634';
-import { replayRatings, ensureBase } from './ratings.js?v=20261222132634';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261222132634';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222132634';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222132634';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222140034';
+import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222140034';
+import { simulate, simulateLine } from './lineups.js?v=20261222140034';
+import { ensureRosters, usedNames } from './roster.js?v=20261222140034';
+import { estimateHitsErrors } from './sim.js?v=20261222140034';
+import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, RATING_KEYS } from './offseason.js?v=20261222140034';
+import { awardsOf } from './awards.js?v=20261222140034';
+import { seasonStats } from './stats.js?v=20261222140034';
+import { generatePoll, releaseDuePolls } from './polls.js?v=20261222140034';
+import { replayRatings, ensureBase } from './ratings.js?v=20261222140034';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261222140034';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222140034';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222140034';
 
 export const SCHEMA_VERSION = 4;
 
@@ -553,6 +554,7 @@ export function startNextSeason(league) {
   const year = prev.year + 1;
   if (league.draft?.year !== year) makeDraft(league);
   if (Object.keys(league.draft.teams).length < 16) throw new Error('The NCAA field needs at least 16 teams.');
+  awardsOf(prev); // settled, and saved with the season
   const plan = syncOffseason(league), { teams, moves = [] } = league.draft;
   const added = Object.values(teams).filter(t => !t.dev);
   // New schools change what an average team is.

@@ -1,20 +1,21 @@
 // App shell: loading the dynasty, the top bar, and page routing.
 
-import { loadLeague, saveLeague } from './store.js?v=20261222132634';
-import { loadLogoTable } from './logos.js?v=20261222132634';
-import { newLeague, afterChange, migrateLeague } from './league.js?v=20261222132634';
-import { ctx, app, cache, persist, esc } from './ui.js?v=20261222132634';
-import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261222132634';
-import { renderRecords } from './views-records.js?v=20261222132634';
-import { renderStats, renderPlayer } from './views-players.js?v=20261222132634';
-import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261222132634';
+import { loadLeague, saveLeague } from './store.js?v=20261222140034';
+import { loadLogoTable } from './logos.js?v=20261222140034';
+import { newLeague, afterChange, migrateLeague } from './league.js?v=20261222140034';
+import { ctx, app, cache, persist, esc } from './ui.js?v=20261222140034';
+import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261222140034';
+import { renderRecords } from './views-records.js?v=20261222140034';
+import { renderAwards } from './views-awards.js?v=20261222140034';
+import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261222140034';
+import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261222140034';
 
 const VIEWS = { home: 'Home', schedule: 'Schedule', standings: 'Standings', rankings: 'Rankings', postseason: 'Postseason', offseason: 'Offseason', teams: 'Teams', stats: 'Stats', coaches: 'Coaches', conferences: 'Conferences', history: 'History', records: 'Records', settings: 'Settings' };
-const SUBVIEWS = { team: 'teams', conference: 'conferences', coach: 'coaches', player: 'stats' };
+const SUBVIEWS = { team: 'teams', conference: 'conferences', coach: 'coaches', player: 'stats', awards: 'stats' };
 const RENDER = {
   home: renderHome, schedule: renderSchedule, standings: () => renderStandings(routeArg()), rankings: renderRankings, postseason: () => renderPostseason(routeArg()),
   offseason: renderOffseason, teams: renderTeams, coaches: renderCoaches, conferences: renderConferences, history: renderHistory, records: renderRecords, settings: renderSettings,
-  stats: renderStats, player: () => renderPlayer(routeArg()),
+  awards: () => renderAwards(routeArg(), statTabs('awards')), stats: renderStats, player: () => renderPlayer(routeArg()),
   team: () => renderTeamPage(routeArg()), coach: () => renderCoachPage(routeArg()), conference: () => renderConferencePage(routeArg()),
 };
 
@@ -41,10 +42,31 @@ export function render() {
   catch (e) { console.error(e); app.innerHTML = `<div class="empty">Something went wrong drawing this page: ${esc(e.message)}</div>`; }
 }
 
-let lastView = null;
-window.addEventListener('hashchange', () => { const v = currentView(); render(); if (v !== lastView) window.scrollTo(0, 0); lastView = v; });
+// ---------- the Back button ----------
+// Every page visited in the app is numbered in the browser's own history, so
+// Back always goes to the last page here and never leaves the app. Going back
+// returns to the same place on the page.
+let here = 0, lastView = null;
+const spots = {}; // page number -> scroll position
+const backBtn = document.getElementById('back');
+const markPage = () => { backBtn.disabled = here === 0; };
+backBtn.onclick = () => { if (here > 0) history.back(); };
+window.addEventListener('scroll', () => { spots[here] = window.scrollY; }, { passive: true });
+window.addEventListener('hashchange', () => {
+  const at = history.state?.page, returning = at !== undefined;
+  if (returning) here = at; else { here++; history.replaceState({ page: here }, ''); }
+  markPage();
+  const v = currentView(), y = returning ? spots[here] || 0 : null;
+  document.getElementById('modal').close?.();
+  render();
+  if (y !== null) window.scrollTo(0, y); else if (v !== lastView) window.scrollTo(0, 0);
+  lastView = v;
+});
 
 async function boot() {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  if (history.state?.page === undefined) history.replaceState({ page: 0 }, '');
+  here = history.state.page; lastView = currentView(); markPage();
   ctx.render = render;
   let league = await loadLeague();
   if (!league || !league.seasons) {

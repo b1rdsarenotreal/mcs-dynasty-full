@@ -47,6 +47,22 @@ try:
         hr = pg.evaluate("[...document.querySelectorAll('#st-table tbody tr')].map(r => +r.cells[11].textContent)")
         assert hr == sorted(hr, reverse=True) and hr[0] > 0, hr[:9]
         pg.screenshot(path=f"{OUT}/p5-batting.png")
+        # Back: to the last page, at the same spot, any number of times, and never out of the app
+        pg.click("[data-stab='leaders']"); pg.wait_for_selector(".rec-grid"); pg.evaluate("window.scrollTo(0, 400)"); pg.wait_for_timeout(150)
+        name = pg.locator(".rec-list .pl-link").nth(12).inner_text(); pg.evaluate("document.querySelectorAll('.rec-list .pl-link')[12].click()"); pg.wait_for_selector("#pl-team")
+        assert pg.evaluate("scrollY") == 0, "a new page starts at the top"
+        pg.click("#pl-team"); pg.wait_for_selector("#lu"); assert pg.locator("#ros-bat").count() == 0, "stats have their own tab"
+        pg.click("[data-ttab='stats']"); pg.wait_for_selector("#ros-bat"); pg.screenshot(path=f"{OUT}/p9-teamstats.png")
+        pg.click("#back"); pg.wait_for_timeout(200); assert name in pg.inner_text(".team-hero-name")
+        pg.click("#back"); pg.wait_for_timeout(200); assert pg.locator(".rec-grid").count() and abs(pg.evaluate("scrollY") - 400) < 5, "back to the same spot"
+        for _ in range(12):
+            if pg.locator("#back").is_disabled(): break
+            pg.click("#back"); pg.wait_for_timeout(120)
+        assert pg.locator("#back").is_disabled() and pg.url.startswith(url), "back stops at the first page"
+        pg.goto(url + "#/stats"); pg.wait_for_selector(".steps"); pg.click(".steps a:has-text('Awards')"); pg.wait_for_selector(".aw-card"); assert "If the voting were today" in pg.content()
+        pg.screenshot(path=f"{OUT}/p10-awards.png", full_page=True)
+        pg.select_option("#aw-scope", "Big Ten"); pg.wait_for_timeout(250); assert "Big Ten Pitcher of the Year" in pg.content() and pg.locator(".aw-team").count() == 2
+        pg.click(".steps a:has-text('Batting')"); pg.wait_for_selector("#st-table")
         pg.goto(url + "#/team/Oklahoma"); pg.click("[data-ttab='roster']"); pg.wait_for_selector("#lu"); pg.screenshot(path=f"{OUT}/p6-roster.png", full_page=True)
         first = pg.input_value("[data-lp='0']"); fourth = pg.input_value("[data-lp='3']")
         pg.select_option("[data-lp='0']", fourth); assert pg.input_value("[data-lp='3']") == first, "picking a player in the lineup swaps them"
@@ -67,7 +83,7 @@ try:
         assert "Test Slugger" in pg.inner_text("#st-table"), "stats and names are saved"
         for w in (390, 768):
             pg.set_viewport_size({"width": w, "height": 850})
-            for h in ("stats", "team/Oklahoma", "schedule"):
+            for h in ("stats", "awards", "team/Oklahoma", "schedule"):
                 pg.goto(url + "#/" + h); pg.wait_for_timeout(300)
                 if h.startswith("team"): pg.click("[data-ttab='roster']")
                 assert pg.evaluate("document.documentElement.scrollWidth") <= w, (w, h)

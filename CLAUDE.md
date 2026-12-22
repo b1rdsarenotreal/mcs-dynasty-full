@@ -19,6 +19,9 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   kept for `winProbability`, `ovr` and as the yardstick in tests).
 - `js/lineups.js`: game day (tired arms, starter, lineup). `js/stats.js`:
   season stats from box scores. `js/boxscore.js`, `js/views-players.js`: pages.
+- `js/awards.js`, `js/views-awards.js`: season awards, worked out from box
+  scores and kept in `season.awards` until a game changes. Raise `VERSION` in
+  `awards.js` only on purpose: it re-votes every past season.
 - `js/library.js`: the team list for + Add team.
 - `g.box` and `season.rosters` are saved separately from the league
   (`deep-<year>` keys, `js/store.js`). After changing a roster, bump
@@ -62,7 +65,7 @@ older saved boxes don't have them.
 
 ## Next
 
-Awards and player records. Batter splits (left/right) if asked.
+Player records. Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
 
 ## Before every commit
 

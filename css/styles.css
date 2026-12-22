@@ -1202,3 +1202,28 @@ dialog.bx-modal { width: min(1040px, calc(100vw - 24px)); max-height: calc(100dv
 dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .tall-modal .modal-head { position: sticky; top: 0; background: var(--panel); z-index: 2; }
 @media (max-width: 1000px) { .recruit-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- back button and awards ---------- */
+.back-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; margin-right: 2px; border: 0; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.back-btn svg { width: 20px; height: 20px; }
+.back-btn:hover:not(:disabled) { background: rgba(255,255,255,.22); }
+.back-btn:disabled { opacity: .3; cursor: default; }
+.back-btn:focus-visible { outline: 2px solid var(--optic); outline-offset: 2px; }
+.aw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.aw-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 16px; background: var(--tc, var(--panel-2)); text-decoration: none; }
+.aw-card.empty-card { border: 1px solid var(--line); }
+.aw-title { font: 700 13.5px var(--body); opacity: .88; }
+.aw-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.aw-name { font: 700 23px/1.15 var(--display); overflow-wrap: anywhere; }
+.aw-sub { font-size: 13.5px; opacity: .88; margin-top: 3px; }
+.aw-line { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.aw-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.aw-teams > .card + .card { margin-top: 0; }
+.aw-team h3 { margin: 0 0 6px; }
+.aw-team li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.aw-team li:last-child { border-bottom: 0; }
+.aw-pos { width: 46px; flex: none; font-weight: 700; font-size: 12.5px; color: var(--muted); padding-top: 1px; }
+.aw-who { min-width: 0; } .aw-stat { display: block; }
+.aw-year { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; padding: 6px 0; align-items: start; }
+.aw-year .plain-list { margin: 0; } .aw-year .plain-list li { padding: 1px 0 5px; }
+.aw-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
