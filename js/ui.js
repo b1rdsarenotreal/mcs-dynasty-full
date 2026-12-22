@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222151111';
-import { logoFor } from './logos.js?v=20261222151111';
-import { LOGO_ALIASES } from './data.js?v=20261222151111';
-import { ovr, winProbability } from './sim.js?v=20261222151111';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222151111';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222151111';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222151111';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222151111';
-import { DAY_ORDER } from './schedule.js?v=20261222151111';
-import { playerBox } from './boxscore.js?v=20261222151111';
-import { esc } from './util.js?v=20261222151111';
+import { saveLeague } from './store.js?v=20261222152919';
+import { logoFor, confLogoFor } from './logos.js?v=20261222152919';
+import { LOGO_ALIASES } from './data.js?v=20261222152919';
+import { ovr, winProbability } from './sim.js?v=20261222152919';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222152919';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222152919';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222152919';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222152919';
+import { DAY_ORDER } from './schedule.js?v=20261222152919';
+import { playerBox } from './boxscore.js?v=20261222152919';
+import { esc } from './util.js?v=20261222152919';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -136,11 +136,12 @@ export function wsShort(name) {
 }
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
+export const confLogoUrl = c => confLogoFor(c, confInfo(c));
 export function confLogo(c, size = 24) {
-  const info = confInfo(c);
+  const info = confInfo(c), url = confLogoUrl(c);
   const badge = `<span class="conf-badge" style="width:${size}px;height:${size}px;font-size:${Math.max(8, size * 0.34)}px;background:${esc(info.color)}">${esc(info.abbr || initials(c))}</span>`;
-  if (!info.logo) return badge;
-  return `<span class="conf-logo" style="width:${size}px;height:${size}px"><img src="${esc(info.logo)}" alt="" onerror="this.parentNode.classList.add('broken')">${badge}</span>`;
+  if (!url) return badge;
+  return `<span class="conf-logo" title="${esc(c)}" style="width:${size}px;height:${size}px"><img src="${esc(url)}" alt="" onerror="this.parentNode.classList.add('broken')">${badge}</span>`;
 }
 
 // Read an image file and shrink it to at most `max` pixels, as a data URL.

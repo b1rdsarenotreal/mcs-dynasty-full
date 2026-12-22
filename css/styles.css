@@ -1239,3 +1239,6 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .wide-rec { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .rec-list li.has-logo { grid-template-columns: 22px auto minmax(0, 1fr) auto; gap: 8px; }
 .rec-logos { display: inline-flex; gap: 3px; padding-top: 2px; }
+
+/* Conference logos are drawn for white, so they get a white tile in dark mode. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .conf-logo:not(.broken) { background: #fff; border-radius: 4px; } }

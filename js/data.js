@@ -139,7 +139,7 @@ export const SITES = {
 };
 
 // Names the logo list may know a school by.
-export const LOGO_ALIASES = { 'Central Florida': 'UCF', 'UMKC': 'Kansas City', 'UW–Whitewater': 'Wisconsin-Whitewater' };
+export const LOGO_ALIASES = { 'Central Florida': 'UCF' };
 
 // Head coaches for the first season (editable in the app).
 export const COACHES = {

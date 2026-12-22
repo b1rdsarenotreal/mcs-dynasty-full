@@ -1,12 +1,27 @@
 // Team logos. Primary source: the college football logo list at
 // https://gist.github.com/saiemgilani/c6596f0e1c8b148daabc2b7f1e6f6add
 // (ESPN logo URLs keyed by school and alternate names). It's fetched once and
-// cached in this browser. Teams it doesn't cover show their initials until
-// the commissioner adds a logo.
+// cached in this browser. ESPN's logos for the schools it misses (mostly ones
+// without football) and for conferences are listed here. Anything else shows
+// its initials until the commissioner adds a logo.
 
 const GIST_RAW = 'https://gist.githubusercontent.com/saiemgilani/c6596f0e1c8b148daabc2b7f1e6f6add/raw/logos';
 const CACHE_KEY = 'mcs-full-logo-table-v1';
 const MAX_AGE = 30 * 24 * 3600 * 1000;
+
+// ESPN's number for schools the list doesn't have, or has under another name.
+// Each was checked by eye (December 2026).
+const ESPN = 'https://a.espncdn.com/i/teamlogos/';
+const ESPN_ID = {
+  'Bemidji State': 132, 'Cal State Fullerton': 2239, 'Detroit Mercy': 2174, 'Green Bay': 2739, Hawaii: 62, 'Long Beach State': 299, Milwaukee: 270,
+  'New Haven': 2441, Oakland: 2473, 'Saint Louis': 139, 'St. Thomas': 2900, 'UC Santa Barbara': 2540, UMKC: 140, 'UW–Whitewater': 2745,
+};
+// Conference names, lowercase without "conference" or "league", to ESPN's file.
+const CONF_FILE = {
+  'big 12': 'big_12', 'big ten': 'big_ten', 'big west': 'big_west', horizon: 'horizon', mac: 'mid_american', 'mid-american': 'mid_american', 'sun belt': 'sun_belt',
+  sec: 'sec', southeastern: 'sec', acc: 'acc', 'atlantic coast': 'acc', 'pac-12': 'pac_12', american: 'american', 'mountain west': 'mountain_west', 'conference usa': 'conference_usa', 'c-usa': 'conference_usa',
+  'big east': 'big_east', summit: 'summit', 'missouri valley': 'missouri_valley', 'big sky': 'big_sky', 'atlantic 10': 'atlantic_10', wac: 'wac', 'western athletic': 'wac',
+};
 
 let table = null; // lowercased name -> { light, dark, color, altColor }
 
@@ -72,6 +87,14 @@ export async function loadLogoTable({ force = false } = {}) {
 export function logoFor(team, aliases = {}) {
   if (!team) return null;
   if (team.logoOverride) return https(team.logoOverride);
+  if (Object.hasOwn(ESPN_ID, team.school)) return `${ESPN}ncaa/500/${ESPN_ID[team.school]}.png`;
   const hit = table?.[norm(team.school)] || table?.[norm(aliases[team.school])];
   return hit ? hit.light : null;
+}
+
+// A conference's own logo first, then ESPN's for its name, or null.
+export function confLogoFor(name, info) {
+  if (info?.logo) return https(info.logo);
+  const n = norm(name), f = CONF_FILE[n] || CONF_FILE[n.replace(/ (conference|league)$/, '')];
+  return f ? `${ESPN}ncaa_conf/500/${f}.png` : null;
 }

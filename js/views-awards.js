@@ -1,11 +1,11 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, $, esc, teamInfo, logoImg } from './ui.js?v=20261222151111';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames } from './awards.js?v=20261222151111';
-import { seasonStats, ipText } from './stats.js?v=20261222151111';
-import { playerIndex, CLASS } from './roster.js?v=20261222151111';
-import { playerHref } from './boxscore.js?v=20261222151111';
-import { fmtPct } from './util.js?v=20261222151111';
+import { ctx, S, app, $, esc, teamInfo, logoImg } from './ui.js?v=20261222152919';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames } from './awards.js?v=20261222152919';
+import { seasonStats, ipText } from './stats.js?v=20261222152919';
+import { playerIndex, CLASS } from './roster.js?v=20261222152919';
+import { playerHref } from './boxscore.js?v=20261222152919';
+import { fmtPct } from './util.js?v=20261222152919';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 const batLine = b => `${fmtPct(b.avg)}, ${b.hr} HR, ${b.rbi} RBI, ${fmtPct(b.ops)} OPS`;

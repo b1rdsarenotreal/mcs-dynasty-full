@@ -2,10 +2,10 @@
 // development, and each team's roster for next season. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261222151111';
-import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261222151111';
-import { starsLabel } from './offseason.js?v=20261222151111';
-import { playerHref } from './boxscore.js?v=20261222151111';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261222152919';
+import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261222152919';
+import { starsLabel } from './offseason.js?v=20261222152919';
+import { playerHref } from './boxscore.js?v=20261222152919';
 
 export const offUi = { tab: 'teams', team: '', recruits: 40, portal: 60 };
 const sg = x => `${x > 0 ? '+' : ''}${x}`;

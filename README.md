@@ -188,7 +188,7 @@ Everything is worked out from the games, so it updates as you play and includes 
 
 ## Logos
 
-Logos come from [this college logo list](https://gist.github.com/saiemgilani/c6596f0e1c8b148daabc2b7f1e6f6add), which points to ESPN's images, and are cached in your browser. Schools it doesn't cover, mostly ones without football, show a badge in their colors with their abbreviation. You can give any team or conference its own logo by pasting an image link or uploading a file on its page.
+Logos come from [this college logo list](https://gist.github.com/saiemgilani/c6596f0e1c8b148daabc2b7f1e6f6add), which points to ESPN's images, and are cached in your browser. ESPN's logos for the schools it misses (mostly ones without football) and for conferences are set in `js/logos.js`. A conference gets its logo by name, so one you add as SEC or Summit League has it right away. Anything else shows a badge in its colors with its abbreviation. You can give any team or conference its own logo by pasting an image link or uploading a file on its page.
 
 ## Run it on GitHub Pages
 
