@@ -27,12 +27,24 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 - The browser database is `mcs-dynasty-full`. Never use MCS's `mcs-dynasty`:
   both sites share an origin.
 
+## How coaches manage (December 2026 tuning)
+
+`hookChance`, the pinch-hit and pinch-run odds in `half`, `takeField` and
+`coachStyle` in `js/game.js` were fitted to 20 real box scores from the owner
+(women's college games, so only used for how coaches use players; scoring and
+strikeouts stay matched to MCS). Targets per team per game: 1.05 pinch
+hitters, 1.35 pinch runners, 2.2 pitchers, 20-25% complete games, relieved
+starters face a median of 17 batters, relievers 7, about 60% of changes
+mid-inning, 0.35 sacrifice bunts, 0.75 wild pitches and passed balls, 3.7
+pitches a batter. `tests/players.test.mjs` checks these. If you change them,
+re-check scoring and win rates against `js/sim.js` too.
+
+Box rows only ever gain columns at the end; read new ones with `|| 0`, since
+older saved boxes don't have them.
+
 ## Next
 
-Tune substitutions and pitching changes to real box scores the owner supplies
-(women's college games: use them for how coaches use players, not for scoring
-or strikeout levels). Then sacrifice bunts, re-entry details, awards and
-player records.
+Awards and player records. Batter splits (left/right) if asked.
 
 ## Before every commit
 

@@ -1,17 +1,17 @@
 // Player and team statistics, added up from every game's box score.
 
-import { BAT, PIT } from './game.js?v=20261222122927';
-import { playerIndex } from './roster.js?v=20261222122927';
-import { isFinal } from './standings.js?v=20261222122927';
+import { BAT, PIT } from './game.js?v=20261222124259';
+import { playerIndex } from './roster.js?v=20261222124259';
+import { isFinal } from './standings.js?v=20261222124259';
 
-const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, e: 0 });
-const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0 });
-const BK = [['ab', BAT.AB], ['r', BAT.R], ['h', BAT.H], ['rbi', BAT.RBI], ['bb', BAT.BB], ['k', BAT.K], ['d', BAT.D], ['t', BAT.T], ['hr', BAT.HR], ['sb', BAT.SB], ['cs', BAT.CS], ['hbp', BAT.HBP], ['sf', BAT.SF], ['gdp', BAT.GDP]];
-const PK = [['bf', PIT.BF], ['outs', PIT.OUTS], ['h', PIT.H], ['r', PIT.R], ['er', PIT.ER], ['bb', PIT.BB], ['k', PIT.K], ['hr', PIT.HR], ['hbp', PIT.HBP]];
+const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, sh: 0, e: 0 });
+const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0, np: 0, wp: 0 });
+const BK = [['ab', BAT.AB], ['r', BAT.R], ['h', BAT.H], ['rbi', BAT.RBI], ['bb', BAT.BB], ['k', BAT.K], ['d', BAT.D], ['t', BAT.T], ['hr', BAT.HR], ['sb', BAT.SB], ['cs', BAT.CS], ['hbp', BAT.HBP], ['sf', BAT.SF], ['gdp', BAT.GDP], ['sh', BAT.SH]];
+const PK = [['bf', PIT.BF], ['outs', PIT.OUTS], ['h', PIT.H], ['r', PIT.R], ['er', PIT.ER], ['bb', PIT.BB], ['k', PIT.K], ['hr', PIT.HR], ['hbp', PIT.HBP], ['np', PIT.NP], ['wp', PIT.WP]];
 
 export function rates(b) {
-  const pa = b.ab + b.bb + b.hbp + b.sf, tb = b.h + b.d + 2 * b.t + 3 * b.hr;
-  const avg = b.ab ? b.h / b.ab : 0, obp = pa ? (b.h + b.bb + b.hbp) / pa : 0, slg = b.ab ? tb / b.ab : 0;
+  const on = b.ab + b.bb + b.hbp + b.sf, pa = on + b.sh, tb = b.h + b.d + 2 * b.t + 3 * b.hr;
+  const avg = b.ab ? b.h / b.ab : 0, obp = on ? (b.h + b.bb + b.hbp) / on : 0, slg = b.ab ? tb / b.ab : 0;
   return Object.assign(b, { pa, tb, avg, obp, slg, ops: obp + slg });
 }
 // ERA per seven innings, as in college softball.
@@ -46,7 +46,7 @@ export function seasonStats(season, filter = null) {
       for (const x of S.bat) {
         const b = (bat[B.ids[x[0]]] ||= Object.assign(newBat(), { id: B.ids[x[0]], school }));
         b.g++; if (!x[BAT.IN]) b.gs++;
-        for (const [n, i] of BK) { b[n] += x[i]; T.bat[n] += x[i]; }
+        for (const [n, i] of BK) { const v = x[i] || 0; b[n] += v; T.bat[n] += v; }
       }
       for (const [i, n] of S.err) { const id = B.ids[i]; (bat[id] ||= Object.assign(newBat(), { id, school })).e += n; T.bat.e += n; }
       const opp = k === 'home' ? g.awayR : g.homeR;
@@ -55,7 +55,7 @@ export function seasonStats(season, filter = null) {
         p.g++; if (!n) p.gs++;
         if (S.pit.length === 1) { p.cg++; T.pit.cg++; if (!opp) p.sho++; }
         if (B.w === x[0]) { p.w++; T.pit.w++; } if (B.l === x[0]) { p.l++; T.pit.l++; } if (B.s === x[0]) { p.sv++; T.pit.sv++; }
-        for (const [nm, i] of PK) { p[nm] += x[i]; T.pit[nm] += x[i]; }
+        for (const [nm, i] of PK) { const v = x[i] || 0; p[nm] += v; T.pit[nm] += v; }
       });
       if (!opp) T.pit.sho++;
     }

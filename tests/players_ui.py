@@ -27,9 +27,15 @@ try:
         pg.fill("#m-homeH", "8"); pg.fill("#m-homeE", "2")
         pg.click("#m-save"); pg.wait_for_timeout(400)
         pg.locator(".game.final").first.click(); pg.wait_for_selector(".bx-players")
-        tots = pg.evaluate("[...document.querySelectorAll('.pbox tr.tot')].map(r => [...r.cells].slice(1).map(c => +c.textContent))")
+        tots = pg.evaluate("[...document.querySelectorAll('.pbox tr.tot')].filter(r => r.cells.length === 7).map(r => [...r.cells].slice(1).map(c => +c.textContent))")
         assert tots[0][1] == 4 and tots[1][1] == 6 and tots[1][2] == 8, f"box score matches the typed line: {tots}"
         pg.screenshot(path=f"{OUT}/p1-box.png")
+        # The whole box score scrolls inside the window, with the buttons in view.
+        pg.locator(".bx-pbp summary").click(); pg.evaluate("document.querySelector('dialog').scrollTop = 0"); pg.mouse.move(700, 500)
+        for _ in range(60): pg.mouse.wheel(0, 600)
+        pg.wait_for_timeout(300)
+        at = pg.evaluate("(d => [d.scrollTop, d.scrollHeight - d.clientHeight - d.scrollTop, d.querySelector('.bx-foot').getBoundingClientRect().bottom <= innerHeight, d.querySelector('.ga-top').getBoundingClientRect().top >= 0])(document.querySelector('dialog'))")
+        assert at[0] > 300 and at[1] < 2 and at[2] and at[3], f"box score scrolls to the end: {at}"
         pg.locator(".bx-pbp summary").click(); pg.locator(".bx-pbp").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/p2-pbp.png")
         assert pg.locator(".pbp-half").count() == 13
         pg.locator(".pbox .pl-link").first.click(); pg.wait_for_selector(".glog"); pg.wait_for_timeout(200)

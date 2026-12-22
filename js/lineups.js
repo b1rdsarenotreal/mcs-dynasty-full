@@ -1,9 +1,9 @@
 // Game day: who starts, who pitches and who is tired, from the season so far.
 
-import { DAY_ORDER } from './schedule.js?v=20261222122927';
-import { makeSide, pickStaff, playGame, gameFromLine, PIT } from './game.js?v=20261222122927';
-import { ensureRosters, pickLineup, savedLineup } from './roster.js?v=20261222122927';
-import { rng, hashStr } from './util.js?v=20261222122927';
+import { DAY_ORDER } from './schedule.js?v=20261222124259';
+import { makeSide, pickStaff, coachStyle, playGame, gameFromLine, PIT } from './game.js?v=20261222124259';
+import { ensureRosters, pickLineup, savedLineup } from './roster.js?v=20261222124259';
+import { rng, hashStr } from './util.js?v=20261222124259';
 
 const dayOf = g => g.week * 7 + (DAY_ORDER[g.day] ?? 4);
 
@@ -22,6 +22,9 @@ export function tiredArms(season, school, g) {
   return out;
 }
 
+// A coach's style goes with him from school to school.
+export const styleOf = (season, school) => coachStyle(season.teams[school]?.coachId || school);
+
 // Everything the simulator needs for one game.
 export function gameSetup(season, g, seed) {
   ensureRosters(season);
@@ -33,7 +36,7 @@ export function gameSetup(season, g, seed) {
     const staff = pickStaff(ros, tired, { r, saveAce: !!g.midweek, big }).filter((id, i, a) => !lu0 || !lu0.some(x => x.id === id && x.pos !== 'DP') || a.length < 3);
     const pitcher = ros.players.find(p => p.id === staff[0]);
     const lineup = lu0 ? lu0.map(x => ({ ...x })) : pickLineup(ros, { r, pitcher, noise: big ? 0.6 : g.midweek ? 4.5 : 2.4 });
-    return makeSide(season.teams[school], ros, { lineup, staff, tired });
+    return makeSide(season.teams[school], ros, { lineup, staff, tired, style: styleOf(season, school) });
   };
   return { home: side(g.home), away: side(g.away), neutral: !!g.neutral, seed: base, volatility: Number(s.volatility) || 1, runRule: s.runRule, tiebreaker: s.tiebreaker };
 }

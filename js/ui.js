@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222122927';
-import { logoFor } from './logos.js?v=20261222122927';
-import { LOGO_ALIASES } from './data.js?v=20261222122927';
-import { ovr, winProbability } from './sim.js?v=20261222122927';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222122927';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222122927';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222122927';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222122927';
-import { DAY_ORDER } from './schedule.js?v=20261222122927';
-import { playerBox } from './boxscore.js?v=20261222122927';
-import { esc } from './util.js?v=20261222122927';
+import { saveLeague } from './store.js?v=20261222124259';
+import { logoFor } from './logos.js?v=20261222124259';
+import { LOGO_ALIASES } from './data.js?v=20261222124259';
+import { ovr, winProbability } from './sim.js?v=20261222124259';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222124259';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222124259';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222124259';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222124259';
+import { DAY_ORDER } from './schedule.js?v=20261222124259';
+import { playerBox } from './boxscore.js?v=20261222124259';
+import { esc } from './util.js?v=20261222124259';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -384,7 +384,8 @@ export function openGame(id, { isNew = false, edit = false } = {}) {
   };
   $('#bx-clear', modal).onclick = () => { clearResult(g); modal.close(); changed(); toast('Result cleared.'); };
   if (!modal.open) modal.showModal();
-  $('#bx-edit', modal).focus();
+  $('#bx-edit', modal).focus({ preventScroll: true });
+  modal.scrollTop = 0;
 }
 
 function editGame(id, { isNew = false } = {}) {

@@ -10,12 +10,12 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp } from './util.js?v=20261222122927';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261222122927';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222124259';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261222124259';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
-const BASE = { k: 0.19, bb: 0.077, hbp: 0.016, hr: 0.0215, tri: 0.006, dbl: 0.045, sgl: 0.152, err: 0.03 };
-const TALENT = 21;
+const BASE = { k: 0.19, bb: 0.073, hbp: 0.016, hr: 0.0203, tri: 0.0055, dbl: 0.043, sgl: 0.149, err: 0.03 };
+const TALENT = 20;
 const CODES = ['k', 'bb', 'hbp', 'hr', 'tri', 'dbl', 'sgl', 'err'];
 const HIT = { hr: 1, tri: 1, dbl: 1, sgl: 1 };
 export const REGULATION = 7;
@@ -26,14 +26,24 @@ export const REGULATION = 7;
 //   lineup   [{ id, pos }] nine hitters (eight fielders and a DP)
 //   staff    pitcher ids, starter first, then relievers in order of preference
 //   tired    { pitcherId: rating points lost to recent work }
-export function makeSide(team, ros, { lineup, staff, tired = {} }) {
+export function makeSide(team, ros, { lineup, staff, tired = {}, style = STYLE }) {
   const P = new Map(ros.players.map(p => [p.id, current(p, ros, team)]));
   const bat0 = team.off, arm0 = team.pit;
   for (const p of P.values()) { p.bat = p.con === undefined ? 0 : batOvr(p); p.arm = armOvr(p) - (tired[p.id] || 0); }
   const inLineup = new Set(lineup.map(s => s.id));
   const bench = ros.players.filter(p => !isPitcher(p) && !inLineup.has(p.id)).map(p => p.id);
-  // How good the gloves in the field are against the team's DEF.
-  return { team, P, lineup, staff, tired, bench, bat0, arm0, cache: new Map() };
+  // The median bat in the lineup: pinch hitters are for the weaker half.
+  const mid = lineup.map(s => P.get(s.id).bat).sort((a, b) => a - b)[4];
+  return { team, style, mid, P, lineup, staff, tired, bench, bat0, arm0, cache: new Map() };
+}
+
+// How a coach runs a game, 1 = typical: how quickly he goes to the bullpen,
+// and how much he pinch-hits, pinch-runs, bunts and swaps defenders. In real
+// box scores this differs a lot from coach to coach.
+export const STYLE = { hook: 1, ph: 1, pr: 1, bunt: 1, def: 1 };
+export function coachStyle(key) {
+  const r = rng(hashStr(`style|${key}`)), f = (sd, lo, hi) => clamp(Math.exp(normal(r) * sd), lo, hi);
+  return { hook: f(0.35, 0.5, 2), ph: f(0.5, 0.3, 2.4), pr: f(0.6, 0.15, 2.4), bunt: f(0.5, 0.3, 2.6), def: f(0.5, 0.3, 2.6) };
 }
 
 // The starting pitcher and bullpen order for a game: the best arm once
@@ -103,10 +113,56 @@ function errorBy(r, fs, st) {
 // inning can be replayed until it fits.
 const newState = side => ({
   i: 0, slots: side.lineup.map(s => ({ starter: s.id, id: s.id, pos: s.pos, back: false, out: false })), bench: [...side.bench],
-  pit: side.staff[0], used: [side.staff[0]], bf: 0, pr: 0, at: Object.fromEntries(side.lineup.filter(s => s.pos !== 'DP').map(s => [s.pos, s.id])),
+  pit: side.staff[0], used: [side.staff[0]], bf: 0, pr: 0, hist: {}, moved: null, at: Object.fromEntries(side.lineup.filter(s => s.pos !== 'DP').map(s => [s.pos, s.id])),
 });
 const copyState = s => ({ ...s, slots: s.slots.map(x => ({ ...x })), bench: [...s.bench], used: [...s.used], at: { ...s.at } });
-const fieldOf = st => { for (const s of st.slots) if (s.pos !== 'DP') st.at[s.pos] = s.id; };
+const fieldOf = st => { for (const s of st.slots) if (s.pos !== 'DP' && s.pos !== 'P') st.at[s.pos] = s.id; };
+
+// Can this pitcher take the circle now? A two-way player already in the
+// lineup can when he's the DP, or when the DP can take over his position.
+const dpSlot = st => st.slots.findIndex(s => s.pos === 'DP');
+function canPitch(side, st, id) {
+  const j = st.slots.findIndex(s => s.id === id);
+  if (j < 0) return true;
+  if (st.slots[j].pos === 'DP') return true;
+  const k = dpSlot(st);
+  return k >= 0 && st.slots[k].id !== st.pit && canPlay(side.P.get(st.slots[k].id), st.slots[j].pos);
+}
+// Hand the ball to `id`, moving players around when he was in the lineup.
+function newPitcher(st, id, log) {
+  const move = (i, pos) => { st.slots[i].pos = pos; log.push(['pos', i, st.slots[i].id, pos]); };
+  st.hist = { ...st.hist, [st.pit]: [st.bf, st.pr] };
+  // The old pitcher goes back to his position, and the DP to being the DP.
+  if (st.moved) { move(st.moved.k, 'DP'); move(st.moved.j, st.moved.pos); st.moved = null; }
+  const j = st.slots.findIndex(s => s.id === id);
+  if (j >= 0 && st.slots[j].pos !== 'DP') { const k = dpSlot(st), pos = st.slots[j].pos; st.moved = { j, k, pos }; move(k, pos); move(j, 'P'); }
+  else if (j >= 0) log.push(['pos', j, id, 'P']);
+  st.pit = id; if (!st.used.includes(id)) st.used.push(id);
+  [st.bf, st.pr] = st.hist[id] || [0, 0];
+  fieldOf(st); log.push(['pc', id]);
+}
+
+// The chance of a change before this batter. From real box scores: starters
+// average about two times through the order, runs shorten the leash, the
+// third time through is a natural stopping point, and a clear ace gets longer.
+function hookChance(G, fs, st, r, { fresh, runners, lead, inn, free }) {
+  const p = fs.P.get(st.pit), starter = st.used.length === 1, best = free.length ? fs.P.get(free[0]) : null;
+  if (!best) return 0;
+  const inG = st.bf, R = st.pr;
+  let h = R >= 6 ? 0.5 : R === 5 ? 0.3 : R === 4 ? 0.17 : R === 3 ? 0.085 : R === 2 ? 0.035 : 0;
+  if (!starter) h = Math.max(h, R >= 3 ? 0.27 : R === 2 ? 0.09 : 0.004) + (inG >= 11 ? 0.02 : 0);
+  if (inG < 5) h *= 0.4;
+  h += inG >= 27 ? 0.09 : inG >= 18 ? 0.055 : inG >= 14 ? 0.015 : 0;
+  h += Math.max(0, inG - 27 - (p.sta - 72) * 0.45) * 0.08;
+  // Better than anyone waiting? Leave him in. Not much better? Quick hook.
+  h *= Math.exp(-clamp(p.arm - best.arm, -8, 16) / 9) * 1.2;
+  h *= (runners ? 1 : 0.7) * (fresh ? 2.6 : 1);
+  // The game is in hand: get someone else some work.
+  if (fresh && Math.abs(lead) >= 6 && inn >= 4) h += 0.22;
+  // A slim lead in the last inning: the closer.
+  if (fresh && inn >= REGULATION && lead > 0 && lead <= 3) h += 0.09;
+  return clamp(h * fs.style.hook, 0, 0.75);
+}
 
 // Play one half inning from the two states. Returns the play log and the new
 // states without touching the old ones.
@@ -132,29 +188,45 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
     if (need && (R > need.R || (need.H != null && H > need.H) || (need.E != null && E > need.E))) return null;
     if (++guard > 90) return null;
     const slot = b.slots[b.i];
-    // Pitching change: worn down, hit hard, or saved for another day.
+    // Pitching change.
     if (f.bf > 0 && f.used.length < 5) {
-      const p = fs.P.get(f.pit), limit = 27 + (p.sta - 72) * 0.45 - (f.used.length > 1 ? 6 : 0), big = Math.abs(lead()) >= 6 && inn >= 4 && !on[0] && !on[1] && !on[2] && outs === 0;
-      const trouble = f.pr >= 5 || (f.pr >= 3 && f.bf <= 12) || (f.used.length > 1 && f.pr >= 3);
-      if (r() < (f.bf >= limit ? 0.45 : 0) + (trouble ? 0.24 : 0) + (big ? 0.2 : 0)) {
-        const free = fs.staff.filter(id => !f.used.includes(id) && !f.slots.some(s => s.id === id));
+      const runners = !!(on[0] || on[1] || on[2]), fLead = -lead();
+      // The starter can come back once if he wasn't hit hard.
+      const back = f.used.length > 1 && f.pit !== f.used[0] && !f.back && (f.hist[f.used[0]]?.[1] ?? 9) <= 2 && (f.hist[f.used[0]]?.[0] ?? 99) < 22;
+      const free = fs.staff.filter(id => (!f.used.includes(id) || (back && id === f.used[0])) && canPitch(fs, f, id));
+      if (r() < hookChance(G, fs, f, r, { fresh: outs === 0 && !runners && !log.some(e => e[0] === 'pa'), runners, lead: fLead, inn, free })) {
         // Up or down big, a coach saves his better arms.
-        const c = Math.abs(lead()) >= 6 ? free.slice(2, 6) : free.slice(0, 2);
-        const pickP = c.length ? c[Math.floor(r() * r() * c.length)] : free[0];
-        if (pickP) { f.pit = pickP; f.used.push(pickP); f.bf = 0; f.pr = 0; log.push(['pc', pickP]); }
+        const c = Math.abs(lead()) >= 6 ? (free.length > 3 ? free.slice(2, 6) : free) : free.slice(0, 3);
+        // A two-way player already in the game is a favorite choice.
+        const two = free.slice(0, 5).find(x => f.slots.some(y => y.id === x));
+        const id = two && r() < 0.6 ? two : c[Math.floor(r() ** 1.8 * c.length)];
+        if (id) { if (id === f.used[0]) f.back = true; newPitcher(f, id, log); }
       }
     }
-    // Pinch hitter: late, close, a weak bat due up and a better one waiting.
-    if (late && Math.abs(lead()) <= 3 && lead() <= 1 && slot.id === slot.starter && !slot.back && slot.id !== b.pit && b.bench.length && r() < 0.3) {
-      const cur = bs.P.get(slot.id); let best = null;
-      for (const id of b.bench) { const x = bs.P.get(id); if (!best || x.bat > best.bat) best = x; }
-      if (best && best.bat > cur.bat - 1.5) { b.bench.splice(b.bench.indexOf(best.id), 1); slot.id = best.id; slot.sub = 'ph'; log.push(['ph', b.i, best.id]); }
+    // Pinch hitter: the weaker bats, more often late and when behind.
+    if (slot.id !== b.pit && !slot.sub && b.bench.length && inn >= 2) {
+      const cur = bs.P.get(slot.id), usable = !slot.back || inn >= REGULATION;
+      if (usable && cur.bat < bs.mid) {
+        const p = (inn <= 3 ? 0.03 : inn === 4 ? 0.05 : inn === 5 ? 0.14 : inn === 6 ? 0.17 : 0.19) * (lead() < 0 ? 1.35 : lead() === 0 ? 0.95 : 0.6) * bs.style.ph;
+        if (r() < p) {
+          const c = [...b.bench].sort((x, y) => bs.P.get(y).bat - bs.P.get(x).bat).slice(0, 3), id = c[Math.floor(r() * r() * c.length)];
+          if (bs.P.get(id).bat > cur.bat - 9) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'ph'; log.push(['ph', b.i, id]); }
+        }
+      }
+    }
+    // Wild pitch or passed ball: everyone moves up.
+    if ((on[0] || on[1] || on[2]) && r() < 0.05) {
+      const wild = r() < clamp(0.68 - (fs.P.get(f.pit).ctl - fs.team.pit) * 0.008, 0.4, 0.9), sc = [];
+      if (on[2]) { score(on[2], sc, wild); on[2] = null; }
+      on[2] = on[1]; on[1] = on[0]; on[0] = null;
+      log.push([wild ? 'wp' : 'pb', wild ? f.pit : f.at.C, sc]);
+      if (over) break;
     }
     // Stolen base.
     if (on[0] && !on[1] && !(guide && outs === 2)) {
       const x = bs.P.get(on[0].id), spd = x.spd ?? 60;
-      if (Math.abs(lead()) < 7 && r() < clamp(0.045 * Math.exp((spd - 68) / 9), 0.004, 0.3)) {
-        if (r() < clamp(0.76 + (spd - 72) * 0.008, 0.5, 0.93)) { log.push(['sb', on[0].id]); on[1] = on[0]; on[0] = null; }
+      if (Math.abs(lead()) < 7 && r() < clamp(0.08 * Math.exp((spd - 68) / 9), 0.006, 0.4)) {
+        if (r() < clamp(0.8 + (spd - 74) * 0.008, 0.5, 0.94)) { log.push(['sb', on[0].id]); on[1] = on[0]; on[0] = null; }
         else { log.push(['cs', on[0].id, f.pit]); on[0] = null; outs++; if (outs >= 3) break; }
       }
     }
@@ -171,14 +243,29 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
     }
     let x = r() * (q.noOut ? qs || 1 : Math.max(1, qs * 1.02)), code = 'out';
     for (const k of CODES) if ((x -= q[k]) < 0) { code = k; break; }
+    // Sacrifice bunt: nobody out, a man to move over, a close game, and
+    // usually the bottom of the order or the No. 2 hitter.
+    if (!guide && outs === 0 && !on[2] && (on[0] || on[1]) && Math.abs(lead()) <= 3 && r() < (bat.bat < bs.mid ? 0.32 : b.i === 1 ? 0.22 : 0.05) * bs.style.bunt) {
+      const y = r(); code = y < 0.72 ? 'sh' : y < 0.8 ? 'sgl' : y < 0.88 ? 'k' : 'bfc';
+    }
+    // Intentional walk: a base open, the go-ahead or insurance run in scoring
+    // position late, and their best bat up.
+    if (!guide && inn >= 5 && !on[0] && (on[1] || on[2]) && outs > 0 && Math.abs(lead()) <= 1 && bat.bat > bs.mid + 3 && r() < 0.25) code = 'ibb';
     if (code === 'out' && q.noOut) return null;
     f.bf++;
     const me = { id: bat.id, slot: b.i, rp: f.pit, u: code === 'err' }, sc = [], before = outs;
     const run = i => bs.P.get(on[i].id).spd ?? 60, fast = (i, p0) => r() < clamp(p0 + (run(i) - 66) * 0.01, 0.05, 0.97);
-    let rbi = 0, pos = null, kind = code;
+    let rbi = 0, pos = null, kind = code, gone = null; // gone: runner out on a fielder's choice
     switch (code) {
       case 'k': outs++; break;
-      case 'bb': case 'hbp':
+      case 'sh':
+        outs++; pos = pick(r, [['P', 0.4], ['3B', 0.3], ['1B', 0.2], ['C', 0.1]]);
+        on[2] = on[1]; on[1] = on[0]; on[0] = null; break;
+      case 'bfc': // bunted, but the lead runner is cut down
+        outs++; pos = pick(r, [['P', 0.5], ['3B', 0.3], ['1B', 0.2]]);
+        { const o = on[1] || on[0]; gone = o.id; me.rp = o.rp; me.u = o.u; if (on[1]) on[1] = on[0]; on[0] = me; }
+        kind = 'fc'; break;
+      case 'bb': case 'ibb': case 'hbp':
         if (on[0] && on[1] && on[2]) { score(on[2], sc, true); on[2] = null; rbi = sc.length; }
         if (on[0] && on[1]) { on[2] = on[1]; on[1] = null; }
         if (on[0]) on[1] = on[0];
@@ -205,7 +292,10 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
         if (on[2]) score(on[2], sc, true);
         if (c) { if (fast(1, 0.6)) score(c, sc, true); else third = c; }
         if (a) { if (!third && r() < clamp(0.28 + ((bs.P.get(a.id).spd ?? 60) - 66) * 0.01, 0.05, 0.7)) third = a; else second = a; }
-        on[0] = me; on[1] = second; on[2] = third; rbi = sc.length; break;
+        on[0] = me; on[1] = second; on[2] = third; rbi = sc.length;
+        // Two runs don't score on an infield hit.
+        while (sc.length > 1 && !['LF', 'CF', 'RF'].includes(pos)) pos = where(r, 'sgl', bat);
+        break;
       }
       case 'err': {
         E++; pos = errorBy(r, fs, f); virt++;
@@ -224,17 +314,23 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
             // A run in from third on a ball in play: a sacrifice fly, or a ground ball.
             if (kind !== 'dp') { kind = r() < 0.55 ? 'sf' : 'go'; rbi = 1; }
           }
+          // Half the time a ground ball with a man on first gets him, not the batter.
+          if (kind === 'go' && on[0] && r() < 0.5) { kind = 'fc'; gone = on[0].id; me.rp = on[0].rp; me.u = on[0].u; on[0] = me; }
           if (on[1] && !on[2] && r() < 0.35) { on[2] = on[1]; on[1] = null; if (kind === 'po' || kind === 'lo') kind = 'go'; }
         }
-        pos = where(r, kind === 'dp' ? 'go' : kind === 'sf' ? 'fo' : kind, bat);
+        pos = where(r, kind === 'dp' || kind === 'fc' ? 'go' : kind === 'sf' ? 'fo' : kind, bat);
       }
     }
-    log.push(['pa', b.i, bat.id, f.pit, kind, pos, rbi, sc, outs - before, kind === 'err' ? (pos === 'P' ? f.pit : f.at[pos]) : null]);
+    log.push(['pa', b.i, bat.id, f.pit, kind, pos, rbi, sc, outs - before, kind === 'err' ? (pos === 'P' ? f.pit : f.at[pos]) : gone, pitches(r, kind)]);
     b.i = (b.i + 1) % 9;
-    // Pinch runner: late and close, a slow runner on and a fast one waiting.
-    if (late && !over && outs < 3 && Math.abs(lead()) <= 2 && (kind === 'sgl' || kind === 'bb' || kind === 'dbl' || kind === 'hbp') && slot.id === slot.starter && !slot.back && slot.id !== b.pit && (bat.spd ?? 60) < 64 && r() < 0.4) {
-      let best = null; for (const id of b.bench) { const y = bs.P.get(id); if (!best || y.spd > best.spd) best = y; }
-      if (best && best.spd > bat.spd + 10) { b.bench.splice(b.bench.indexOf(best.id), 1); slot.id = best.id; slot.sub = 'pr'; me.id = best.id; log.push(['pr', me.slot, best.id]); }
+    // Pinch runner: catchers and first basemen first, any inning, more late.
+    if (!over && outs < 3 && on.includes(me) && slot.id !== b.pit && !slot.sub && b.bench.length && (!slot.back || inn >= REGULATION)) {
+      const spd = bat.spd ?? 60, who = slot.pos === 'C' ? 1.7 : slot.pos === '1B' || slot.pos === 'DP' ? 1.35 : 0.7;
+      const p = (inn <= 3 ? 0.08 : inn === 4 ? 0.29 : inn === 5 ? 0.35 : inn === 6 ? 0.5 : 0.65) * who * clamp((74 - spd) / 12, 0, 1.6) * (Math.abs(lead()) >= 7 ? 0.5 : 1) * bs.style.pr;
+      if (r() < p) {
+        const c = [...b.bench].sort((x, y) => bs.P.get(y).spd - bs.P.get(x).spd).slice(0, 3), id = c[Math.floor(r() * r() * c.length)];
+        if (bs.P.get(id).spd > spd + 5) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'pr'; me.id = id; log.push(['pr', me.slot, id]); }
+      }
     }
   }
   if (need && (R !== need.R || (need.H != null && H !== need.H) || (need.E != null && E !== need.E))) return null;
@@ -242,23 +338,41 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
   return { log, b, f, R, H, E, over };
 }
 
-// Before a team takes the field: pinch hitters and runners give way to the
-// starters they hit or ran for (softball lets a starter re-enter once), and
-// in a blowout the bench gets in.
+// Pitches in a plate appearance; real games average about 3.7.
+function pitches(r, kind) {
+  const x = r();
+  if (kind === 'ibb') return 0;
+  if (kind === 'k') return x < 0.24 ? 3 : x < 0.52 ? 4 : x < 0.76 ? 5 : x < 0.91 ? 6 : 7;
+  if (kind === 'bb') return x < 0.2 ? 4 : x < 0.52 ? 5 : x < 0.84 ? 6 : 7;
+  if (kind === 'sh') return x < 0.55 ? 1 : x < 0.85 ? 2 : 3;
+  return x < 0.19 ? 1 : x < 0.38 ? 2 : x < 0.58 ? 3 : x < 0.76 ? 4 : x < 0.89 ? 5 : x < 0.97 ? 6 : 8;
+}
+
+// Before a team takes the field: starters come back in for the men who hit or
+// ran for them (once), a pinch hitter or runner now and then stays in the
+// game, a coach with a late lead puts in a better glove, and in a blowout a
+// few of the bench get to play.
 function takeField(G, side, st, diff, inn) {
   const s = copyState(st), log = [], r = G.r;
   s.slots.forEach((x, i) => {
-    if (x.sub && x.id !== x.starter) { x.id = x.starter; x.back = true; log.push(['re', i, x.starter]); }
+    if (!x.sub) return;
     delete x.sub;
+    const fits = x.pos === 'DP' || canPlay(side.P.get(x.id), x.pos);
+    if (!x.back && !(fits && r() < 0.17)) { x.id = x.starter; x.back = true; log.push(['re', i, x.id, x.pos]); return; }
+    if (!fits) {
+      const j = s.bench.findIndex(id => canPlay(side.P.get(id), x.pos));
+      if (j >= 0) { x.id = s.bench.splice(j, 1)[0]; log.push(['ds', i, x.id, x.pos]); return; }
+    }
+    if (x.pos !== 'DP') log.push(['stay', i, x.id, x.pos]);
   });
-  if (Math.abs(diff) >= 6 && inn >= 4) {
-    s.slots.forEach((x, i) => {
-      if (x.id !== x.starter || x.back || x.id === s.pit || r() > 0.3) return;
-      const j = s.bench.findIndex(id => x.pos === 'DP' || canPlay(side.P.get(id), x.pos));
-      if (j < 0) return;
-      x.id = s.bench.splice(j, 1)[0]; log.push(['ds', i, x.id, x.pos]);
-    });
-  }
+  const blowout = Math.abs(diff) >= 6 && inn >= 4, protect = diff > 0 && diff <= 5 && inn >= 5;
+  if (blowout || protect) s.slots.forEach((x, i) => {
+    if (x.id !== x.starter || x.pos === 'P' || x.pos === 'DP' || x.id === s.pit) return;
+    if (r() > (blowout ? 0.055 : 0.035) * side.style.def) return;
+    const glove = side.P.get(x.id).fld;
+    const j = s.bench.findIndex(id => { const p = side.P.get(id); return canPlay(p, x.pos) && (blowout || p.fld > glove); });
+    if (j >= 0) { x.id = s.bench.splice(j, 1)[0]; log.push(['ds', i, x.id, x.pos]); }
+  });
   fieldOf(s);
   return { st: s, log };
 }
@@ -415,60 +529,76 @@ const likelyE = G => { const x = G.r(); return x < 0.42 ? 0 : x < 0.78 ? 1 : x <
 // Compact, because every game keeps one:
 //   ids    the players in the game; everything else points into this list
 //   away / home:
-//     bat  [player, slot 0-8, positions, AB, R, H, RBI, BB, K, 2B, 3B, HR, SB, CS, HBP, SF, GDP, how he came in]
-//     pit  [player, batters, outs, H, R, ER, BB, K, HR, HBP]
-//     err  [[player, errors]], dp, lob
+//     bat  [player, slot 0-8, positions, AB, R, H, RBI, BB, K, 2B, 3B, HR, SB, CS, HBP, SF, GDP, how he came in, SH]
+//     pit  [player, batters, outs, H, R, ER, BB, K, HR, HBP, pitches, WP, IBB]
+//     err  [[player, errors]], pb [[catcher, passed balls]], dp, lob
+//   Boxes saved before December 22, 2026 don't have the last columns or pb.
 //   w, l, s  winning, losing and saving pitchers
 //   plays  one list per half inning (see playText in js/boxscore.js)
-export const BAT = { ID: 0, SLOT: 1, POS: 2, AB: 3, R: 4, H: 5, RBI: 6, BB: 7, K: 8, D: 9, T: 10, HR: 11, SB: 12, CS: 13, HBP: 14, SF: 15, GDP: 16, IN: 17 };
-export const PIT = { ID: 0, BF: 1, OUTS: 2, H: 3, R: 4, ER: 5, BB: 6, K: 7, HR: 8, HBP: 9 };
+export const BAT = { ID: 0, SLOT: 1, POS: 2, AB: 3, R: 4, H: 5, RBI: 6, BB: 7, K: 8, D: 9, T: 10, HR: 11, SB: 12, CS: 13, HBP: 14, SF: 15, GDP: 16, IN: 17, SH: 18 };
+export const PIT = { ID: 0, BF: 1, OUTS: 2, H: 3, R: 4, ER: 5, BB: 6, K: 7, HR: 8, HBP: 9, NP: 10, WP: 11, IBB: 12 };
 let boxNo = 0;
 function buildBox(M) {
   const ids = [], at = new Map(), ix = id => { if (!at.has(id)) { at.set(id, ids.length); ids.push(id); } return at.get(id); };
   const side = k => {
-    const s = M.G.sides[k], st = { bat: [], pit: [], err: [], dp: 0, lob: 0 };
-    s.lineup.forEach((x, i) => st.bat.push([ix(x.id), i, x.id === s.staff[0] ? 'P/DP' : x.pos, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '']));
-    st.pit.push([ix(s.staff[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const s = M.G.sides[k], st = { bat: [], pit: [], err: [], pb: [], dp: 0, lob: 0 };
+    s.lineup.forEach((x, i) => st.bat.push([ix(x.id), i, x.id === s.staff[0] ? 'P/DP' : x.pos, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 0]));
+    st.pit.push([ix(s.staff[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     return st;
   };
   const B = { v: Date.now() % 1e9 * 1000 + (boxNo++ % 1000), ids, away: side('away'), home: side('home'), plays: [] };
   const batRow = (S, id) => S.bat.find(x => x[0] === ix(id)), pitRow = (S, id) => S.pit.find(x => x[0] === ix(id));
+  const addPos = (S, id, pos) => { const row = batRow(S, id), l = row[BAT.POS].split('/'); if (l[l.length - 1] !== pos && !(pos === 'P' && row[BAT.POS].startsWith('P/DP'))) row[BAT.POS] += `/${pos}`; };
   const enter = (S, slot, id, pos, how) => {
-    const row = batRow(S, id);
-    if (row) { if (how === 're') return; if (!row[BAT.POS].split('/').includes(pos)) row[BAT.POS] += `/${pos}`; return; }
+    if (batRow(S, id)) return addPos(S, id, pos);
     const i = S.bat.map(x => x[BAT.SLOT]).lastIndexOf(slot);
-    S.bat.splice(i + 1, 0, [ix(id), slot, pos, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, how]);
+    S.bat.splice(i + 1, 0, [ix(id), slot, pos, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, how, 0]);
   };
   // Pitchers of record: whoever was pitching for each side when the lead
   // changed hands for good.
   const sc = { away: 0, home: 0 }, now = { away: M.G.sides.away.staff[0], home: M.G.sides.home.staff[0] };
   let win = null, loss = null, leader = null; const entered = { away: [], home: [] };
+  const runs = (side, bat, fld, scored) => {
+    const fk = other(side);
+    for (const [rid, rp, er] of scored) {
+      batRow(bat, rid)[BAT.R]++; const q = pitRow(fld, rp); q[PIT.R]++; q[PIT.ER] += er; sc[side]++;
+      if (sc[side] === sc[fk]) { leader = null; win = loss = null; }
+      else if (sc[side] === sc[fk] + 1 && leader !== side) { leader = side; win = now[side]; loss = rp; }
+    }
+  };
   for (const h of M.halves) {
     const bat = B[h.side], fk = other(h.side), fld = B[fk], plays = [];
     for (const e of h.log) {
       switch (e[0]) {
         case 'tb': plays.push(['tb', ix(e[1])]); break;
-        case 'end': bat.lob += e[1]; break;
-        case 'pc': now[fk] = e[1]; entered[fk].push([e[1], sc[fk] - sc[h.side]]); fld.pit.push([ix(e[1]), 0, 0, 0, 0, 0, 0, 0, 0, 0]); plays.push(['pc', ix(e[1])]); break;
+        case 'end': bat.lob += e[1]; plays.push(['end', e[1]]); break;
+        case 'pc': now[fk] = e[1]; entered[fk].push([e[1], sc[fk] - sc[h.side]]);
+          plays.push(['pc', ix(e[1]), pitRow(fld, e[1]) ? 1 : 0]);
+          if (!pitRow(fld, e[1])) fld.pit.push([ix(e[1]), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+          break;
+        case 'pos': addPos(fld, e[2], e[3]); if (e[3] !== 'P') plays.push(['pos', ix(e[2]), e[3]]); break;
+        case 'stay': addPos(fld, e[2], e[3]); plays.push(['stay', ix(e[2]), e[3]]); break;
+        case 'wp': case 'pb': {
+          const i = ix(e[1]);
+          if (e[0] === 'wp') pitRow(fld, e[1])[PIT.WP]++; else { const y = fld.pb.find(z => z[0] === i); if (y) y[1]++; else fld.pb.push([i, 1]); }
+          runs(h.side, bat, fld, e[2]);
+          plays.push([e[0], i, -1, null, e[2].map(s => ix(s[0]))]); break;
+        }
         case 'ph': case 'pr': enter(bat, e[1], e[2], e[0].toUpperCase(), e[0]); plays.push([e[0], ix(e[2]), ix(M.G.sides[h.side].lineup[e[1]].id)]); break;
         case 're': plays.push(['re', ix(e[2])]); break;
         case 'ds': enter(fld, e[1], e[2], e[3], 'ds'); plays.push(['ds', ix(e[2]), e[3]]); break;
         case 'sb': batRow(bat, e[1])[BAT.SB]++; plays.push(['sb', ix(e[1])]); break;
         case 'cs': batRow(bat, e[1])[BAT.CS]++; pitRow(fld, e[2])[PIT.OUTS]++; plays.push(['cs', ix(e[1])]); break;
         case 'pa': {
-          const [, , bid, pid, kind, pos, rbi, scored, outs, eby] = e, x = batRow(bat, bid), p = pitRow(fld, pid);
-          p[PIT.BF]++; p[PIT.OUTS] += outs; x[BAT.RBI] += rbi;
-          if (kind === 'bb') { x[BAT.BB]++; p[PIT.BB]++; } else if (kind === 'hbp') { x[BAT.HBP]++; p[PIT.HBP]++; } else if (kind === 'sf') x[BAT.SF]++; else x[BAT.AB]++;
+          const [, , bid, pid, kind, pos, rbi, scored, outs, eby, np] = e, x = batRow(bat, bid), p = pitRow(fld, pid);
+          p[PIT.BF]++; p[PIT.OUTS] += outs; p[PIT.NP] += np; x[BAT.RBI] += rbi;
+          if (kind === 'bb' || kind === 'ibb') { x[BAT.BB]++; p[PIT.BB]++; if (kind === 'ibb') p[PIT.IBB]++; } else if (kind === 'hbp') { x[BAT.HBP]++; p[PIT.HBP]++; } else if (kind === 'sf') x[BAT.SF]++; else if (kind === 'sh') x[BAT.SH]++; else x[BAT.AB]++;
           if (HIT[kind]) { x[BAT.H]++; p[PIT.H]++; }
           if (kind === 'k') { x[BAT.K]++; p[PIT.K]++; }
           if (kind === 'dbl') x[BAT.D]++; if (kind === 'tri') x[BAT.T]++; if (kind === 'hr') { x[BAT.HR]++; p[PIT.HR]++; }
           if (kind === 'dp') { x[BAT.GDP]++; fld.dp++; }
-          if (eby) { const i = ix(eby), y = fld.err.find(z => z[0] === i); if (y) y[1]++; else fld.err.push([i, 1]); }
-          for (const [rid, rp, er] of scored) {
-            batRow(bat, rid)[BAT.R]++; const q = pitRow(fld, rp); q[PIT.R]++; q[PIT.ER] += er; sc[h.side]++;
-            if (sc[h.side] === sc[fk]) { leader = null; win = loss = null; }
-            else if (sc[h.side] === sc[fk] + 1 && leader !== h.side) { leader = h.side; win = now[h.side]; loss = rp; }
-          }
+          if (eby && kind === 'err') { const i = ix(eby), y = fld.err.find(z => z[0] === i); if (y) y[1]++; else fld.err.push([i, 1]); }
+          runs(h.side, bat, fld, scored);
           plays.push([kind, x[0], p[0], pos, scored.map(s => ix(s[0])), eby ? ix(eby) : -1]);
         }
       }
@@ -482,7 +612,7 @@ function buildBox(M) {
     w = [...S.pit.slice(1)].sort((a, b) => (b[PIT.OUTS] - b[PIT.R] * 2) - (a[PIT.OUTS] - a[PIT.R] * 2))[0][0];
   }
   B.w = w; B.l = ix(loss); B.s = -1;
-  const lastP = S.pit[S.pit.length - 1];
+  const lastP = pitRow(S, now[W]);
   if (S.pit.length > 1 && lastP[0] !== w && lastP[PIT.OUTS] > 0) {
     const led = entered[W][entered[W].length - 1][1];
     if ((led > 0 && led <= 3) || lastP[PIT.OUTS] >= 9) B.s = lastP[0];

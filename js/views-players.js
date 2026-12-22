@@ -1,14 +1,15 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222122927';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr } from './roster.js?v=20261222122927';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine } from './stats.js?v=20261222122927';
-import { BAT, PIT } from './game.js?v=20261222122927';
-import { playerHref } from './boxscore.js?v=20261222122927';
-import { isFinal, winnerOf } from './standings.js?v=20261222122927';
-import { weekName } from './league.js?v=20261222122927';
-import { clamp, fmtPct } from './util.js?v=20261222122927';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222124259';
+import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr } from './roster.js?v=20261222124259';
+import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine } from './stats.js?v=20261222124259';
+import { BAT, PIT } from './game.js?v=20261222124259';
+import { playerHref } from './boxscore.js?v=20261222124259';
+import { isFinal, winnerOf } from './standings.js?v=20261222124259';
+import { styleOf } from './lineups.js?v=20261222124259';
+import { weekName, coachName } from './league.js?v=20261222124259';
+import { clamp, fmtPct } from './util.js?v=20261222124259';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -17,7 +18,7 @@ const RTITLE = { con: 'Contact', pow: 'Power', eye: 'Plate discipline', spd: 'Sp
 
 const f3 = x => fmtPct(x), f2 = x => (Number.isFinite(x) ? x.toFixed(2) : '∞'), n0 = x => x;
 // [key, label, format, title]
-const BATC = [['g', 'G', n0, 'Games'], ['pa', 'PA', n0, 'Plate appearances'], ['ab', 'AB', n0, 'At-bats'], ['avg', 'AVG', f3, 'Batting average'], ['r', 'R', n0, 'Runs'], ['h', 'H', n0, 'Hits'], ['d', '2B', n0, 'Doubles'], ['t', '3B', n0, 'Triples'], ['hr', 'HR', n0, 'Home runs'], ['rbi', 'RBI', n0, 'Runs batted in'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['sb', 'SB', n0, 'Stolen bases'], ['obp', 'OBP', f3, 'On-base percentage'], ['slg', 'SLG', f3, 'Slugging percentage'], ['ops', 'OPS', f3, 'On-base plus slugging'], ['e', 'E', n0, 'Errors']];
+const BATC = [['g', 'G', n0, 'Games'], ['pa', 'PA', n0, 'Plate appearances'], ['ab', 'AB', n0, 'At-bats'], ['avg', 'AVG', f3, 'Batting average'], ['r', 'R', n0, 'Runs'], ['h', 'H', n0, 'Hits'], ['d', '2B', n0, 'Doubles'], ['t', '3B', n0, 'Triples'], ['hr', 'HR', n0, 'Home runs'], ['rbi', 'RBI', n0, 'Runs batted in'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['sb', 'SB', n0, 'Stolen bases'], ['sh', 'SH', n0, 'Sacrifice bunts'], ['obp', 'OBP', f3, 'On-base percentage'], ['slg', 'SLG', f3, 'Slugging percentage'], ['ops', 'OPS', f3, 'On-base plus slugging'], ['e', 'E', n0, 'Errors']];
 const PITC = [['w', 'W', n0, 'Wins'], ['l', 'L', n0, 'Losses'], ['sv', 'SV', n0, 'Saves'], ['era', 'ERA', f2, 'Earned runs per seven innings'], ['g', 'G', n0, 'Games'], ['gs', 'GS', n0, 'Starts'], ['cg', 'CG', n0, 'Complete games'], ['sho', 'SHO', n0, 'Shutouts'], ['outs', 'IP', ipText, 'Innings'], ['h', 'H', n0, 'Hits allowed'], ['er', 'ER', n0, 'Earned runs'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['hr', 'HR', n0, 'Home runs allowed'], ['whip', 'WHIP', f2, 'Walks and hits per inning'], ['k7', 'K/7', f2, 'Strikeouts per seven innings'], ['baa', 'BAA', f3, 'Opponents batting average']];
 const LOW = new Set(['era', 'whip', 'baa', 'bb7']);
 
@@ -30,6 +31,13 @@ function bindHead(root, st, redraw) {
 }
 const posLabel = p => (isTwoWay(p) ? 'P/DP' : p.pos);
 const pname = (p, cls = '') => `<a class="pl-link ${cls}" href="${playerHref(p.id)}">${esc(p.name)}</a>`;
+
+// A coach's style in a few words (see coachStyle in js/game.js).
+export function styleText(st) {
+  const w = (v, lo, hi) => (v >= 1.3 ? hi : v <= 0.75 ? lo : null);
+  const out = [w(st.hook, 'sticks with his pitchers', 'quick to change pitchers'), w(st.ph, 'rarely pinch-hits', 'pinch-hits often'), w(st.pr, 'rarely pinch-runs', 'pinch-runs often'), w(st.bunt, 'seldom bunts', 'likes to bunt'), w(st.def, null, 'swaps in defenders late')].filter(Boolean);
+  return out.length ? out.join(', ') : 'by the book';
+}
 
 // ---------- Stats page ----------
 
@@ -87,7 +95,7 @@ export function rosterTab(name) {
       ${hit.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}${from(p)}</td><td>${CLASS[p.cls]}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${rcell(overall(p))}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
     <div class="card" style="margin-top:16px"><h2>Pitchers</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th><th class="num">OVR</th>${['stf', 'ctl', 'mov', 'sta'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}<th class="num" title="Two-way players only">Bat</th></tr></thead><tbody>
       ${arm.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}${from(p)}</td><td>${CLASS[p.cls]}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${rcell(overall(p))}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
-  const lineup = `<div class="card"><h2>Lineup</h2><p class="small muted" style="margin-top:0">${set ? 'You set this lineup, so it starts every game.' : 'The coach picks the lineup. This is the usual one; regulars get a day off now and then, more often midweek.'}</p>
+  const lineup = `<div class="card"><h2>Lineup</h2><p class="small muted" style="margin-top:0">${set ? 'You set this lineup, so it starts every game.' : 'The coach picks the lineup. This is the usual one; regulars get a day off now and then, more often midweek.'}${t.coachId ? ` <b>${esc(coachName(ctx.league, t.coachId))}</b>: ${styleText(styleOf(s, name))}.` : ''}</p>
     <div class="lu" id="lu">${lu.map((x, i) => `<div class="lu-row"><span class="lu-n">${i + 1}</span><select data-lp="${i}" aria-label="Batter ${i + 1}">${[...bats].sort((a, b) => batOvr(b) - batOvr(a)).map(p => `<option value="${p.id}" ${p.id === x.id ? 'selected' : ''}>${esc(p.name)} (${posLabel(p)}, ${Math.round(batOvr(p))})</option>`).join('')}</select><select data-lpos="${i}" aria-label="Position ${i + 1}">${[...FIELD, 'DP'].map(q => `<option ${q === x.pos ? 'selected' : ''}>${q}</option>`).join('')}</select></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="lu-save">Save lineup</button>${set ? '<button class="btn" id="lu-auto">Let the coach pick</button>' : ''}</div></div>`;
   const T = st.teams[name], line = (map, cols, o, ok, id) => { const l = sorted(Object.values(map).filter(x => x.school === name && ok(x) && by.has(x.id)), o); return l.length ? `<div class="table-wrap"><table class="stat-table" id="${id}"><thead><tr><th>Player</th>${head(o, cols)}</tr></thead><tbody>${l.map(x => `<tr><td>${pname(by.get(x.id))} <span class="muted small">${posLabel(by.get(x.id))}</span></td>${cells(o, cols, x)}</tr>`).join('')}<tr class="tot"><td>Team</td>${cells({}, cols, cols === BATC ? T.bat : T.pit)}</tr></tbody></table></div>` : '<p class="muted">Fills in as games are played.</p>'; };

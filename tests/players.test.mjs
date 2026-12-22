@@ -35,7 +35,7 @@ function balanced(res, homeLine, awayLine) {
     assert.equal(sum(B.bat, BAT.K), sum(O.pit, PIT.K)); assert.equal(sum(B.err, 1), res[k].E);
     assert.ok(sum(O.pit, PIT.ER) <= res[k].R && sum(B.bat, BAT.RBI) <= res[k].R);
     // Plate appearances = outs + runs + left on base (outs on the bases aside).
-    const pa = sum(B.bat, BAT.AB) + sum(B.bat, BAT.BB) + sum(B.bat, BAT.HBP) + sum(B.bat, BAT.SF);
+    const pa = sum(B.bat, BAT.AB) + sum(B.bat, BAT.BB) + sum(B.bat, BAT.HBP) + sum(B.bat, BAT.SF) + sum(B.bat, BAT.SH);
     assert.equal(pa, sum(O.pit, PIT.BF));
     const tb = res.box.plays.filter((_, i) => i % 2 === (k === 'home' ? 1 : 0)).flat().filter(e => e[0] === 'tb').length;
     assert.equal(pa + tb, sum(O.pit, PIT.OUTS) + res[k].R + B.lob, 'every batter is out, scored or left on');
@@ -65,6 +65,20 @@ for (const [h, a, he] of LINES) {
   let w1 = 0, w2 = 0, r1 = 0, r2 = 0; const N = 3000;
   for (let i = 0; i < N; i++) { const x = simResult(s, gm, i + 1), y = simulateGame(A, B, gm, { seed: i + 1 }); w1 += x.home.R > x.away.R; w2 += y.home.R > y.away.R; r1 += x.home.R + x.away.R; r2 += y.home.R + y.away.R; }
   assert.ok(Math.abs(w1 - w2) / N < 0.08, `win rate ${w1 / N} vs ${w2 / N}`); assert.ok(Math.abs(r1 - r2) / N / 2 < 0.7, `runs ${r1 / N / 2} vs ${r2 / N / 2}`);
+}
+
+// Coaches manage like real ones: rates per team per game from 20 real college
+// box scores (about 1 pinch hitter, 1.3 pinch runners, 2.2 pitchers, one
+// complete game in four or five, 3.7 pitches a batter).
+{
+  const c = { ph: 0, pr: 0, pit: 0, cg: 0, np: 0, bf: 0, sh: 0 }, N = 2500;
+  for (let i = 0; i < N; i++) {
+    const x = simResult(s, s.games[i % s.games.length], i + 1).box;
+    for (const e of x.plays.flat()) { if (e[0] === 'ph') c.ph++; if (e[0] === 'pr') c.pr++; }
+    for (const S of [x.home, x.away]) { c.pit += S.pit.length; c.cg += S.pit.length === 1; c.np += sum(S.pit, PIT.NP); c.bf += sum(S.pit, PIT.BF); c.sh += sum(S.bat, BAT.SH); }
+  }
+  const per = k => c[k] / N / 2, within = (v, lo, hi, what) => assert.ok(v > lo && v < hi, `${what}: ${v.toFixed(2)}`);
+  within(per('ph'), 0.8, 1.35, 'pinch hitters'); within(per('pr'), 0.9, 1.6, 'pinch runners'); within(per('pit'), 1.9, 2.45, 'pitchers'); within(per('cg'), 0.17, 0.33, 'complete games'); within(per('sh'), 0.2, 0.5, 'sacrifice bunts'); within(c.np / c.bf, 3.5, 3.9, 'pitches per batter');
 }
 
 // A full season, then the next: stats add up and rosters carry on.
