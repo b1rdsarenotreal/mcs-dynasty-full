@@ -10,8 +10,8 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261222140034';
-import { playerName } from './names.js?v=20261222140034';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261222141543';
+import { playerName } from './names.js?v=20261222141543';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];

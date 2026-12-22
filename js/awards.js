@@ -4,18 +4,22 @@
 // Each player gets a value in runs from his box scores: what he produced above
 // an average player, plus credit for the strength of the pitching (or hitting)
 // he faced, plus a little for playing time and for his team winning.
-// Conference awards use the regular season; national awards use every game.
+// Conference awards use the regular season and conference tournaments and are
+// final when those tournaments end; national awards use every game and are
+// final when there's a champion.
 //
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261222140034';
-import { playerIndex } from './roster.js?v=20261222140034';
-import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222140034';
-import { records, isFinal, isIndependent } from './standings.js?v=20261222140034';
-import { hashStr } from './util.js?v=20261222140034';
+import { BAT, PIT } from './game.js?v=20261222141543';
+import { playerIndex } from './roster.js?v=20261222141543';
+import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222141543';
+import { records, isFinal, isIndependent } from './standings.js?v=20261222141543';
+import { hashStr } from './util.js?v=20261222141543';
 
-const VERSION = 1;
+const VERSION = 2;
+// The games conference awards count.
+export const confGames = g => g.type === 'regular' || g.type === 'conf';
 // Runs a plate appearance is worth per point of the opponent's rating.
 const OPP = 0.0037;
 const SLOTS = n => [['P', n], ['C', 1], ['1B', 1], ['2B', 1], ['3B', 1], ['SS', 1], ['OF', 3], ['UT', 1]];
@@ -89,27 +93,42 @@ function group(list, scale, { teams, pitchers }) {
 }
 const topAverage = (l, f) => { const v = l.map(f).sort((a, b) => b - a).slice(0, 10); return Math.max(1, v.reduce((a, b) => a + b, 0) / (v.length || 1)); };
 
-function compute(season) {
+function compute(season, keepConf = null) {
   const scaleOf = l => ({ bat: topAverage(l.filter(x => x.okBat), x => x.bat), pit: topAverage(l.filter(x => x.okPit), x => x.pit) });
-  const nat = playerValues(season).players, reg = playerValues(season, g => g.type === 'regular').players;
+  const nat = playerValues(season).players, reg = keepConf ? [] : playerValues(season, confGames).players;
   const size = {}; for (const t of Object.values(season.teams)) size[t.conference] = (size[t.conference] || 0) + 1;
-  const conf = {}, rs = scaleOf(reg);
-  for (const c of Object.keys(size)) if (!isIndependent(c) && size[c] >= 4) conf[c] = group(reg.filter(x => season.teams[x.school]?.conference === c), rs, { teams: 2, pitchers: 2 });
+  const conf = keepConf || {}, rs = keepConf ? null : scaleOf(reg);
+  if (!keepConf) for (const c of Object.keys(size)) if (!isIndependent(c) && size[c] >= 4) conf[c] = group(reg.filter(x => season.teams[x.school]?.conference === c), rs, { teams: 2, pitchers: 2 });
   return { nat: { ...group(nat, scaleOf(nat), { teams: 3, pitchers: 3 }), freshmen: chooseTeam(nat.filter(x => x.cls === 1), SLOTS(3), new Set(), scaleOf(nat)) }, conf };
 }
 
-// Conference awards are final once the regular season is over, national ones
-// once there's a champion. Before that they show who's in front.
-export const confFinal = s => { const reg = s.games.filter(g => g.type === 'regular'); return reg.length > 0 && reg.every(isFinal); };
+// Conference awards are settled once every conference tournament is over,
+// national ones once there's a champion. Before that they show who's in front.
+export const confFinal = s => !['regular', 'conf'].includes(s.phase);
 export const natFinal = s => s.phase === 'complete';
 
 export function awardsOf(season) {
-  let n = 0, sum = 0;
-  for (const g of season.games) if (g.box) { n++; sum = (sum + g.box.v * (g.id % 997 + 1)) % 9007199254740881; }
+  let n = 0, all = 0, conf = 0;
+  for (const g of season.games) if (g.box) {
+    const x = g.box.v * (g.id % 997 + 1); n++; all = (all + x) % 9007199254740881; if (confGames(g)) conf = (conf + x) % 9007199254740881;
+  }
   if (!n) return null;
-  const sig = `${VERSION}|${n}|${sum}|${hashStr(Object.values(season.teams).map(t => `${t.school}:${t.conference}`).sort().join('|'))}`;
-  if (season.awards?.sig !== sig) season.awards = { sig, ...compute(season) };
+  const who = hashStr(Object.values(season.teams).map(t => `${t.school}:${t.conference}`).sort().join('|'));
+  const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards;
+  // A finished season keeps its winners, even ones picked under older rules.
+  if (had && (had.sig === sig || (natFinal(season) && had.sig.slice(had.sig.indexOf('|') + 1) === body))) return had;
+  // Settled conference awards stay settled while the NCAA tournament goes on
+  // (it moves the ratings that strength of schedule uses), unless one of the
+  // games they count is changed.
+  const confSig = `${VERSION}|${conf}|${who}`, keep = confFinal(season) && had?.settled === confSig ? had.conf : null;
+  season.awards = { sig, ...compute(season, keep) };
+  if (confFinal(season)) season.awards.settled = confSig;
   return season.awards;
+}
+// Called after every change to a season: votes the moment awards are due, so
+// they don't depend on when someone opens the page.
+export function settleAwards(season) {
+  if (confFinal(season) && (!season.awards?.settled || natFinal(season))) awardsOf(season);
 }
 
 const NTH = ['First', 'Second', 'Third'];

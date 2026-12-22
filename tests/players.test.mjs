@@ -85,7 +85,21 @@ for (const [h, a, he] of LINES) {
 applyResult(g, lineResult(s, g, [0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 2, 0]), 'manual');
 delete g.box; afterChange(s);
 assert.equal(backfillBoxes(s), 1); assert.ok(g.box && g.awayR === 2);
-simGames(s, () => true, { autoLock: true });
+// Conference awards wait for every conference tournament, then never move;
+// national awards wait for the champion.
+{
+  const { awardsOf, playerAwards, confFinal, natFinal } = await import('../js/awards.js');
+  const all = () => Object.values(s.rosters).flatMap(r => r.players).flatMap(p => playerAwards(s, p.id));
+  simGames(s, x => x.type === 'regular'); assert.ok(s.games.filter(x => x.type === 'regular').every(x => x.final));
+  assert.ok(!confFinal(s) && all().length === 0, 'nothing is given out after the regular season');
+  simGames(s, x => x.type === 'conf', { max: 4 }); assert.ok(!confFinal(s) && all().length === 0, 'or during the tournaments');
+  simGames(s, x => x.type === 'conf'); assert.ok(confFinal(s) && !natFinal(s));
+  const c0 = JSON.stringify(s.awards.conf), given = all(); assert.ok(given.length > 100 && !given.some(x => /National|American/.test(x.text)), 'conference awards only');
+  simGames(s, () => true, { autoLock: true, max: 8 }); assert.ok(!natFinal(s) && !all().some(x => /National|American/.test(x.text)));
+  simGames(s, () => true, { autoLock: true });
+  awardsOf(s); assert.equal(JSON.stringify(s.awards.conf), c0, 'the NCAA tournament does not change conference awards');
+  assert.ok(all().some(x => x.text === 'National Player of the Year'));
+}
 assert.equal(s.phase, 'complete');
 const st = seasonStats(s), W = Object.values(st.pit).reduce((n, p) => n + p.w, 0);
 assert.equal(W, s.games.filter(x => x.final).length); assert.equal(st.games, W);
@@ -137,5 +151,17 @@ const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferen
   const who = new Map();
   for (const se of Object.values(L.seasons)) for (const { players } of Object.values(se.rosters)) for (const p of players) { if (who.has(p.name)) assert.equal(who.get(p.name), p.id, `two players named ${p.name}`); who.set(p.name, p.id); }
   assert.ok(who.size > 8000); console.log(`${who.size} players over ${Object.keys(L.seasons).length} seasons, every name different`);
+}
+// Team record books: the top fives match the raw stats, and careers add up.
+{
+  const B = newLeague(); let k = currentSeason(B); for (let y = 0; y < 3; y++) { simGames(k, () => true, { autoLock: true }); if (y < 2) k = startNextSeason(B); }
+  const { teamBook } = await import('../js/teambook.js'), b = teamBook(B, 'Texas'), yrs = Object.values(B.seasons).map(se => seasonStats(se));
+  assert.equal(b.seasons, 3);
+  const get = (span, kind, key) => b[span][kind].find(([c]) => c[0] === key)[1];
+  const hrs = yrs.flatMap(x => Object.values(x.bat).filter(p => p.school === 'Texas').map(p => p.hr)).sort((p, q) => q - p).slice(0, 5);
+  assert.deepEqual(get('season', 'bat', 'hr').map(x => x.line.hr), hrs);
+  const c = get('career', 'pit', 'k')[0], want = yrs.reduce((n, x) => n + (x.pit[c.id]?.school === 'Texas' ? x.pit[c.id].k : 0), 0); assert.equal(c.line.k, want);
+  for (const span of ['season', 'career']) for (const kind of ['bat', 'pit']) for (const [cat, rows] of b[span][kind]) { assert.ok(rows.length <= 5); for (let i = 1; i < rows.length; i++) assert.ok(cat[3] ? rows[i - 1].line[cat[0]] <= rows[i].line[cat[0]] : rows[i - 1].line[cat[0]] >= rows[i].line[cat[0]], cat[0]); }
+  assert.ok(get('season', 'bat', 'avg').every(x => x.line.pa >= 100));
 }
 console.log('players ok');

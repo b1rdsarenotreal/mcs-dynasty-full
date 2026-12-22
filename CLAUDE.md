@@ -20,8 +20,11 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 - `js/lineups.js`: game day (tired arms, starter, lineup). `js/stats.js`:
   season stats from box scores. `js/boxscore.js`, `js/views-players.js`: pages.
 - `js/awards.js`, `js/views-awards.js`: season awards, worked out from box
-  scores and kept in `season.awards` until a game changes. Raise `VERSION` in
-  `awards.js` only on purpose: it re-votes every past season.
+  scores and kept in `season.awards`. Nothing is given out before the last
+  conference tournament ends (conference) or a champion is crowned (national);
+  settled conference awards don't move during the NCAA tournament. Finished
+  seasons keep their winners even if `VERSION` or the formula changes.
+- `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages.
 - `js/library.js`: the team list for + Add team.
 - `g.box` and `season.rosters` are saved separately from the league
   (`deep-<year>` keys, `js/store.js`). After changing a roster, bump
@@ -65,7 +68,7 @@ older saved boxes don't have them.
 
 ## Next
 
-Player records. Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
+League-wide player records. Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
 
 ## Before every commit
 
