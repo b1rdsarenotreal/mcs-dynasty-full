@@ -10,8 +10,8 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp } from './util.js?v=20261222121820';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261222121820';
+import { rng, normal, clamp } from './util.js?v=20261222122927';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261222122927';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 const BASE = { k: 0.19, bb: 0.077, hbp: 0.016, hr: 0.0215, tri: 0.006, dbl: 0.045, sgl: 0.152, err: 0.03 };

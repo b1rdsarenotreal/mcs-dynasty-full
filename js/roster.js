@@ -10,8 +10,8 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261222121820';
-import { playerName } from './names.js?v=20261222121820';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261222122927';
+import { playerName } from './names.js?v=20261222122927';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -72,9 +72,9 @@ function makePlayer(season, r, { pos, cls, talent, glove, arm = null, names, num
 const CLASS_EDGE = [0, -3, -0.5, 1.5, 2.5];
 const randCls = r => { const x = r(); return x < 0.28 ? 1 : x < 0.54 ? 2 : x < 0.78 ? 3 : 4; };
 
-function buildRoster(season, t) {
+function buildRoster(season, t, names) {
   const r = rng(hashStr(`roster|${season.year}|${t.school}`));
-  const names = new Set(), nums = new Set(), players = [], seen = {};
+  const nums = new Set(), players = [], seen = {};
   for (const pos of HIT_NEEDS) {
     const depth = (seen[pos] = (seen[pos] || 0) + 1), cls = randCls(r);
     const drop = depth === 1 ? 0 : depth === 2 ? 7 : 12;
@@ -113,12 +113,23 @@ export function fitRoster(ros) {
   return ros;
 }
 
+// Every name on these seasons' rosters. New players never get one of them, so
+// with the whole dynasty's seasons passed in, a name is used once.
+export function usedNames(seasons) {
+  const out = new Set();
+  for (const se of seasons) for (const ros of Object.values(se?.rosters || {})) for (const p of ros.players) out.add(p.name);
+  return out;
+}
+
 // Every team in a season has a roster; makes the missing ones (a new dynasty,
 // a team added in the app, a save from before rosters).
-export function ensureRosters(season) {
+export function ensureRosters(season, names = null) {
+  const missing = Object.values(season.teams).some(t => !season.rosters?.[t.school]);
+  if (!missing) return 0;
+  names ||= usedNames([season]);
   season.rosters ||= {}; season.nextPid ||= 1;
   let n = 0;
-  for (const t of Object.values(season.teams)) if (!season.rosters[t.school]) { season.rosters[t.school] = buildRoster(season, baseOf(t)); n++; }
+  for (const t of Object.values(season.teams)) if (!season.rosters[t.school]) { season.rosters[t.school] = buildRoster(season, baseOf(t), names); n++; }
   if (n) season.rosterRev = (season.rosterRev || 0) + 1;
   return n;
 }
@@ -181,9 +192,9 @@ export const usualLineup = (season, school) => savedLineup(season, school) || pi
 // Next season's roster: seniors leave, transfers move, everyone else gets a
 // year older and better, freshmen fill the holes, and the whole roster is
 // lined up with the team's new ratings.
-export function nextRosters(prev, season) {
+export function nextRosters(prev, season, names = usedNames([prev])) {
   season.rosters = {}; season.nextPid = 1;
-  if (!prev?.rosters) return ensureRosters(season);
+  if (!prev?.rosters) return ensureRosters(season, names);
   const r = rng(hashStr(`rollover|${season.year}`));
   const keep = {};
   for (const [school, ros] of Object.entries(prev.rosters)) {
@@ -206,14 +217,14 @@ export function nextRosters(prev, season) {
   for (const t of Object.values(season.teams)) {
     const list = keep[t.school];
     if (!list) continue;
-    season.rosters[t.school] = refill(season, baseOf(t), list, r);
+    season.rosters[t.school] = refill(season, baseOf(t), list, r, names);
   }
-  ensureRosters(season);
+  ensureRosters(season, names);
   season.rosterRev = (season.rosterRev || 0) + 1;
 }
 
-function refill(season, t, list, r) {
-  const names = new Set(list.map(p => p.name)), nums = new Set();
+function refill(season, t, list, r, names) {
+  const nums = new Set();
   for (const p of list) {
     const g = [0, 3.2, 2, 1.2][p.before] ?? 1; delete p.before;
     const d = g + normal(r) * 2.2;

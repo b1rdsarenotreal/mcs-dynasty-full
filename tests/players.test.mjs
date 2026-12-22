@@ -98,4 +98,11 @@ assert.equal(s2.rosters.Auburn.players.length, 25);
 const one = s2.rosters.Texas.players[0].id; renameTeam(L, s2, 'Texas', 'Texas Austin');
 assert.equal(playerIndex(s2).get(one).school, 'Texas Austin');
 const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferences['Sun Belt'] && read.teams.find(t => t.school === 'Auburn').coach === 'Test Coach');
+// A name is used once in the whole dynasty.
+{
+  for (let y = 0; y < 25; y++) { L.seasons[L.currentYear].phase = 'complete'; startNextSeason(L); }
+  const who = new Map();
+  for (const se of Object.values(L.seasons)) for (const { players } of Object.values(se.rosters)) for (const p of players) { if (who.has(p.name)) assert.equal(who.get(p.name), p.id, `two players named ${p.name}`); who.set(p.name, p.id); }
+  assert.ok(who.size > 8000); console.log(`${who.size} players over ${Object.keys(L.seasons).length} seasons, every name different`);
+}
 console.log('players ok');

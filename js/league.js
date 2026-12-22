@@ -1,17 +1,17 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222121820';
-import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222121820';
-import { simulate, simulateLine } from './lineups.js?v=20261222121820';
-import { ensureRosters, nextRosters } from './roster.js?v=20261222121820';
-import { estimateHitsErrors } from './sim.js?v=20261222121820';
-import { recruitingPlan, applyPlan, legacyUnits, pipeline } from './recruiting.js?v=20261222121820';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261222121820';
-import { replayRatings, ensureBase } from './ratings.js?v=20261222121820';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, postseasonFinish, citySiteNames, wsTeams } from './postseason.js?v=20261222121820';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222121820';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222121820';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222122927';
+import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222122927';
+import { simulate, simulateLine } from './lineups.js?v=20261222122927';
+import { ensureRosters, nextRosters, usedNames } from './roster.js?v=20261222122927';
+import { estimateHitsErrors } from './sim.js?v=20261222122927';
+import { recruitingPlan, applyPlan, legacyUnits, pipeline } from './recruiting.js?v=20261222122927';
+import { generatePoll, releaseDuePolls } from './polls.js?v=20261222122927';
+import { replayRatings, ensureBase } from './ratings.js?v=20261222122927';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, postseasonFinish, citySiteNames, wsTeams } from './postseason.js?v=20261222122927';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222122927';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222122927';
 
 export const SCHEMA_VERSION = 4;
 
@@ -189,6 +189,9 @@ export function addTeam(league, teams, fields) {
   delete teams[fields.school].coach;
   if (coachId) hireCoach(teams, fields.school, coachId);
   else if (newName.trim()) teams[fields.school].coachId = newCoach(league, newName);
+  // Added during a season, the team gets players right away.
+  const se = Object.values(league.seasons).find(s => s.teams === teams);
+  if (se) ensureRosters(se, usedNames(Object.values(league.seasons)));
   return teams[fields.school];
 }
 
@@ -654,7 +657,7 @@ export function startNextSeason(league) {
   const season = newSeason(year, teams, prev.settings, prev);
   season.coachMoves = moves;
   if (plan) season.recruiting = { classes, portal };
-  nextRosters(prev, season);
+  nextRosters(prev, season, usedNames(Object.values(league.seasons)));
   season.carryPoll = prev.polls.final || null;
   season.polls[0] = generatePoll(season, 0);
   league.seasons[year] = season;

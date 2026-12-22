@@ -1,13 +1,13 @@
 // App shell: loading the dynasty, the top bar, and page routing.
 
-import { loadLeague, saveLeague } from './store.js?v=20261222121820';
-import { loadLogoTable } from './logos.js?v=20261222121820';
-import { newLeague, afterChange, migrateLeague } from './league.js?v=20261222121820';
-import { ctx, app, cache, persist, esc } from './ui.js?v=20261222121820';
-import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261222121820';
-import { renderRecords } from './views-records.js?v=20261222121820';
-import { renderStats, renderPlayer } from './views-players.js?v=20261222121820';
-import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261222121820';
+import { loadLeague, saveLeague } from './store.js?v=20261222122927';
+import { loadLogoTable } from './logos.js?v=20261222122927';
+import { newLeague, afterChange, migrateLeague } from './league.js?v=20261222122927';
+import { ctx, app, cache, persist, esc } from './ui.js?v=20261222122927';
+import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261222122927';
+import { renderRecords } from './views-records.js?v=20261222122927';
+import { renderStats, renderPlayer } from './views-players.js?v=20261222122927';
+import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261222122927';
 
 const VIEWS = { home: 'Home', schedule: 'Schedule', standings: 'Standings', rankings: 'Rankings', postseason: 'Postseason', offseason: 'Offseason', teams: 'Teams', stats: 'Stats', coaches: 'Coaches', conferences: 'Conferences', history: 'History', records: 'Records', settings: 'Settings' };
 const SUBVIEWS = { team: 'teams', conference: 'conferences', coach: 'coaches', player: 'stats' };
