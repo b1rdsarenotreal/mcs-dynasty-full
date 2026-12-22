@@ -1,24 +1,58 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, $, esc, teamInfo, logoImg } from './ui.js?v=20261222152919';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames } from './awards.js?v=20261222152919';
-import { seasonStats, ipText } from './stats.js?v=20261222152919';
-import { playerIndex, CLASS } from './roster.js?v=20261222152919';
-import { playerHref } from './boxscore.js?v=20261222152919';
-import { fmtPct } from './util.js?v=20261222152919';
+import { ctx, S, app, $, esc, teamInfo, logoImg, plateBadge, confInfo } from './ui.js?v=20261222154227';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames } from './awards.js?v=20261222154227';
+import { seasonStats, ipText } from './stats.js?v=20261222154227';
+import { playerIndex, CLASS } from './roster.js?v=20261222154227';
+import { playerHref } from './boxscore.js?v=20261222154227';
+import { fmtPct } from './util.js?v=20261222154227';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
+
+// ---------- award badges ----------
+// The same home plate as the title badges. The band is gold for national
+// awards of the year, navy for All-Americans and the conference's color for
+// conference awards. The symbol in the point says what kind it is: crossed bats
+// for a player, a softball for a pitcher, stripes for a freshman and a star
+// (gold, silver, bronze) for a first, second or third team.
+const GOLD = '#e0a526', NAVY = '#14315f';
+const bat = a => `<path transform="rotate(${a})" d="M-1.3 13h2.6v-2.4H1L2.6-6.500C3.200-13-3.200-13-2.600-6.500L-1 10.600h-.3Z" fill="#8a5a2b" stroke="#0b0d10" stroke-width=".8" stroke-linejoin="round"/>`;
+const star = c => `<path d="M0-12 3.500-4.200 12-3.300 5.700 2.300 7.400 10.500 0 6.300-7.400 10.500-5.700 2.300-12-3.300-3.500-4.200Z" fill="${c}" stroke="#0b0d10" stroke-width="1.200" stroke-linejoin="round"/>`;
+const stripe = y => `<path d="M-10 ${y} 0 ${y - 7} 10 ${y}" fill="none" stroke="#0b0d10" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+const MARK = {
+  player: bat(38) + bat(-38),
+  pitcher: '<circle r="11" fill="#d9ef3f" stroke="#0b0d10" stroke-width="1.500"/><path d="M-6-8.500C-1.800-4-1.800 4-6 8.500M6-8.500C1.800-4 1.800 4 6 8.500" fill="none" stroke="#c8102e" stroke-width="1.600" stroke-linecap="round"/>',
+  freshman: stripe(1) + stripe(9),
+};
+const MEDAL = ['#f2b705', '#b9c0c9', '#c0793a'], NTH = ['1st', '2nd', '3rd'];
+export function awardBadge(x, year, size = 84) {
+  const ci = x.conf && confInfo(x.conf), short = x.conf && (x.conf.length > 11 ? ci.abbr || x.conf : x.conf);
+  const year1 = !['team', 'freshteam'].includes(x.kind), col = ci ? ci.color || '#555555' : year1 ? GOLD : NAVY;
+  return plateBadge({
+    head: year1 ? short || 'National' : `All-${short || 'American'}`, mid: x.kind === 'team' ? NTH[x.n] : x.kind === 'freshteam' ? 'Freshman' : x.kind, sub: year1 ? 'of the year' : 'team',
+    year, headBg: col, chipBg: col, trim: !ci && year1 ? GOLD : '', mark: x.kind === 'team' ? star(MEDAL[x.n]) : x.kind === 'freshteam' ? MARK.freshman : MARK[x.kind], size, title: `${year} ${x.text}`,
+  });
+}
+// Biggest first: national awards of the year, All-Americans, then conference.
+const weight = x => (x.conf ? 10 : 0) + ({ player: 0, pitcher: 1, freshman: 2, team: 3 + x.n, freshteam: 6 })[x.kind];
+const allAwards = (id, years) => years.flatMap(y => playerAwards(ctx.league.seasons[y], id).map(x => ({ ...x, y }))).sort((a, b) => weight(a) - weight(b) || b.y - a.y);
+// A few small badges for the top of a player's page.
+export function heroAwards(id, years) {
+  const l = allAwards(id, years); if (!l.length) return '';
+  return `<div class="hero-trophies">${l.slice(0, 6).map(x => awardBadge(x, x.y, 40)).join('')}${l.length > 6 ? `<span class="ht-count">+${l.length - 6}</span>` : ''}</div>`;
+}
+
 const batLine = b => `${fmtPct(b.avg)}, ${b.hr} HR, ${b.rbi} RBI, ${fmtPct(b.ops)} OPS`;
 const pitLine = p => `${p.w}-${p.l}, ${p.era.toFixed(2)} ERA, ${p.k} K, ${ipText(p.outs)} IP`;
 // Show him by what he was picked for: pitchers' slots by pitching, everyone
 // else by hitting, and a freshman by whichever he did more of.
 const lineOf = (st, id, kind) => { const b = st.bat[id], p = st.pit[id], arm = kind === 'P' || (kind === 'any' && p && (!b || p.bf > b.pa)); return arm && p ? pitLine(p) : b ? batLine(b) + (kind !== 'any' && p && p.outs > 60 ? `; ${pitLine(p)}` : '') : ''; };
 
-function winnerCard(s, st, w, title, kind) {
+function winnerCard(s, st, w, title, kind, badge = '') {
   const e = w && playerIndex(s).get(w.id);
   if (!e) return `<div class="aw-card empty-card"><div class="aw-title">${esc(title)}</div><p class="muted">Nobody has played enough yet.</p></div>`;
   const t = s.teams[e.school] || teamInfo(e.school);
-  return `<a class="aw-card" href="${playerHref(w.id)}" style="--tc:${esc(t.color)};--ta:${esc(t.altColor || t.color)}"><div class="aw-title">${esc(title)}</div><div class="aw-row"><span class="aw-logo">${logoImg(t, 48)}</span><div><div class="aw-name">${esc(e.p.name)}</div><div class="aw-sub">${esc(e.school)} · ${CLASS[e.p.cls]} ${e.p.pos}</div></div></div><div class="aw-line">${lineOf(st, w.id, kind)}</div></a>`;
+  return `<a class="aw-card" href="${playerHref(w.id)}" style="--tc:${esc(t.color)};--ta:${esc(t.altColor || t.color)}"><div class="aw-title">${esc(title)}</div><div class="aw-row"><span class="aw-logo">${logoImg(t, 48)}</span><div><div class="aw-name">${esc(e.p.name)}</div><div class="aw-sub">${esc(e.school)} · ${CLASS[e.p.cls]} ${e.p.pos}</div></div>${badge ? `<span class="aw-plate">${badge}</span>` : ''}</div><div class="aw-line">${lineOf(st, w.id, kind)}</div></a>`;
 }
 function teamList(s, st, title, list) {
   const ix = playerIndex(s);
@@ -29,6 +63,8 @@ export function renderAwards(arg = '', tabs = '') {
   const L = ctx.league, s = S(), a = awardsOf(s), names = [...new Set(Object.values(L.seasons).flatMap(se => Object.keys(awardsOf(se)?.conf || {})))].sort(), conf = names.includes(arg) ? arg : '', g = a && (conf ? a.conf[conf] : a.nat), done = conf ? confFinal(s) : natFinal(s);
   const st = conf ? seasonStats(s, confGames) : seasonStats(s);
   const who = conf || 'National', lead = done ? '' : ' frontrunner';
+  // Badges only once an award has really been given.
+  const plate = kind => (done ? awardBadge({ kind, conf: conf || null, text: `${who} ${kind[0].toUpperCase()}${kind.slice(1)} of the Year` }, s.year, 80) : '');
   // Everyone who has won, newest first.
   const past = Object.keys(L.seasons).map(Number).sort((x, y) => y - x).map(y => {
     const se = L.seasons[y]; if (!(conf ? confFinal(se) : natFinal(se))) return '';
@@ -38,9 +74,9 @@ export function renderAwards(arg = '', tabs = '') {
   }).join('');
   app.innerHTML = `<div class="section-head"><h1>${s.year} Awards</h1>${g ? `<span class="badge ${done ? 'gold' : 'manual'}">${done ? 'Final' : 'Not final'}</span>` : ''}</div>${tabs}
     <div class="row" style="margin-bottom:14px"><label class="field">Awards for <select id="aw-scope"><option value="">The whole country</option>${names.map(c => `<option ${c === conf ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
-    ${!g ? '<div class="empty">${conf && a ? `The ${esc(conf)} has no awards in ${s.year}.` : `The ${s.year} awards fill in once games are played.`}</div>' : `
+    ${!g ? `<div class="empty">${conf && a ? `The ${esc(conf)} has no awards in ${s.year}.` : `The ${s.year} awards fill in once games are played.`}</div>` : `
     ${done ? '' : `<div class="hint" style="margin-bottom:14px"><b>No awards have been given yet.</b> These are the frontrunners so far. ${conf ? 'Conference awards are decided when the conference tournaments end.' : 'National awards are decided at the end of the season, when a champion is crowned.'}</div>`}
-    <div class="aw-grid">${winnerCard(s, st, g.player, `${who} Player of the Year${lead}`, 'bat')}${winnerCard(s, st, g.pitcher, `${who} Pitcher of the Year${lead}`, 'P')}${winnerCard(s, st, g.freshman, `${who} Freshman of the Year${lead}`, 'any')}</div>
+    <div class="aw-grid">${winnerCard(s, st, g.player, `${who} Player of the Year${lead}`, 'bat', plate('player'))}${winnerCard(s, st, g.pitcher, `${who} Pitcher of the Year${lead}`, 'P', plate('pitcher'))}${winnerCard(s, st, g.freshman, `${who} Freshman of the Year${lead}`, 'any', plate('freshman'))}</div>
     <h2 style="margin:22px 0 10px">${conf ? `All-${esc(conf)}` : 'All-Americans'}${done ? '' : ', as of now'}</h2>
     <div class="aw-teams">${g.teams.map((t, i) => teamList(s, st, `${['First', 'Second', 'Third'][i]} team`, t)).join('')}${g.freshmen ? teamList(s, st, 'Freshman All-Americans', g.freshmen) : ''}</div>
     <p class="small muted">Picked from the numbers: how much a player hit or pitched above average, adjusted for the pitchers or hitters he faced, with a little credit for playing time and for winning. ${conf ? 'Conference awards count the regular season and conference tournament.' : 'National awards count every game, the postseason included.'}</p>`}
@@ -51,15 +87,17 @@ export function renderAwards(arg = '', tabs = '') {
 // ---------- on other pages ----------
 
 export function playerAwardsCard(id, years) {
-  const L = ctx.league, rows = [...years].reverse().map(y => [y, playerAwards(L.seasons[y], id)]).filter(([, l]) => l.length);
-  return rows.length ? `<div class="card" style="margin-top:16px"><h2>Awards</h2>${rows.map(([y, l]) => `<div class="aw-year"><b>${y}</b><div class="row" style="gap:6px">${l.map(x => `<span class="badge ${x.big ? 'gold' : ''}">${esc(x.text)}</span>`).join('')}</div></div>`).join('')}</div>` : '';
+  const l = allAwards(id, years);
+  return l.length ? `<div class="card" style="margin-top:16px"><h2>Awards</h2><div class="trophies">${l.map(x => awardBadge(x, x.y, 92)).join('')}</div></div>` : '';
 }
 export function teamAwardsCard(name) {
   const L = ctx.league, rows = Object.keys(L.seasons).map(Number).sort((a, b) => b - a).map(y => [y, L.seasons[y].teams[name] ? schoolAwards(L.seasons[y], name) : []]).filter(([, l]) => l.length);
-  return `<div class="card"><h2>Award winners</h2>${rows.length ? rows.map(([y, l]) => `<div class="aw-year"><b>${y}</b><ul class="plain-list">${l.map(({ p, list }) => `<li><a class="pl-link" href="${playerHref(p.id)}">${esc(p.name)}</a> <span class="small muted">${CLASS[p.cls]} ${p.pos}</span> ${list.map(x => `<span class="badge ${x.big ? 'gold' : ''}">${esc(x.text)}</span>`).join(' ')}</li>`).join('')}</ul></div>`).join('') : '<p class="muted">No award winners yet. Awards are given at the end of the conference tournaments and at the end of the season.</p>'}</div>`;
+  const best = rows.flatMap(([y, l]) => l.flatMap(({ p, list }) => list.filter(x => ['player', 'pitcher', 'freshman'].includes(x.kind)).map(x => ({ ...x, y, p })))).sort((a, b) => weight(a) - weight(b) || b.y - a.y);
+  const wall = best.length ? `<div class="trophies aw-wall">${best.map(x => `<a href="${playerHref(x.p.id)}">${awardBadge(x, x.y, 84)}<span>${esc(x.p.name)}</span></a>`).join('')}</div>` : '';
+  return `<div class="card"><h2>Award winners</h2>${wall}${rows.length ? rows.map(([y, l]) => `<div class="aw-year"><b>${y}</b><ul class="plain-list">${l.map(({ p, list }) => `<li><a class="pl-link" href="${playerHref(p.id)}">${esc(p.name)}</a> <span class="small muted">${CLASS[p.cls]} ${p.pos}</span> ${list.map(x => `<span class="badge ${x.big ? 'gold' : ''}">${esc(x.text)}</span>`).join(' ')}</li>`).join('')}</ul></div>`).join('') : '<p class="muted">No award winners yet. Awards are given at the end of the conference tournaments and at the end of the season.</p>'}</div>`;
 }
 export function confAwardsCard(c) {
   const s = S(), g = awardsOf(s)?.conf[c]; if (!g) return '';
-  const ix = playerIndex(s), cell = (l, w) => { const e = w && ix.get(w.id); return `<div><span class="bx-lbl muted">${l}</span><div>${e ? `<a class="pl-link" href="${playerHref(w.id)}">${esc(e.p.name)}</a> <span class="small muted">${esc(e.school)}</span>` : '<span class="muted">—</span>'}</div></div>`; };
-  return `<div class="card" style="margin-top:16px"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">${s.year} awards</h2>${confFinal(s) ? '' : '<span class="muted small">Frontrunners, not final</span>'}<span class="spacer"></span><a class="btn sm" href="${awardsHref(c)}">All-${esc(c)} teams and past winners</a></div><div class="aw-mini">${cell('Player of the Year', g.player)}${cell('Pitcher of the Year', g.pitcher)}${cell('Freshman of the Year', g.freshman)}</div></div>`;
+  const ix = playerIndex(s), done = confFinal(s), cell = (l, w, kind) => { const e = w && ix.get(w.id); return `<div class="aw-cell">${e && done ? awardBadge({ kind, conf: c, text: `${c} ${l}` }, s.year, 56) : ''}<div><span class="bx-lbl muted">${l}</span><div>${e ? `<a class="pl-link" href="${playerHref(w.id)}">${esc(e.p.name)}</a> <span class="small muted">${esc(e.school)}</span>` : '<span class="muted">—</span>'}</div></div></div>`; };
+  return `<div class="card" style="margin-top:16px"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">${s.year} awards</h2>${confFinal(s) ? '' : '<span class="muted small">Frontrunners, not final</span>'}<span class="spacer"></span><a class="btn sm" href="${awardsHref(c)}">All-${esc(c)} teams and past winners</a></div><div class="aw-mini">${cell('Player of the Year', g.player, 'player')}${cell('Pitcher of the Year', g.pitcher, 'pitcher')}${cell('Freshman of the Year', g.freshman, 'freshman')}</div></div>`;
 }

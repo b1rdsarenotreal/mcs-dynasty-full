@@ -1242,3 +1242,10 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 
 /* Conference logos are drawn for white, so they get a white tile in dark mode. */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .conf-logo:not(.broken) { background: #fff; border-radius: 4px; } }
+
+/* ---------- player award badges ---------- */
+.aw-plate { margin-left: auto; flex: none; display: flex; }
+.aw-wall { margin-bottom: 14px; gap: 14px; }
+.aw-wall a { width: 104px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); text-decoration: none; text-align: center; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.aw-wall a:hover span { text-decoration: underline; }
+.aw-cell { display: flex; align-items: center; gap: 10px; }

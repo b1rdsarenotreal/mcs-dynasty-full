@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222152919';
-import { logoFor, confLogoFor } from './logos.js?v=20261222152919';
-import { LOGO_ALIASES } from './data.js?v=20261222152919';
-import { ovr, winProbability } from './sim.js?v=20261222152919';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222152919';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222152919';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222152919';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222152919';
-import { DAY_ORDER } from './schedule.js?v=20261222152919';
-import { playerBox } from './boxscore.js?v=20261222152919';
-import { esc } from './util.js?v=20261222152919';
+import { saveLeague } from './store.js?v=20261222154227';
+import { logoFor, confLogoFor } from './logos.js?v=20261222154227';
+import { LOGO_ALIASES } from './data.js?v=20261222154227';
+import { ovr, winProbability } from './sim.js?v=20261222154227';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222154227';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222154227';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222154227';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222154227';
+import { DAY_ORDER } from './schedule.js?v=20261222154227';
+import { playerBox } from './boxscore.js?v=20261222154227';
+import { esc } from './util.js?v=20261222154227';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -115,16 +115,21 @@ export function teamOptions(selected, { blank = true, list = teamNames(), blankL
 // A home-plate badge (national and conference titles): a header band, a big
 // word in the middle and the year on a chip. Colors are CSS colors or vars.
 // With a logo (a conference's), the logo fills the middle; if it fails to load,
-// the word underneath shows instead.
-export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg = 'var(--ws-chip)', chipInk, logo = '', size = 84, title = '' }) {
-  const m = String(mid || '').toUpperCase(), fs = m.length <= 3 ? 40 : m.length <= 4 ? 35 : m.length <= 6 ? 29 : m.length <= 8 ? 24 : 19;
+// the word underneath shows instead. Player awards add a small line under the
+// word (`sub`), a symbol in the point of the plate (`mark`, SVG drawn around
+// 0,0 about 24 wide) and, for the biggest ones, an inner outline (`trim`).
+export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg = 'var(--ws-chip)', chipInk, logo = '', size = 84, title = '', sub = '', mark = '', trim = '' }) {
+  const m = String(mid || '').toUpperCase(), fs = sub ? (m.length <= 3 ? 34 : m.length <= 6 ? 25 : m.length <= 7 ? 22 : 18.5) : m.length <= 3 ? 40 : m.length <= 4 ? 35 : m.length <= 6 ? 29 : m.length <= 8 ? 24 : 19;
   const ink = chipInk || (chipBg.startsWith('#') ? readableOn(chipBg) : 'var(--hi-ink)');
   const headInk = headBg.startsWith('#') ? readableOn(headBg) : '#ffffff';
   return `<svg class="plate" width="${size}" height="${Math.round(size * 200 / 170)}" viewBox="0 0 170 200" role="img" aria-label="${esc(title || `${head} ${m} ${year}`)}"><title>${esc(title || `${head} · ${m} · ${year}`)}</title>`
     + `<path d="M16 14h138v104l-69 70-69-70Z" fill="#fff" stroke="#0b0d10" stroke-width="8" stroke-linejoin="round"/>`
+    + (trim ? `<path d="M23 50v65l62 63 62-63V50" fill="none" stroke="${esc(trim)}" stroke-width="5" stroke-linejoin="round"/>` : '')
     + `<rect x="16" y="14" width="138" height="34" fill="${esc(headBg)}"/>`
     + `<text class="ph" x="85" y="38" text-anchor="middle" font-size="${head.length > 11 ? 12.5 : 15}" font-weight="700" fill="${esc(headInk)}" letter-spacing="1.5">${esc(head.toUpperCase())}</text>`
-    + `<text x="85" y="${74 + fs * 0.42}" text-anchor="middle" font-size="${fs}" fill="#0b0d10">${esc(m)}</text>`
+    + `<text x="85" y="${sub ? 70 + fs * 0.36 : 74 + fs * 0.42}" text-anchor="middle" font-size="${fs}" fill="#0b0d10">${esc(m)}</text>`
+    + (sub ? `<text class="ph" x="85" y="97" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4a5160" letter-spacing="1.2">${esc(sub.toUpperCase())}</text>` : '')
+    + (mark ? `<g transform="translate(85 159)">${mark}</g>` : '')
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }

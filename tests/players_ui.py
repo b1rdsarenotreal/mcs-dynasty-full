@@ -60,6 +60,7 @@ try:
             pg.click("#back"); pg.wait_for_timeout(120)
         assert pg.locator("#back").is_disabled() and pg.url.startswith(url), "back stops at the first page"
         pg.goto(url + "#/stats"); pg.wait_for_selector(".steps"); pg.click(".steps a:has-text('Awards')"); pg.wait_for_selector(".aw-card"); assert "No awards have been given yet" in pg.content() and "frontrunner" in pg.locator(".aw-title").first.inner_text() and "Not final" in pg.inner_text(".section-head")
+        assert pg.locator('.aw-plate').count() == 0, 'no badges before awards are given'
         pg.screenshot(path=f"{OUT}/p10-awards.png", full_page=True)
         pg.select_option("#aw-scope", "Big Ten"); pg.wait_for_timeout(250); assert "Big Ten Pitcher of the Year" in pg.content() and pg.locator(".aw-team").count() == 2
         pg.click(".steps a:has-text('Batting')"); pg.wait_for_selector("#st-table")

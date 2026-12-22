@@ -11,11 +11,11 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261222152919';
-import { playerIndex } from './roster.js?v=20261222152919';
-import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222152919';
-import { records, isFinal, isIndependent } from './standings.js?v=20261222152919';
-import { hashStr } from './util.js?v=20261222152919';
+import { BAT, PIT } from './game.js?v=20261222154227';
+import { playerIndex } from './roster.js?v=20261222154227';
+import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222154227';
+import { records, isFinal, isIndependent } from './standings.js?v=20261222154227';
+import { hashStr } from './util.js?v=20261222154227';
 
 const VERSION = 2;
 // The games conference awards count.
@@ -132,18 +132,21 @@ export function settleAwards(season) {
 }
 
 const NTH = ['First', 'Second', 'Third'];
-// Every award a player won in a season: [{ text, big }], national first.
+// Every award a player won in a season, national first: [{ text, big, kind,
+// conf, n }]. `kind` is player, pitcher, freshman, team or freshteam; `conf` is
+// null for national ones; `n` is 0 for a first team, 1 for a second...
+// `big` marks the national Player, Pitcher and Freshman of the Year.
 export function playerAwards(season, id) {
   if (!confFinal(season)) return [];
   const a = awardsOf(season), out = [];
   if (!a) return out;
   const add = (g, who, name) => {
-    const w = k => g[k]?.id === id;
-    if (w('player')) out.push({ text: `${who} Player of the Year`, big: name === 'nat' });
-    if (w('pitcher')) out.push({ text: `${who} Pitcher of the Year`, big: name === 'nat' });
-    if (w('freshman')) out.push({ text: `${who} Freshman of the Year`, big: name === 'nat' });
-    g.teams.forEach((t, i) => { if (t.some(x => x.id === id)) out.push({ text: name === 'nat' ? `${NTH[i]}-team All-American` : `${NTH[i]}-team All-${who}`, big: false }); });
-    if (g.freshmen?.some(x => x.id === id)) out.push({ text: 'Freshman All-American', big: false });
+    const w = k => g[k]?.id === id, conf = name === 'nat' ? null : who;
+    if (w('player')) out.push({ text: `${who} Player of the Year`, big: name === 'nat', kind: 'player', conf });
+    if (w('pitcher')) out.push({ text: `${who} Pitcher of the Year`, big: name === 'nat', kind: 'pitcher', conf });
+    if (w('freshman')) out.push({ text: `${who} Freshman of the Year`, big: name === 'nat', kind: 'freshman', conf });
+    g.teams.forEach((t, i) => { if (t.some(x => x.id === id)) out.push({ text: name === 'nat' ? `${NTH[i]}-team All-American` : `${NTH[i]}-team All-${who}`, big: false, kind: 'team', conf, n: i }); });
+    if (g.freshmen?.some(x => x.id === id)) out.push({ text: 'Freshman All-American', big: false, kind: 'freshteam', conf });
   };
   if (natFinal(season)) add(a.nat, 'National', 'nat');
   for (const [c, g] of Object.entries(a.conf)) add(g, c, 'conf');

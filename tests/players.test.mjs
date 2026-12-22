@@ -164,4 +164,9 @@ const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferen
   for (const span of ['season', 'career']) for (const kind of ['bat', 'pit']) for (const [cat, rows] of b[span][kind]) { assert.ok(rows.length <= 5); for (let i = 1; i < rows.length; i++) assert.ok(cat[3] ? rows[i - 1].line[cat[0]] <= rows[i].line[cat[0]] : rows[i - 1].line[cat[0]] >= rows[i].line[cat[0]], cat[0]); }
   assert.ok(get('season', 'bat', 'avg').every(x => x.line.pa >= 100));
 }
+// Every award can be drawn as a badge.
+{ const { playerAwards } = await import('../js/awards.js'), { newLeague, currentSeason, simGames } = await import('../js/league.js'), M = newLeague(), z = currentSeason(M);
+  simGames(z, () => true, { autoLock: true }); const l = Object.values(z.rosters).flatMap(r => r.players).flatMap(p => playerAwards(z, p.id));
+  assert.ok(l.length > 100 && l.every(x => ['player', 'pitcher', 'freshman', 'team', 'freshteam'].includes(x.kind) && (x.kind !== 'team' || x.n < 3) && (x.conf === null || z.teams && M.conferences[x.conf])));
+  assert.equal(l.filter(x => x.big).length, 3); assert.ok(l.filter(x => x.big).every(x => !x.conf)); }
 console.log('players ok');
