@@ -25,6 +25,11 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   settled conference awards don't move during the NCAA tournament. Finished
   seasons keep their winners even if `VERSION` or the formula changes.
 - `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages.
+- `js/views-records.js` + `leagueBook` in `js/teambook.js`: the Players side of
+  the Records page (`#/records/players`): single game, season and career.
+- `js/hotbeds.js`: how many recruits each state turns out, their towns, and the
+  share and strength of each country. `js/names-world.js`: names and towns by
+  country; an international player's name only comes from his own country.
 - `js/library.js`: the team list for + Add team.
 - `g.box` and `season.rosters` are saved separately from the league
   (`deep-<year>` keys, `js/store.js`). After changing a roster, bump
@@ -51,6 +56,21 @@ potential set how long a season's results last (all of it lasting makes
 talent run away; too little makes bad teams improve the most). Teams that
 beat expectations should develop a bit better than teams that fell short.
 
+## Hotbeds and starting ratings (December 2026)
+
+From a list the owner supplied of where the real US national team program comes
+from, plus the 2026 world rankings. **Never put the real people's names, or the
+list itself, in this public repo;** only places and counts are used. Starting
+ratings in `js/data.js` were moved by `tools/start_ratings.mjs` (already
+applied, don't run it onto them again). Owner's rules: a small number of
+international players (`INTL_SHARE`), weighted by world ranking, with Japan very
+rare because its players have a strong path at home.
+
+Distance matters more in recruiting than it used to (`far / 850`); the program
+pull (`appeal * 1.5`) was raised with it to hold the spread between teams. Over
+10 dynasties, Great Lakes and Upper Midwest schools sign about 29% of 4-5 star
+recruits (23% before).
+
 ## How coaches manage (December 2026 tuning)
 
 `hookChance`, the pinch-hit and pinch-run odds in `half`, `takeField` and
@@ -68,7 +88,7 @@ older saved boxes don't have them.
 
 ## Next
 
-League-wide player records. Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
+Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
 
 ## Before every commit
 

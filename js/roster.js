@@ -10,8 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261222141543';
-import { playerName } from './names.js?v=20261222141543';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261222151111';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261222151111';
+import { worldName, worldHome } from './names-world.js?v=20261222151111';
+import { cityPoint, miles } from './geo.js?v=20261222151111';
+import { playerName } from './names.js?v=20261222151111';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -54,10 +57,11 @@ function batRatings(r, pos, talent) {
   const [spd, pow] = SHAPE[pos];
   return { con: cl(talent + normal(r) * 5 - pow * 0.6), pow: cl(talent + pow + normal(r) * 7.5), eye: cl(talent + normal(r) * 6.5), spd: cl(68 + spd + normal(r) * 9) };
 }
-export function makePlayer(season, r, { pos, cls, talent, glove, arm = null, names, nums }) {
-  const p = { id: `${season.tag ?? `${season.year % 100}x`}${season.nextPid++}`, name: playerName(r, names), num: 0, cls, pos, alt: [], ...hands(r, pos) };
+export function makePlayer(season, r, { pos, cls, talent, glove, arm = null, names, nums, country = null }) {
+  const p = { id: `${season.tag ?? `${season.year % 100}x`}${season.nextPid++}`, name: country ? worldName(r, country, names) : playerName(r, names), num: 0, cls, pos, alt: [], ...hands(r, pos) };
   do { p.num = Math.floor(r() * 100); } while (nums.has(p.num) && nums.size < 99);
   nums.add(p.num);
+  if (country) { p.country = country; p.home = worldHome(r, country, COUNTRIES[country].name); }
   if (pos !== 'P') {
     p.alt = (ALT[pos] || []).filter(() => r() < 0.6);
     Object.assign(p, batRatings(r, pos, talent), { fld: cl(glove + normal(r) * 5) });
@@ -75,18 +79,24 @@ const randCls = r => { const x = r(); return x < 0.28 ? 1 : x < 0.54 ? 2 : x < 0
 export function buildRoster(season, t, names) {
   const r = rng(hashStr(`roster|${season.year}|${t.school}`));
   const nums = new Set(), players = [], seen = {};
+  // A few come from abroad; the rest mostly grew up near the school.
+  const from = () => (r() < INTL_SHARE * 0.9 ? pickCountry(r) : null), here = cityPoint(t.city);
+  const settle = p => { if (p.home) return p; if (r() < 0.4 && (p.home = homeIn(r, (t.city || '').split(', ').pop()))) return p; let best = null, bd = Infinity; for (let i = 0; i < 4; i++) { const h = usHome(r), d = here ? miles(here, cityPoint(h)) ?? 900 : 0; if (d < bd) { bd = d; best = h; } } p.home = best; return p; };
   for (const pos of HIT_NEEDS) {
     const depth = (seen[pos] = (seen[pos] || 0) + 1), cls = randCls(r);
     const drop = depth === 1 ? 0 : depth === 2 ? 7 : 12;
-    players.push(makePlayer(season, r, { pos, cls, talent: t.off - drop + CLASS_EDGE[cls] + normal(r) * 4.5, glove: t.def - drop * 0.6 + normal(r) * 3, names, nums }));
+    const country = from(), up = country ? countryEdge(country) : 0;
+    players.push(makePlayer(season, r, { country, pos, cls, talent: up + t.off - drop + CLASS_EDGE[cls] + normal(r) * 4.5, glove: t.def - drop * 0.6 + normal(r) * 3, names, nums }));
   }
   const ARM = [6, 2, -2, -6, -10, -13, -16, -19];
   const twoWay = r() < 0.35 ? 0 : r() < 0.7 ? 1 : 2, tw = new Set();
   while (tw.size < twoWay) tw.add(Math.floor(r() * 5));
   for (let i = 0; i < PITCHERS; i++) {
     const cls = randCls(r);
-    players.push(makePlayer(season, r, { pos: 'P', cls, arm: t.pit + ARM[i] + normal(r) * 2.5, talent: tw.has(i) ? t.off - 1 + normal(r) * 5 : null, glove: t.def - 2, names, nums }));
+    const country = from();
+    players.push(makePlayer(season, r, { country, pos: 'P', cls, arm: (country ? countryEdge(country) : 0) + t.pit + ARM[i] + normal(r) * 2.5, talent: tw.has(i) ? t.off - 1 + normal(r) * 5 : null, glove: t.def - 2, names, nums }));
   }
+  players.forEach(settle);
   return fitRoster({ base: { off: t.off, pit: t.pit, def: t.def }, players });
 }
 
@@ -133,7 +143,7 @@ export function ensureRosters(season, names = null) {
   if (n) season.rosterRev = (season.rosterRev || 0) + 1;
   return n;
 }
-const baseOf = t => ({ school: t.school, ...(t.base || { off: t.off, pit: t.pit, def: t.def }) });
+const baseOf = t => ({ school: t.school, city: t.city, ...(t.base || { off: t.off, pit: t.pit, def: t.def }) });
 
 // ---------- lineups ----------
 

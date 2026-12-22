@@ -1,11 +1,15 @@
 // Records page: the dynasty's record book.
 
-import { ctx, app, $$, esc, team } from './ui.js?v=20261222141543';
-import { recordBook, top, pollRecords } from './records.js?v=20261222141543';
-import { coachName, weekName } from './league.js?v=20261222141543';
-import { fmtPct } from './util.js?v=20261222141543';
+import { leagueBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261222151111';
+import { show } from './views-teambook.js?v=20261222151111';
+import { playerHref } from './boxscore.js?v=20261222151111';
+import { ipText } from './stats.js?v=20261222151111';
+import { ctx, app, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261222151111';
+import { recordBook, top, pollRecords } from './records.js?v=20261222151111';
+import { coachName, weekName } from './league.js?v=20261222151111';
+import { fmtPct } from './util.js?v=20261222151111';
 
-const ui = { programSort: 'w', pollSort: 'ranked' };
+const ui = { span: 'career', programSort: 'w', pollSort: 'ranked' };
 
 const POLL_COLS = [
   ['ranked', 'Polls ranked', 'Polls the team appeared in, preseason and final included'], ['at1', 'Polls at #1', ''], ['streak', 'Longest ranked run', 'Most polls in a row ranked, across seasons'],
@@ -18,9 +22,30 @@ const PROGRAM_COLS = [
   ['ncaa', 'NCAA'], ['mcws', 'MCWS'], ['titles', 'National titles'],
 ];
 
-export function renderRecords() {
+const tabs = on => `<div class="steps">${[['', 'Programs and coaches'], ['players', 'Players']].map(([k, l]) => `<a href="#/records${k ? `/${k}` : ''}" class="${on === k ? 'active' : ''}">${l}</a>`).join('')}</div>`;
+
+// ---------- player records ----------
+function renderPlayerRecords() {
+  const L = ctx.league, b = leagueBook(L), g = ui.span === 'game', S = b[ui.span], min = ui.span === 'career' ? CAREER_MIN : SEASON_MIN;
+  // Every school he played for, in order.
+  const logos = x => `<span class="rec-logos">${x.teams.map(t => `<a href="${teamHref(t)}" title="${esc(t)}">${logoImg(teamInfo(t) || { school: t }, 22)}</a>`).join('')}</span>`;
+  const abbr = x => x.teams.map(t => esc(teamInfo(t)?.abbr || t)).join(', ');
+  const round = x => (x.type === 'regular' ? `Week ${x.week}` : esc((x.label || '').split(' · ')[0]));
+  const sub = x => (g ? `${x.year} · ${round(x)} · vs ${esc(teamInfo(x.opp)?.abbr || x.opp)}` : `${x.from === x.to ? x.from : `${x.from}–${x.to}`}${x.active ? (ui.span === 'career' ? ' · still playing' : ' · in progress') : ''}`);
+  const row = (x, v) => `<li class="has-logo">${logos(x)}<span class="rec-who"><a class="pl-link" href="${playerHref(x.id)}">${esc(x.name)}</a><span class="small muted">${abbr(x)} · ${sub(x)}</span></span><span class="rec-num">${v}</span></li>`;
+  const card = ([[k, title, f], rows]) => `<div class="card rec-card"><h3>${title}</h3>${rows.length ? `<ol class="rec-list">${rows.map(x => row(x, show(g ? x.v : x.line[k], f))).join('')}</ol>` : '<p class="small muted" style="margin:0">None yet.</p>'}</div>`;
+  const nh = g ? `<div class="card rec-card"><h3>No-hitters</h3>${S.noHit.length ? `<ol class="rec-list">${S.noHit.slice(0, 10).map(x => row(x, `${x.v} K`)).join('')}</ol><p class="small muted" style="margin:8px 0 0">${S.noHit.length > 10 ? `The latest 10 of ${S.noHit.length}. ` : ''}Thrown by one pitcher, newest first.</p>` : '<p class="small muted" style="margin:0">None yet.</p>'}</div>` : '';
+  app.innerHTML = `<div class="section-head"><h1>Records</h1><span class="muted">${b.seasons} season${b.seasons === 1 ? '' : 's'} of player stats</span></div>${tabs('players')}
+    ${b.seasons ? `<div class="book-bar"><h2>All-time leaders</h2><div class="steps">${[['career', 'Career'], ['season', 'Single season'], ['game', 'Single game']].map(([k, l]) => `<a href="#" data-pspan="${k}" class="${ui.span === k ? 'active' : ''}">${l}</a>`).join('')}</div></div>
+    <h2 class="rec-section">Batting</h2><div class="rec-grid wide-rec">${S.bat.map(card).join('')}</div><h2 class="rec-section">Pitching</h2><div class="rec-grid wide-rec">${S.pit.map(card).join('')}${nh}</div>
+    <p class="small muted">${g ? 'Ties go to whoever did it first.' : `Averages need at least ${min.pa} plate appearances, and ERA and other pitching rates at least ${ipText(min.outs).replace('.0', '')} innings, in a ${ui.span}.${ui.span === 'career' ? ' Careers count every school a player played for; the logos are in the order he played for them.' : ''}`} Postseason games count.</p>` : '<div class="empty">Player records fill in once games are played.</div>'}`;
+  $$('[data-pspan]').forEach(a => (a.onclick = e => { e.preventDefault(); ui.span = a.dataset.pspan; const y = window.scrollY; renderPlayerRecords(); window.scrollTo(0, y); }));
+}
+
+export function renderRecords(arg = '') {
+  if (arg === 'players') return renderPlayerRecords();
   const L = ctx.league, B = recordBook(L);
-  if (!B.seasons.length) { app.innerHTML = '<div class="section-head"><h1>Records</h1></div><div class="empty">The record book fills in once games are played.</div>'; return; }
+  if (!B.seasons.length) { app.innerHTML = `<div class="section-head"><h1>Records</h1></div>${tabs('')}<div class="empty">The record book fills in once games are played.</div>`; return; }
   const yr = x => `${x.year}${x.done ? '' : '*'}`;
   const tm = t => team(t, { rank: false, size: 16 });
   const inProgress = B.seasons.some(x => !x.done);
@@ -103,7 +128,7 @@ export function renderRecords() {
     <div class="card rec-card"><h3>Wins over #1</h3>${over1.length ? `<ol class="rec-list">${over1.slice(0, 5).map(x => `<li><span class="rec-who">${tm(x.team)}<span class="small muted"> ${x.year} · ${x.type === 'regular' ? `Week ${x.week}` : esc((x.label || '').split(' · ')[0])} · over ${esc(x.opp)}${x.winRank ? ` · as #${x.winRank}` : ' · unranked'}</span></span><b class="rec-val">${x.score}</b></li>`).join('')}</ol>${over1.length > 5 ? `<p class="small muted">Latest 5 of ${over1.length}.</p>` : ''}` : '<p class="muted small">None yet.</p>'}</div>
   </div>`;
 
-  app.innerHTML = `<div class="section-head"><h1>Records</h1><span class="muted">${B.years[0]}–${B.years[B.years.length - 1]} · every season in the dynasty${inProgress ? ' · * season in progress' : ''}</span></div>
+  app.innerHTML = `<div class="section-head"><h1>Records</h1><span class="muted">${B.years[0]}–${B.years[B.years.length - 1]} · every season in the dynasty${inProgress ? ' · * season in progress' : ''}</span></div>${tabs('')}
     ${programs}
     <h2 class="rec-section">Single season</h2>${seasons}
     <h2 class="rec-section">Single game</h2>${gamesHtml}

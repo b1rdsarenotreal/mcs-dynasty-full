@@ -83,9 +83,15 @@ try:
         for _ in range(12):
             if pg.locator("#st-more").count(): pg.click("#st-more")
         assert "Test Slugger" in pg.inner_text("#st-table"), "stats and names are saved"
+        # All-time player records.
+        pg.goto(url + "#/records"); pg.click("a[href='#/records/players']"); pg.wait_for_selector(".rec-logos img, .rec-logos svg, .rec-logos span")
+        assert "Career" in pg.inner_text(".book-bar") and "Home runs" in pg.inner_text("#app")
+        for k in ("season", "game"):
+            pg.click(f"[data-pspan='{k}']"); assert pg.locator(".rec-list li").count() > 50, k
+        assert "No-hitters" in pg.inner_text("#app") and "Week" in pg.inner_text(".rec-list")
         for w in (390, 768):
             pg.set_viewport_size({"width": w, "height": 850})
-            for h in ("stats", "awards", "team/Oklahoma", "schedule"):
+            for h in ("stats", "awards", "records/players", "team/Oklahoma", "schedule"):
                 pg.goto(url + "#/" + h); pg.wait_for_timeout(300)
                 if h.startswith("team"): pg.click("[data-ttab='roster']")
                 assert pg.evaluate("document.documentElement.scrollWidth") <= w, (w, h)

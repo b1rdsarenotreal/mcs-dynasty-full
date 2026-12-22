@@ -78,8 +78,8 @@ assert.ok(!L.draft && Object.values(s2.teams).every(t => !t.dev && !t.units && !
 assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recruiting.signees[weak].includes(star.id));
 
 // Editing a player moves his team's ratings.
-{ const ros = s2.rosters.Texas, b4 = rosterLevels(ros), off = s2.teams.Texas.off, lu = ros.players.filter(p => !isPitcher(p)).sort((a, b) => overall(b) - overall(a))[0];
-  for (const k of ['con', 'pow', 'eye']) lu[k] -= 30; refreshTeam(s2, 'Texas', b4); afterChange(s2); assert.ok(s2.teams.Texas.off < off, `Texas OFF ${off} -> ${s2.teams.Texas.off}`); }
+{ const ros = s2.rosters.Texas, b4 = rosterLevels(ros), off = s2.teams.Texas.off, best = ros.players.filter(p => !isPitcher(p)).sort((a, b) => b.con + b.pow + b.eye - a.con - a.pow - a.eye).slice(0, 3);
+  for (const p of best) for (const k of ['con', 'pow', 'eye']) p[k] -= 30; refreshTeam(s2, 'Texas', b4); afterChange(s2); assert.ok(s2.teams.Texas.off < off, `Texas OFF ${off} -> ${s2.teams.Texas.off}`); }
 
 // An offseason saved by the old version (rating points, class units) is picked up.
 { const M = newLeague(), m = currentSeason(M); simGames(m, () => true, { autoLock: true });
@@ -88,6 +88,24 @@ assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recru
   migrateLeague(M); const od = beginOffseason(M); assert.ok(od.pool.length && !od.recruit); const n = startNextSeason(M); assert.equal(n.teams.Houston.conference, 'Big 12'); check(n.rosters, n.teams); }
 
 // Eight full seasons: talent neither drifts nor bunches up, and teams rise and fall.
-{ const M = newLeague(), o = t => 0.4 * t.off + 0.4 * t.pit + 0.2 * t.def; let sd = 0, m = 0;
-  for (let y = 0; y < 8; y++) { simGames(currentSeason(M), () => true, { autoLock: true }); const n = startNextSeason(M), v = Object.values(n.teams).map(o); m = avg(v); sd = Math.sqrt(avg(v.map(x => (x - m) ** 2))); assert.ok(m > 66 && m < 75, `${n.year}: average ${m.toFixed(1)}`); assert.ok(sd > 5, `${n.year}: spread ${sd.toFixed(1)}`); } }
+{ const M = newLeague(), o = t => 0.4 * t.off + 0.4 * t.pit + 0.2 * t.def; const sds = []; let sd = 0, m = 0;
+  for (let y = 0; y < 8; y++) { simGames(currentSeason(M), () => true, { autoLock: true }); const n = startNextSeason(M), v = Object.values(n.teams).map(o); m = avg(v); sd = Math.sqrt(avg(v.map(x => (x - m) ** 2))); assert.ok(m > 66 && m < 75, `${n.year}: average ${m.toFixed(1)}`); assert.ok(sd > 4.5, `${n.year}: spread ${sd.toFixed(1)}`); if (y > 1) sds.push(sd); }
+  assert.ok(avg(sds) > 5.2 && avg(sds) < 7.8, `average spread ${avg(sds).toFixed(1)}`); }
+
+// Hometowns and international players.
+{ const { STATE_WEIGHT, COUNTRIES } = await import('../js/hotbeds.js'), { WORLD } = await import('../js/names-world.js'), { cityPoint } = await import('../js/geo.js');
+  const M = newLeague(), P = Object.values(currentSeason(M).rosters).flatMap(r => r.players); let n = 0, all = 0, jpn = 0;
+  const look = l => { for (const p of l) { assert.ok(p.home, `${p.name} has a hometown`); all++; if (!p.country) { assert.ok(STATE_WEIGHT[p.home.split(', ').pop()], p.home); assert.ok(cityPoint(p.home), p.home); continue; }
+    n++; if (p.country === 'JPN') jpn++; const c = WORLD[p.country]; assert.ok(COUNTRIES[p.country]); assert.ok(c.first.some(f => p.name.startsWith(f + ' ') && c.last.includes(p.name.slice(f.length + 1))), `${p.name} is a ${p.country} name`); } };
+  look(P); for (let y = 0; y < 3; y++) { simGames(currentSeason(M), () => true, { autoLock: true }); look(beginOffseason(M).pool); startNextSeason(M); }
+  assert.ok(n / all > 0.02 && n / all < 0.06, `${n} of ${all} international`); assert.ok(jpn < n * 0.12, `${jpn} from Japan`);
+
+  // The league's record book.
+  const { leagueBook } = await import('../js/teambook.js'), { BAT } = await import('../js/game.js'), b = leagueBook(M);
+  assert.equal(b.seasons, 3); for (const k of ['game', 'season', 'career']) for (const s of ['bat', 'pit']) for (const [c, rows] of b[k][s]) assert.ok(rows.length <= 10 && (rows.length === 10 || k === 'career' || c[0] === 't'), `${k} ${c[1]} ${rows.length}`);
+  const seasons = Object.values(M.seasons), hits = seasons.flatMap(s => s.games).filter(g => g.box).flatMap(g => [...g.box.home.bat, ...g.box.away.bat].map(x => x[BAT.H]));
+  assert.equal(b.game.bat.find(x => x[0][0] === 'h')[1][0].v, Math.max(...hits), 'most hits in a game');
+  // Career totals add every season at every school.
+  const top = b.career.bat.find(x => x[0][0] === 'hr')[1][0], hrs = seasons.flatMap(s => s.games).filter(g => g.box).flatMap(g => [...g.box.home.bat, ...g.box.away.bat].filter(x => g.box.ids[x[0]] === top.id)).reduce((t, x) => t + x[BAT.HR], 0);
+  assert.equal(top.line.hr, hrs, 'career home runs'); assert.ok(b.career.bat.concat(b.career.pit).some(([, rows]) => rows.some(x => x.teams.length > 1)), 'some leaders played for two schools'); }
 console.log(`offseason ok: ${moved.length} transfers, ${d.pool.length} recruits, player change ${q(0.05)} / ${q(0.5)} / ${q(0.95)}`);

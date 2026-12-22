@@ -8,11 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222141543';
-import { cityPoint, miles } from './geo.js?v=20261222141543';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261222141543';
-import { seasonStats } from './stats.js?v=20261222141543';
-import { records } from './standings.js?v=20261222141543';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222151111';
+import { usHome, INTL_SHARE, pickCountry, countryEdge } from './hotbeds.js?v=20261222151111';
+import { cityPoint, miles } from './geo.js?v=20261222151111';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261222151111';
+import { seasonStats } from './stats.js?v=20261222151111';
+import { records } from './standings.js?v=20261222151111';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -20,25 +21,6 @@ const yy = y => String(y % 100).padStart(2, '0');
 const cl = x => clamp(Math.round(x), 30, 99);
 
 // ---------- the national class ----------
-
-// Hometowns; states that turn out a lot of players are listed more.
-const HOMES = {
-  'Calif.': 'Anaheim|Bakersfield|Chino Hills|Chula Vista|Corona|Fresno|Fullerton|Huntington Beach|Lakewood|Long Beach|Modesto|Norco|Oceanside|Orange|Pleasanton|Riverside|Sacramento|San Diego|San Jose|Santa Clarita|Temecula|Torrance|Visalia|Whittier|Yorba Linda',
-  Texas: 'Allen|Amarillo|Austin|Beaumont|Corpus Christi|Dallas|Deer Park|El Paso|Fort Worth|Frisco|Georgetown|Houston|Katy|Lubbock|Lufkin|McKinney|Midland|Pearland|Round Rock|San Antonio|Tomball|Waco',
-  'Fla.': 'Bradenton|Clearwater|Fort Myers|Gainesville|Jacksonville|Lakeland|Miami|Naples|Ocala|Orlando|Pensacola|Tallahassee|Tampa',
-  'Ariz.': 'Chandler|Gilbert|Glendale|Mesa|Peoria|Phoenix|Scottsdale|Tucson|Yuma', 'Okla.': 'Broken Arrow|Edmond|Lawton|Moore|Norman|Oklahoma City|Stillwater|Tulsa',
-  'Ga.': 'Alpharetta|Athens|Atlanta|Buford|Columbus|Macon|Marietta|Savannah', 'Ill.': 'Aurora|Bloomington|Champaign|Chicago|Joliet|Naperville|Peoria|Rockford',
-  'Mich.': 'Ann Arbor|Detroit|Flint|Grand Rapids|Kalamazoo|Lansing|Midland|Traverse City', Ohio: 'Akron|Cincinnati|Cleveland|Columbus|Dayton|Lima|Toledo|Youngstown',
-  'Minn.': 'Bemidji|Duluth|Lakeville|Mankato|Minneapolis|Rochester|St. Cloud|St. Paul', 'Wis.': 'Appleton|Eau Claire|Green Bay|Kenosha|La Crosse|Madison|Milwaukee|Whitewater',
-  'Mo.': 'Columbia|Joplin|Kansas City|Springfield|St. Louis', 'La.': 'Baton Rouge|Houma|Lafayette|Lake Charles|New Orleans|Shreveport', 'Ind.': 'Bloomington|Evansville|Fishers|Fort Wayne|Indianapolis|South Bend',
-  'N.C.': 'Asheville|Charlotte|Fayetteville|Greensboro|Raleigh|Wilmington', 'S.C.': 'Charleston|Columbia|Conway|Greenville', 'Tenn.': 'Chattanooga|Clarksville|Knoxville|Memphis|Nashville',
-  'Va.': 'Harrisonburg|Norfolk|Richmond|Roanoke|Virginia Beach', 'Pa.': 'Allentown|Erie|Harrisburg|Philadelphia|Pittsburgh|Scranton', 'Ala.': 'Auburn|Birmingham|Huntsville|Mobile|Tuscaloosa',
-  Iowa: 'Ames|Cedar Rapids|Davenport|Des Moines|Iowa City', 'Neb.': 'Grand Island|Kearney|Lincoln|Omaha', 'Kan.': 'Lawrence|Overland Park|Topeka|Wichita', 'Colo.': 'Boulder|Colorado Springs|Denver|Greeley',
-  'Wash.': 'Bellingham|Seattle|Spokane|Tacoma|Yakima', 'Ore.': 'Bend|Eugene|Portland|Salem', Utah: 'Logan|Ogden|Provo|Salt Lake City|St. George', 'Nev.': 'Henderson|Las Vegas|Reno', 'N.Y.': 'Albany|Buffalo|Long Island|Rochester|Syracuse',
-  'N.J.': 'Edison|Toms River|Trenton', 'Ky.': 'Bowling Green|Lexington|Louisville', 'Miss.': 'Gulfport|Jackson|Oxford|Starkville', 'Ark.': 'Fayetteville|Jonesboro|Little Rock', 'N.D.': 'Bismarck|Fargo', 'S.D.': 'Rapid City|Sioux Falls',
-  'N.M.': 'Albuquerque|Las Cruces', 'Mass.': 'Boston|Springfield|Worcester', 'Conn.': 'Hartford|New Haven', 'Md.': 'Baltimore|Frederick', 'Mont.': 'Billings|Missoula', Idaho: 'Boise|Idaho Falls', Hawaii: 'Hilo|Honolulu', 'W.Va.': 'Charleston|Morgantown',
-};
-const HOME_LIST = Object.entries(HOMES).flatMap(([st, l]) => l.split('|').map(c => `${c}, ${st}`));
 
 export const CLASS_SD = 10.5;    // how spread out the national class is
 export const FRESHMAN_GAP = 9.5; // a typical freshman is this far below a typical starter
@@ -51,11 +33,11 @@ export function nationalClass({ year, counts, level, now, names }) {
   const r = rng(hashStr(`class|${year}`)), src = { year, nextPid: 1, tag: `${yy(year)}r` }, out = [];
   const lean = Object.fromEntries(RATING_KEYS.map(k => [k, clamp((level[k] - now[k]) * 1.4, -7, 7)]));
   for (const [pos, n] of Object.entries(counts)) for (let i = 0; i < n; i++) {
-    const z = normal(r), glove = level.def + lean.def - 5.5 + z * 2.5 + normal(r) * 4.5;
+    const country = r() < INTL_SHARE ? pickCountry(r) : null, z = normal(r) + (country ? countryEdge(country) / CLASS_SD : 0), glove = level.def + lean.def - 5.5 + z * 2.5 + normal(r) * 4.5;
     const p = pos === 'P'
-      ? makePlayer(src, r, { pos, cls: 1, arm: level.pit + lean.pit - FRESHMAN_GAP + 1 + z * CLASS_SD, talent: r() < 0.13 ? level.off + lean.off - FRESHMAN_GAP + z * 4 + normal(r) * 6 : null, glove, names, nums: new Set() })
-      : makePlayer(src, r, { pos, cls: 1, talent: level.off + lean.off - FRESHMAN_GAP + z * CLASS_SD, glove, names, nums: new Set() });
-    p.home = HOME_LIST[Math.floor(r() * HOME_LIST.length)];
+      ? makePlayer(src, r, { country, pos, cls: 1, arm: level.pit + lean.pit - FRESHMAN_GAP + 1 + z * CLASS_SD, talent: r() < 0.13 ? level.off + lean.off - FRESHMAN_GAP + z * 4 + normal(r) * 6 : null, glove, names, nums: new Set() })
+      : makePlayer(src, r, { country, pos, cls: 1, talent: level.off + lean.off - FRESHMAN_GAP + z * CLASS_SD, glove, names, nums: new Set() });
+    p.home ||= usHome(r);
     p.pot = cl(overall(p) + clamp(6.8 + normal(r) * 3.4, 0, 17));
     // Scouts see most of it: what he is, some of what he'll be, and a miss now and then.
     p.scout = overall(p) * 0.6 + p.pot * 0.4 + normal(r) * 2.4;
@@ -191,7 +173,7 @@ export function planOffseason(ctx) {
   // Schools new to the dynasty bring a roster built for the ratings they were given.
   for (const s of schools) if (!R[s]) {
     const t = teams[s], g = t.dev ? t.dev.prev : t.given || t;
-    R[s] = buildRoster({ year, nextPid: 1, tag: `${yy(year)}n${hashStr(s).toString(36)}-` }, { school: s, off: g.off, pit: g.pit, def: g.def }, names).players;
+    R[s] = buildRoster({ year, nextPid: 1, tag: `${yy(year)}n${hashStr(s).toString(36)}-` }, { school: s, city: t.city, off: g.off, pit: g.pit, def: g.def }, names).players;
     note[s] = { isNew: true };
   }
 
@@ -257,7 +239,7 @@ export function planOffseason(ctx) {
     for (const s of schools) {
       const taste = normal(r);
       if (!spots[s].includes(p.pos)) continue;
-      const v = appeal[s] * 1.3 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - far(p.home, s) / 1100 + taste * 1.15;
+      const v = appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
       if (v > bv) { bv = v; best = s; }
     }
     if (!best) continue;
@@ -268,7 +250,7 @@ export function planOffseason(ctx) {
     const r = rng(hashStr(`walkon|${year}|${s}`)), src = { year, nextPid: 1, tag: `${yy(year)}w${hashStr(s).toString(36)}-` }, lv = note[s].portal;
     for (const pos of spots[s]) {
       const p = makePlayer(src, r, { pos, cls: 1, talent: pos === 'P' ? null : lv.off - 14 + normal(r) * 4, arm: lv.pit - 14 + normal(r) * 4, glove: lv.def - 8, names, nums: new Set() });
-      p.home = teams[s].city || HOME_LIST[0]; p.stars = 1; p.pot = cl(overall(p) + 5 + normal(r) * 3);
+      p.home = teams[s].city || usHome(r); p.stars = 1; p.pot = cl(overall(p) + 5 + normal(r) * 3);
       sign(p, s);
     }
   }

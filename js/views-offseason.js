@@ -2,10 +2,10 @@
 // development, and each team's roster for next season. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261222141543';
-import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261222141543';
-import { starsLabel } from './offseason.js?v=20261222141543';
-import { playerHref } from './boxscore.js?v=20261222141543';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261222151111';
+import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261222151111';
+import { starsLabel } from './offseason.js?v=20261222151111';
+import { playerHref } from './boxscore.js?v=20261222151111';
 
 export const offUi = { tab: 'teams', team: '', recruits: 40, portal: 60 };
 const sg = x => `${x > 0 ? '+' : ''}${x}`;
@@ -62,16 +62,16 @@ export function portalTab(plan) {
 export function recruitTab(plan) {
   const d = ctx.league.draft, f = offUi.team, where = {};
   for (const [s, l] of Object.entries(plan.signees)) for (const x of l) where[x.id] = { s, forced: x.forced };
-  const list = d.pool.filter(p => !f || where[p.id]?.s === f);
+  const world = d.pool.filter(p => p.country).length, list = d.pool.filter(p => (!f || where[p.id]?.s === f) && (!offUi.world || p.country));
   const row = p => { const w = where[p.id], call = d.calls.sign[p.id];
     return `<tr><td class="num muted">${p.nat}</td><td class="stars">${starsLabel(p.stars)}</td><td><button class="linkish" ${pbtn(p.id)}>${esc(p.name)}</button> <span class="muted small">${posOf(p)}</span><div class="small muted">${esc(p.home)}</div></td><td class="num"><b>${overall(p)}</b></td><td class="num">${p.pot}</td>
       <td>${w ? teamTag(w.s) : '<span class="muted">Unsigned</span>'}${w?.forced ? ' <span class="badge manual">Your call</span>' : ''}</td><td><select data-sign="${esc(p.id)}" aria-label="Where ${esc(p.name)} signs"><option value="">His choice</option>${schoolOptions(call)}</select></td></tr>`; };
   const cls = Object.entries(plan.classes).sort((a, b) => a[1].rank - b[1].rank);
   const clsRow = ([s, c]) => { const best = (plan.signees[s] || []).filter(x => x.p.stars > 1).sort((a, b) => (a.p.nat ?? 9999) - (b.p.nat ?? 9999)).slice(0, 2).map(x => esc(x.p.name)).join(', ');
     return `<tr><td class="num">${c.rank}</td><td><button class="linkish" data-cls="${esc(s)}">${teamTag(s)}</button><div class="small muted">${best}</div></td><td class="stars">${starsLabel(c.stars)}</td><td class="num">${c.size}</td></tr>`; };
-  return `<div class="recruit-cols"><div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${d.year} recruits</h2><span class="muted small">${d.pool.length} in the national class · ${plan.unsigned} unsigned</span></div>
+  return `<div class="recruit-cols"><div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${d.year} recruits</h2><span class="muted small">${d.pool.length} in the national class · ${world} international · ${plan.unsigned} unsigned</span></div>
       <p class="small muted" style="margin:0 0 12px">Every recruit picks a school that has a spot at his position, weighing the program, the coach, his chance to play and how far it is from home. Stars are the scouts' opinion, so some three-stars turn out better than five-stars. Potential is about where he should be as a senior.</p>
-      ${filterBar(Object.keys(d.calls.sign).length ? '<button class="btn ghost" id="ot-undosign" style="align-self:flex-end">Undo your calls</button>' : '')}
+      ${filterBar(`<label class="check" style="align-self:flex-end"><input type="checkbox" id="ot-world" ${offUi.world ? 'checked' : ''}> International players only</label>` + (Object.keys(d.calls.sign).length ? '<button class="btn ghost" id="ot-undosign" style="align-self:flex-end">Undo your calls</button>' : ''))}
       <div class="table-wrap"><table class="rec-table"><thead><tr><th class="num">#</th><th>Stars</th><th>Recruit</th><th class="num">OVR</th><th class="num">Potential</th><th>Signed with</th><th>Override</th></tr></thead><tbody>${list.slice(0, offUi.recruits).map(row).join('')}</tbody></table></div>
       ${f && (plan.signees[f] || []).some(x => x.p.stars === 1) ? `<p class="small muted">Walk-ons: ${plan.signees[f].filter(x => x.p.stars === 1).map(x => `${esc(x.p.name)} (${x.p.pos})`).join(', ')}</p>` : ''}
       ${list.length > offUi.recruits ? `<button class="btn" id="ot-more" style="margin-top:10px">Show more (${list.length - offUi.recruits} left)</button>` : ''}</div>
@@ -122,6 +122,7 @@ export function bindOffTabs(plan, redraw) {
   if ($('#ot-team')) $('#ot-team').onchange = e => { offUi.team = e.target.value; redraw(); };
   $$('[data-pcard]').forEach(b => (b.onclick = () => playerCard(plan, b.dataset.pcard)));
   $$('[data-cls]').forEach(b => (b.onclick = () => { offUi.team = b.dataset.cls; redraw(); window.scrollTo(0, 0); }));
+  if ($('#ot-world')) $('#ot-world').onchange = e => { offUi.world = e.target.checked; redraw(); };
   if ($('#ot-more')) $('#ot-more').onclick = () => { offUi.recruits += 60; redraw(); };
   if ($('#ot-moreportal')) $('#ot-moreportal').onclick = () => { offUi.portal = 9999; redraw(); };
   if ($('#ot-undosign')) $('#ot-undosign').onclick = () => { d.calls.sign = {}; changed({ progress: false }); };

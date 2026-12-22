@@ -1234,3 +1234,8 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .book-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 20px 0 12px; }
 .book-bar h2 { margin: 0; } .book-bar .steps { margin: 0; }
 .rec-list li .rec-num { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- all-time player records ---------- */
+.wide-rec { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.rec-list li.has-logo { grid-template-columns: 22px auto minmax(0, 1fr) auto; gap: 8px; }
+.rec-logos { display: inline-flex; gap: 3px; padding-top: 2px; }

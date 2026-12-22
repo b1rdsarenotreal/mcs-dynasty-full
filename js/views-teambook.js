@@ -1,15 +1,15 @@
 // The Record book tab on team pages: award winners, then the top five seasons
 // and careers in every category.
 
-import { ctx, $$, esc } from './ui.js?v=20261222141543';
-import { teamBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261222141543';
-import { teamAwardsCard } from './views-awards.js?v=20261222141543';
-import { playerHref } from './boxscore.js?v=20261222141543';
-import { ipText } from './stats.js?v=20261222141543';
-import { fmtPct } from './util.js?v=20261222141543';
+import { ctx, $$, esc } from './ui.js?v=20261222151111';
+import { teamBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261222151111';
+import { teamAwardsCard } from './views-awards.js?v=20261222151111';
+import { playerHref } from './boxscore.js?v=20261222151111';
+import { ipText } from './stats.js?v=20261222151111';
+import { fmtPct } from './util.js?v=20261222151111';
 
 const ui = { span: 'season' };
-const show = (v, f) => (f === 'avg' ? fmtPct(v) : f === 'two' ? v.toFixed(2) : f === 'ip' ? ipText(v) : v);
+export const show = (v, f) => (f === 'avg' ? fmtPct(v) : f === 'two' ? v.toFixed(2) : f === 'ip' ? ipText(v) : v);
 
 export function teamBookTab(name) {
   const b = teamBook(ctx.league, name), S = b[ui.span], career = ui.span === 'career', min = career ? CAREER_MIN : SEASON_MIN;
