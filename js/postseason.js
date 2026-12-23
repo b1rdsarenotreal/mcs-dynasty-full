@@ -12,11 +12,11 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261222222624';
-import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261222222624';
-import { generatePoll } from './polls.js?v=20261222222624';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261222222624';
-import { hashStr } from './util.js?v=20261222222624';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261222223729';
+import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261222223729';
+import { generatePoll } from './polls.js?v=20261222223729';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261222223729';
+import { hashStr } from './util.js?v=20261222223729';
 
 // ---------- tournament format ----------
 

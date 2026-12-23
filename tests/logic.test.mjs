@@ -808,7 +808,7 @@ console.log(`ok in ${Date.now() - t0} ms`);
 
 // Every starting team and conference, and every team on the Add list, has a logo.
 { const { logoFor, confLogoFor } = await import('../js/logos.js'), { CONFERENCES } = await import('../js/data.js');
-  for (const n of ['Cal State Fullerton', 'Long Beach State', 'UC Santa Barbara', 'Oakland', 'Green Bay', 'Milwaukee', 'St. Thomas', 'Saint Louis', 'Detroit Mercy', 'UW–Whitewater', 'UMKC', 'Bemidji State', 'Hawaii', 'New Haven']) if (!/ncaa\/500\/\d+\.png$/.test(logoFor({ school: n }))) throw new Error(`no logo: ${n}`);
+  for (const n of ['Cal State Fullerton', 'Long Beach State', 'UC Santa Barbara', 'Oakland', 'Green Bay', 'Milwaukee', 'St. Thomas', 'Saint Louis', 'Detroit Mercy', 'UW–Whitewater', 'UMKC', 'Bemidji State', 'Hawaii', 'New Haven', 'Penn State', 'Florida State', 'Fresno State', 'South Dakota State', 'Southern Illinois', 'UMass']) if (!/ncaa\/500\/\d+\.png$/.test(logoFor({ school: n }))) throw new Error(`no logo: ${n}`);
   for (const c of [...Object.keys(CONFERENCES), 'SEC', 'Summit League']) if (!confLogoFor(c, {})) throw new Error(`no logo: ${c}`);
   if (confLogoFor('SEC', { logo: 'https://x/y.png' }) !== 'https://x/y.png' || confLogoFor('Independent', {})) throw new Error('own logo first, none for independents'); }
 

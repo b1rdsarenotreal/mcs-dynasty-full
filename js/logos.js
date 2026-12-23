@@ -13,8 +13,8 @@ const MAX_AGE = 30 * 24 * 3600 * 1000;
 // Each was checked by eye (December 2026).
 const ESPN = 'https://a.espncdn.com/i/teamlogos/';
 const ESPN_ID = {
-  'Bemidji State': 132, 'Cal State Fullerton': 2239, 'Detroit Mercy': 2174, 'Green Bay': 2739, Hawaii: 62, 'Long Beach State': 299, Milwaukee: 270,
-  'New Haven': 2441, Oakland: 2473, 'Saint Louis': 139, 'St. Thomas': 2900, 'UC Santa Barbara': 2540, UMKC: 140, 'UW–Whitewater': 2745,
+  'Bemidji State': 132, 'Cal State Fullerton': 2239, 'Detroit Mercy': 2174, 'Florida State': 52, 'Fresno State': 278, 'Green Bay': 2739, Hawaii: 62, 'Long Beach State': 299, Milwaukee: 270,
+  'New Haven': 2441, Oakland: 2473, 'Penn State': 213, 'Saint Louis': 139, 'South Dakota State': 2571, 'Southern Illinois': 79, 'St. Thomas': 2900, 'UC Santa Barbara': 2540, UMass: 113, UMKC: 140, 'UW–Whitewater': 2745,
 };
 // Conference names, lowercase without "conference" or "league", to ESPN's file.
 const CONF_FILE = {

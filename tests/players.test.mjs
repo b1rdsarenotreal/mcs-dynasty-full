@@ -1,7 +1,7 @@
 // Player-level tests: rosters, box scores, line-score matching and rollover.
 // Run with `node tests/players.test.mjs`
 import assert from 'node:assert/strict';
-import { newLeague, currentSeason, simGames, lineResult, startNextSeason, applyResult, backfillBoxes, addTeam, renameTeam, afterChange } from '../js/league.js';
+import { newLeague, currentSeason, simGames, lineResult, startNextSeason, applyResult, backfillBoxes, addTeam, renameTeam, afterChange, rebuildSchedule } from '../js/league.js';
 import { rosterLevels, pickLineup, playerIndex, HITTERS, PITCHERS, isPitcher } from '../js/roster.js';
 import { seasonStats } from '../js/stats.js';
 import { BAT, PIT } from '../js/game.js';
@@ -215,6 +215,12 @@ addTeam(L, s2.teams, { ...lib.find(t => t.school === 'Auburn'), conference: 'Sun
 assert.equal(s2.rosters.Auburn.players.length, 25);
 const one = s2.rosters.Texas.players[0].id; renameTeam(L, s2, 'Texas', 'Texas Austin');
 assert.equal(playerIndex(s2).get(one).school, 'Texas Austin');
+// The hotbed teams can all join a new dynasty and play a full season.
+{ const M = newLeague(), z = currentSeason(M), at = { 'Penn State': 'Big Ten', Washington: 'Big West', 'Florida State': 'Sun Belt', 'Oklahoma State': 'Big 12', 'Fresno State': 'Big West', 'South Dakota State': 'MAC', UMass: 'MAC', 'Southern Illinois': 'Horizon' }, all = libraryTeams(M, z.teams);
+  for (const [school, conference] of Object.entries(at)) { const t = all.find(x => x.school === school); assert.ok(t?.stadium && t.city && t.mascot, school); addTeam(M, z.teams, { ...t, conference }); }
+  assert.equal(new Set(Object.values(z.teams).map(t => t.abbr)).size, 53, 'no two teams share an abbreviation');
+  rebuildSchedule(z); afterChange(z); simGames(z, () => true, { autoLock: true }); assert.equal(z.phase, 'complete');
+  for (const s of Object.keys(at)) { const n = z.games.filter(x => x.type === 'regular' && (x.home === s || x.away === s)).length; assert.ok(n >= 40, `${s}: ${n} games`); assert.ok(z.rosters[s].players.length >= 25); } }
 const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferences['Sun Belt'] && read.teams.find(t => t.school === 'Auburn').coach === 'Test Coach');
 // A name is used once in the whole dynasty.
 {

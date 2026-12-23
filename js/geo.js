@@ -57,6 +57,7 @@ const CITIES = [
   ['Ellensburg', 'WA', 46.99, -120.55], ['Monmouth', 'OR', 44.85, -123.23], ['Bellingham', 'WA', 48.75, -122.48], ['Azusa', 'CA', 34.13, -117.91],
   ['La Mirada', 'CA', 33.92, -118.01], ['Irvine', 'CA', 33.68, -117.83], ['San Rafael', 'CA', 37.97, -122.53], ['Lincoln', 'CA', 38.89, -121.29],
   ['Atherton', 'CA', 37.46, -122.20], ['Costa Mesa', 'CA', 33.64, -117.92], ['Moraga', 'CA', 37.83, -122.13], ['Hilo', 'HI', 19.72, -155.09],
+  ['Amherst', 'MA', 42.38, -72.52], ['Brookings', 'SD', 44.31, -96.80], ['Carbondale', 'IL', 37.73, -89.22], ['Tallahassee', 'FL', 30.44, -84.28], ['University Park', 'PA', 40.80, -77.86],
   ['Lacey', 'WA', 47.03, -122.82], ['Kaneohe', 'HI', 21.40, -157.80],
 ];
 const BY_CITY = new Map(CITIES.map(([c, st, lat, lng]) => [`${norm(c)}|${st}`, [lat, lng]]));

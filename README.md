@@ -32,7 +32,7 @@ It is its own dynasty. It doesn't share a save with MCS Dynasty or change it.
   - **Recruiting:** a national class of named recruits with hometowns, positions, one to five stars, ratings and a potential. Each picks a school with a spot at his position. Stars are the scouts' opinion, so they miss sometimes. Classes are ranked by who signed. You can send any recruit to another school.
   - **Development:** most players change a few points and head toward their potential, freshmen fastest. The team's results, how he played for his rating, his coach and luck push him past it or short of it; about one in twelve breaks out or slips. Settings has how much luck there is.
   - **Editing a player** moves his team's ratings with him.
-- **Team list:** **+ Add team** has a list that fills in everything about a school. It comes with 23 schools; Settings → Backups → **Load teams from an MCS backup** adds every team, conference, coach, color, logo and field from an MCS Dynasty save.
+- **Team list:** **+ Add team** has a list that fills in everything about a school. It comes with 29 schools; Settings → Backups → **Load teams from an MCS backup** adds every team, conference, coach, color, logo and field from an MCS Dynasty save.
 - **Saving:** in this browser. A season's box scores take about 3 MB. Backups include them.
 
 It is a static site with no build step and no server, so it runs on GitHub Pages as-is. 

@@ -3,7 +3,7 @@
 // whatever the commissioner loads from an MCS Dynasty backup (kept with this
 // dynasty in league.library).
 
-import { SITES } from './data.js?v=20261222222624';
+import { SITES } from './data.js?v=20261222223729';
 
 // [school, abbr, mascot, color, altColor]
 const L = [
@@ -11,6 +11,8 @@ const L = [
   ['Boston College', 'BC', 'Eagles', '#98002E', '#BC9B6A'],
   ['Bowling Green', 'BGSU', 'Falcons', '#4F2C1D', '#FE5000'],
   ['Clemson', 'CLEM', 'Tigers', '#F56600', '#522D80'],
+  ['Florida State', 'FSU', 'Seminoles', '#782F40', '#CEB888'],
+  ['Fresno State', 'FRES', 'Bulldogs', '#B1102B', '#13284C'],
   ['Hawaii', 'HAW', 'Rainbow Warriors', '#024731', '#FFFFFF'],
   ['Illinois', 'ILL', 'Fighting Illini', '#E84A27', '#13294B'],
   ['Indiana State', 'INST', 'Sycamores', '#00669A', '#FFFFFF'],
@@ -23,9 +25,13 @@ const L = [
   ['Oklahoma State', 'OKST', 'Cowboys', '#FF7300', '#000000'],
   ['Ole Miss', 'MISS', 'Rebels', '#CE1126', '#14213D'],
   ['Oregon State', 'ORST', 'Beavers', '#DC4405', '#000000'],
+  ['Penn State', 'PSU', 'Nittany Lions', '#041E42', '#FFFFFF'],
   ['South Alabama', 'USA', 'Jaguars', '#00205B', '#BF0D3E'],
+  ['South Dakota State', 'SDSU', 'Jackrabbits', '#0033A0', '#FFD100'],
+  ['Southern Illinois', 'SIU', 'Salukis', '#720000', '#FFFFFF'],
   ['Tennessee', 'TENN', 'Volunteers', '#FF8200', '#58595B'],
   ['UC Davis', 'UCD', 'Aggies', '#022851', '#FFBF00'],
+  ['UMass', 'UMASS', 'Minutemen', '#881C1C', '#000000'],
   ['Utah', 'UTAH', 'Utes', '#CC0000', '#000000'],
   ['Utah State', 'USU', 'Aggies', '#0F2439', '#A2AAAD'],
   ['Washington', 'UW', 'Huskies', '#4B2E83', '#B7A57A'],
