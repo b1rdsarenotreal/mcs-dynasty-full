@@ -108,6 +108,19 @@ request (December 2026; that repo has the fitting tools), except
 medium after a 3-2 team stayed No. 1.
 The original MCS Dynasty still has the older poll, on purpose.
 
+## Schedule page (December 2026)
+
+The owner picked this design: the diamond is the linchpin of the look.
+`infield` in `js/views-season.js` draws a week's game days as bases. The last
+four days are always the bases, ending at home plate; a fifth day is the
+on-deck circle, a sixth the pitching rubber, a seventh the other on-deck
+circle, and those only appear when needed. `weekDays` lists the days, with
+postseason days whose matchups aren't set yet. One day's games show at a time
+(`ui.day`). `gameCard` in `js/ui.js` is the two-color card: conference games
+hang a tab with the conference logo that must not cover the diamond; the rank
+sits by the name, and the record line is overall (conference). Last 5 in the
+full standings is small diamonds, wins in a row joined; keep it about 60px wide.
+
 ## Next
 
 Changing an award winner by hand, if asked. Batter splits (left/right) if asked.

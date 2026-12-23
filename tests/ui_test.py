@@ -29,23 +29,39 @@ try:
         # Standings: every conference at once, or one with the full table and the race
         assert pg.locator(".st-panel").count() >= 6 and pg.locator(".st-pills a.on", has_text="All conferences").count() == 1
         pg.click(".st-pills a:has-text('Big Ten')"); pg.wait_for_selector(".st-full")
-        assert pg.locator(".st-race .st-rr").count() >= 5 and pg.locator(".st-leaders a.on").count() == 1, "single conference: race and leaders"
+        assert pg.locator(".st-full svg.st-form").count() >= 5 and pg.locator(".st-race .st-rr").count() >= 5 and pg.locator(".st-leaders a.on").count() == 1, "single conference: race and leaders"
         assert "Neutral" in pg.locator(".st-full thead").inner_text()
         pg.screenshot(path=f"{OUT}/01b-standings-solo.png", full_page=True)
         pg.goto(url + "#/schedule"); pg.wait_for_selector(".game")
         pg.click("#w-sim"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/02-schedule.png", full_page=False)
         # open a game and simulate in the editor, then save
-        # Conference games: the whole card border is the conference's color.
-        pg.click(".chip[data-week='10']"); pg.wait_for_selector(".game.conf-game")
-        bd = pg.evaluate("""(() => { const g = document.querySelector('.game.conf-game'), cs = getComputedStyle(g);
-          const probe = document.createElement('i'); probe.style.color = cs.getPropertyValue('--cc'); document.body.append(probe);
-          const want = getComputedStyle(probe).color; probe.remove();
-          return { w: cs.borderLeftWidth, l: cs.borderLeftColor, t: cs.borderTopColor, b: cs.borderBottomColor, want }; })()""")
-        assert bd["w"] == "2px" and bd["l"] == bd["t"] == bd["b"] == bd["want"], f"conference border color: {bd}"
-        dh = pg.evaluate("[...document.querySelectorAll('.game.conf-game')].filter(g => g.querySelector('.ga-conf')?.title.startsWith('Big Ten')).map(g => [g.querySelector('.ga-status').textContent.trim(), g.querySelector('.ga-tag').textContent.includes('DH')])")
-        assert dh and all((day == "Sat") == isdh and day in ("Sat", "Sun") for day, isdh in dh), f"Big Ten: Saturday doubleheader, then Sunday: {dh}"
-        pg.goto(url + "#/schedule"); pg.click(".chip[data-week='2']"); pg.wait_for_timeout(200)
+        # Conference games hang a tab with the conference's logo, clear of the diamond;
+        # the rank is by the name and both records are on their own line.
+        pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
+        # The last four days are the bases; the on-deck circle and pitching rubber
+        # only show up in weeks with a fifth and a sixth day.
+        SPOTS = "[...document.querySelectorAll('.if-stop:not(.if-none)')].map(b => [b.dataset.day, b.classList[1].slice(3)])"
+        def check_spots(where):
+            got = pg.evaluate(SPOTS); n = len(got); order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            want = {5: ["deck"], 6: ["deck", "mound"], 7: ["deck", "deck2", "mound"]}.get(n, []) + ["first", "second", "third", "home"][max(0, 4 - n):]
+            assert [k for _, k in got] == want, (where, got)
+            if where < 13: assert [d for d, _ in got] == [d for d in order if d in dict(got)], (where, got)
+            return n
+        sizes = set()
+        for w in range(1, 13): pg.click(f"[data-week='{w}']"); sizes.add(check_spots(w))
+        assert 4 in sizes and max(sizes) > 4, f"weeks with four days and with more: {sizes}"
+        pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
+        big = {}
+        for day in ("Fri", "Sat", "Sun"):
+            pg.click(f"[data-day='{day}']"); pg.wait_for_selector(".game.gd")
+            assert pg.locator(".if-stop.on").get_attribute("data-day") == day
+            big[day] = pg.evaluate("[...document.querySelectorAll('.game.conf-game')].filter(g => g.querySelector('.gd-tab').title.startsWith('Big Ten')).map(g => g.querySelector('.ga-tag').textContent.includes('DH'))")
+        assert not big["Fri"] and big["Sat"] and all(big["Sat"]) and big["Sun"] and not any(big["Sun"]), f"Big Ten: Saturday doubleheader, then Sunday: {big}"
+        gap = pg.evaluate("(g => g.querySelector('.gd-dia svg').getBoundingClientRect().top - g.querySelector('.gd-tab').getBoundingClientRect().bottom)(document.querySelector('.game.conf-game'))")
+        assert gap >= 0, f"the tab doesn't cover the diamond: {gap}"
+        assert "(" in pg.locator(".conf-game .gd-rec").first.inner_text() and "." not in pg.locator(".gd-rec").first.inner_text()
+        pg.goto(url + "#/schedule"); pg.click("[data-week='2']"); pg.wait_for_timeout(200)
         order_js = "[...document.querySelectorAll('.game[data-game]')].map(e => e.dataset.game).join(',')"
         before = pg.evaluate(order_js)
         pg.locator(".game:not(.placeholder)").nth(2).click(); pg.wait_for_selector("dialog[open]")
@@ -86,7 +102,7 @@ try:
         pg.click("dialog[open] [data-x]"); pg.wait_for_timeout(100)
         pg.click("#w-rest") if pg.locator("#w-rest").count() else None
         pg.on("dialog", lambda d: d.accept())
-        pg.goto(url + "#/schedule"); pg.wait_for_selector(".chip")
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
         if pg.locator("#w-rest").count(): pg.click("#w-rest"); pg.wait_for_timeout(1500)
         pg.goto(url + "#/standings"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/04-standings.png", full_page=True)
@@ -316,10 +332,10 @@ try:
         pg.goto(url + "#/home"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/16-new-season.png", full_page=True)
         # 2017 runs 12 weeks with midweek doubleheaders / Tue-Wed sets
-        pg.goto(url + "#/schedule"); pg.wait_for_selector(".chip")
-        chips = pg.evaluate("[...document.querySelectorAll('.chip[data-week]')].map(c => c.textContent.trim())")
-        assert chips[-1] == "Wk 12", chips
-        pg.click(".chip[data-week='3']"); pg.wait_for_timeout(200)
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
+        chips = pg.evaluate("[...document.querySelectorAll('[data-week]')].map(c => c.dataset.week)")
+        assert chips[-1] == "12", chips
+        pg.click("[data-week='3']"); pg.wait_for_timeout(200)
         pg.screenshot(path=f"{OUT}/16f-midweek.png")
         pg.click("#w-rest"); pg.wait_for_timeout(2500)
         pg.goto(url + "#/postseason"); pg.wait_for_timeout(300)

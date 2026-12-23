@@ -17,9 +17,9 @@ try:
         url = "http://localhost:8767/"
         pg.goto(url + "#/schedule"); pg.wait_for_selector(".game")
         for w in range(1, 5):
-            pg.click(f".chip[data-week='{w}']"); pg.click("#w-sim"); pg.wait_for_timeout(500)
+            pg.click(f"[data-week='{w}']"); pg.click("#w-sim"); pg.wait_for_timeout(500)
         # Type a line score; the box score has to match it.
-        pg.click(".chip[data-week='5']"); pg.locator(".game:not(.placeholder)").first.click(); pg.wait_for_selector("dialog[open] #m-save")
+        pg.click("[data-week='5']"); pg.locator(".game:not(.placeholder)").first.click(); pg.wait_for_selector("dialog[open] #m-save")
         vals = {"away": [0, 1, 0, 0, 3, 0, 0], "home": [0, 0, 2, 0, 0, 4, None]}
         for side, arr in vals.items():
             for i, v in enumerate(arr):
@@ -96,7 +96,7 @@ try:
                 pg.goto(url + "#/" + h); pg.wait_for_timeout(300)
                 if h.startswith("team"): pg.click("[data-ttab='roster']")
                 assert pg.evaluate("document.documentElement.scrollWidth") <= w, (w, h)
-            pg.click(".chip[data-week='1']"); pg.locator(".game.final").first.click(); pg.wait_for_selector(".bx-players"); pg.screenshot(path=f"{OUT}/p8-box-{w}.png")
+            pg.click("[data-week='1']"); pg.locator(".game.final").first.click(); pg.wait_for_selector(".bx-players"); pg.screenshot(path=f"{OUT}/p8-box-{w}.png")
             assert pg.evaluate("(d => d.scrollWidth <= d.clientWidth + 1)(document.querySelector('dialog'))"), f"box score fits at {w}"
             pg.click("dialog [data-x]")
         assert not errors, errors

@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222171034';
-import { logoFor, confLogoFor } from './logos.js?v=20261222171034';
-import { LOGO_ALIASES } from './data.js?v=20261222171034';
-import { ovr, winProbability } from './sim.js?v=20261222171034';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222171034';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222171034';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222171034';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222171034';
-import { DAY_ORDER } from './schedule.js?v=20261222171034';
-import { playerBox } from './boxscore.js?v=20261222171034';
-import { esc } from './util.js?v=20261222171034';
+import { saveLeague } from './store.js?v=20261222193458';
+import { logoFor, confLogoFor } from './logos.js?v=20261222193458';
+import { LOGO_ALIASES } from './data.js?v=20261222193458';
+import { ovr, winProbability } from './sim.js?v=20261222193458';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222193458';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222193458';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222193458';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222193458';
+import { DAY_ORDER } from './schedule.js?v=20261222193458';
+import { playerBox } from './boxscore.js?v=20261222193458';
+import { esc } from './util.js?v=20261222193458';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -198,7 +198,8 @@ export function teamBlock(name) {
 
 // A team's record as of a game: through it once it's final, going into it
 // before that. Conference games add the conference record: 30-5 (7-0).
-export function recordAt(t, g) {
+// `both`: add it to every game once the team has played in its conference.
+export function recordAt(t, g, both = false) {
   const s = S();
   cache._tg ||= {};
   const list = (cache._tg[t] ||= s.games.filter(x => isFinal(x) && (x.home === t || x.away === t)).sort((a, b) => a.week - b.week || a.order - b.order || a.id - b.id));
@@ -211,7 +212,7 @@ export function recordAt(t, g) {
     won ? w++ : l++;
     if (x.type === 'regular' && x.confGame) won ? cw++ : cl++;
   }
-  return `${w}-${l}${g.type === 'regular' && g.confGame ? ` (${cw}-${cl})` : ''}`;
+  return `${w}-${l}${(g.type === 'regular' && g.confGame) || (both && cw + cl) ? ` (${cw}-${cl})` : ''}`;
 }
 
 // What a game is: the event, the label and where a series stands.
@@ -219,7 +220,7 @@ export function recordAt(t, g) {
 function gameTag(g, short = false) {
   const parts = [];
   if (g.tourney) parts.push(esc(g.label));
-  else if (g.label) { const l = g.midweek ? g.label.replace(' · ', ' ') : g.label; parts.push(esc(short ? l.replace(/Doubleheader/g, 'DH') : l)); }
+  else if (g.label) { const l = g.midweek ? g.label.replace(' · ', ' ') : g.label; parts.push(esc(short ? l.replace(/Doubleheader/g, 'DH').replace(g.type === 'mcws' ? /^[^·]+ · (?=.)/ : /$^/, '') : l)); }
   else if (g.midweek) parts.push('Midweek');
   else if (g.dh) parts.push(short ? 'DH' : 'Doubleheader');
   else if (g.type === 'regular' && !g.confGame) parts.push('Non-conference');
@@ -235,51 +236,59 @@ function gameConf(s, g) {
 const gameStatus = g => (isFinal(g) ? `Final${(n => (n !== 7 ? `/${n}` : ''))(Math.max(g.homeLine.length, g.awayLine.length))}` : g.day);
 const venueText = (s, g) => { const v = gameVenue(s, g); return v.stadium || v.city ? [v.stadium, (v.city || '').split(',')[0]].filter(Boolean).join(', ') : ''; };
 function favorite(s, g) {
-  if (!(g.home && g.away && s.teams[g.home] && s.teams[g.away])) return '';
+  if (!(g.home && g.away && s.teams[g.home] && s.teams[g.away])) return null;
   const wp = winProbability(s.teams[g.home], s.teams[g.away], g, { volatility: s.settings.volatility });
   const fav = wp >= 0.5 ? g.home : g.away;
-  return `${esc(s.teams[fav].abbr)} ${Math.round(Math.max(wp, 1 - wp) * 100)}%`;
+  return { team: fav, pct: `${Math.round(Math.max(wp, 1 - wp) * 100)}%` };
 }
 
-// One team's row on a game card or box score: the logo in a box, the poll
+// One team's row on a box score: the logo in a box, the poll
 // rank and name (the seed in parentheses in the postseason) and the score.
 // The winner's row takes a faint wash of its color, strongest at the score.
-function teamRow(g, t, R, { big = false, record = false } = {}) {
+function teamRow(g, t, R) {
   const fin = isFinal(g), w = fin ? winnerOf(g) : null;
   const ranks = fin ? cache.ranksAt(g.week) : cache.ranks();
   const seed = seedOf(g, t), poll = showsRank(g.type) ? ranks[t] : null;
   const info = teamInfo(t);
   const cls = fin ? (w === t ? 'win' : 'loss') : '';
   const wc = w === t && /^#[0-9a-f]{6}$/i.test(info?.color || '') && info.color.toLowerCase() !== '#ffffff' ? info.color : w === t ? info?.altColor : null;
-  const sub = big ? `<span class="ga-sub">${esc(info?.mascot || '')}${info?.mascot ? ' · ' : ''}${recordAt(t, g)}</span>` : '';
-  const rec = record && !big ? `<span class="ga-rec">${recordAt(t, g)}</span>` : '';
+  const sub = `<span class="ga-sub">${esc(info?.mascot || '')}${info?.mascot ? ' · ' : ''}${recordAt(t, g)}</span>`;
   return `<div class="ga-line ${cls}"${wc ? ` style="--wc:${esc(wc)}"` : ''}>
-    <a class="ga-logo" href="${t ? teamHref(t) : '#'}" title="${esc(t || '')}">${logoImg(info, big ? 30 : 24)}</a>
-    <span class="ga-name">${poll ? `<span class="ga-rk" title="Poll ranking">${poll}</span>` : ''}<a class="team-link" href="${t ? teamHref(t) : '#'}">${seed ? `<span class="ga-seed" title="Seed">(${seed})</span> ` : ''}${esc(t || 'TBD')}</a>${sub}</span>${rec}
+    <a class="ga-logo" href="${t ? teamHref(t) : '#'}" title="${esc(t || '')}">${logoImg(info, 30)}</a>
+    <span class="ga-name">${poll ? `<span class="ga-rk" title="Poll ranking">${poll}</span>` : ''}<a class="team-link" href="${t ? teamHref(t) : '#'}">${seed ? `<span class="ga-seed" title="Seed">(${seed})</span> ` : ''}${esc(t || 'TBD')}</a>${sub}</span>
     <span class="ga-score">${fin ? R : ''}</span><span class="ga-caret">${w === t ? '◀' : ''}</span></div>`;
 }
-function gameTop(s, g, close = false, short = !close) {
+function gameTop(s, g) {
   const conf = gameConf(s, g);
-  return `<div class="ga-top">${conf ? `<a class="ga-conf" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 18)}</a>` : ''}<span class="ga-tag">${gameTag(g, short)}</span>
-    <b class="ga-status ${isFinal(g) ? '' : 'up'}">${gameStatus(g)}</b>${close ? '<button class="ga-x" data-x aria-label="Close">✕</button>' : ''}</div>`;
+  return `<div class="ga-top">${conf ? `<a class="ga-conf" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 18)}</a>` : ''}<span class="ga-tag">${gameTag(g)}</span>
+    <b class="ga-status ${isFinal(g) ? '' : 'up'}">${gameStatus(g)}</b><button class="ga-x" data-x aria-label="Close">✕</button></div>`;
 }
 
-// A game card: the event and status on top, a slim row per team (like the
-// poll), and the field with a box score link (or the favorite and a sim
-// button before the game) underneath.
+// A game card, split in the two teams' colors with a diamond between them: the
+// favorite's win chance before the game, "Final" after. The loser's side fades.
+// Conference games hang a tab with the conference's logo above the diamond.
 export function gameCard(g) {
-  const s = S(), fin = isFinal(g);
-  const where = venueText(s, g);
-  let right;
-  if (fin) right = '<span class="ga-link">Box score ›</span>';
-  else {
-    const fav = favorite(s, g);
-    right = `${fav ? `<span class="ga-fav" title="Win probability">${fav}</span>` : ''}${s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : ''}`;
-  }
-  const conf = gameConf(s, g);
-  return `<div class="game ga ${fin ? 'final' : 'upcoming'}${conf ? ' conf-game' : ''}"${conf ? ` style="--cc:${esc(confColor(conf))}"` : ''} data-game="${g.id}" tabindex="0">${gameTop(s, g)}
-    ${teamRow(g, g.away, g.awayR, { record: !fin })}${teamRow(g, g.home, g.homeR, { record: !fin })}
-    <div class="ga-foot"><span class="ga-where">${esc(where)}</span>${right}</div></div>`;
+  const s = S(), fin = isFinal(g), w = fin ? winnerOf(g) : null;
+  const where = venueText(s, g), conf = gameConf(s, g), fav = fin ? null : favorite(s, g);
+  const ranks = fin ? cache.ranksAt(g.week) : cache.ranks();
+  const side = (t, R) => {
+    const info = teamInfo(t), seed = seedOf(g, t), poll = showsRank(g.type) ? ranks[t] : null, href = t ? teamHref(t) : '#';
+    const lost = fin && w !== t;
+    return `<div class="gd-side${lost ? ' lost' : ''}"${lost || !info ? '' : ` style="${teamBlock(t)}"`}>
+      <div class="gd-row"><a class="ga-logo" href="${href}" title="${esc(t || '')}">${logoImg(info, 38)}</a><b class="gd-score">${fin ? R : ''}</b></div>
+      <div class="gd-name">${poll ? `<span class="ga-rk" title="Poll ranking">${poll}</span> ` : ''}${seed ? `<span class="gd-seed" title="Seed">(${seed})</span> ` : ''}<a class="team-link" href="${href}">${esc(t || 'TBD')}</a></div>
+      <div class="gd-rec" title="Record (conference record)">${t ? recordAt(t, g, true) : ''}</div></div>`;
+  };
+  const inn = fin ? Math.max(g.homeLine.length, g.awayLine.length) : 7;
+  const edge = teamInfo(fin ? w : fav?.team)?.color || '#586377';
+  const action = fin ? '<span class="ga-link">Box score ›</span>'
+    : s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : '';
+  return `<div class="game gd ${fin ? 'final' : 'upcoming'}${conf ? ' conf-game' : ''}"${conf ? ` style="--cc:${esc(confColor(conf))}"` : ''} data-game="${g.id}" tabindex="0">
+    <div class="gd-sides">${side(g.away, g.awayR)}${side(g.home, g.homeR)}
+      ${conf ? `<a class="gd-tab" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 24)}</a>` : ''}
+      <div class="gd-dia"${fin ? '' : ' title="Win probability"'}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="${esc(edge)}" stroke-width="5" stroke-linejoin="round"/></svg><span><b>${fin ? 'Final' : fav ? fav.pct : 'vs'}</b>${inn !== 7 ? `<small>${inn} inn.</small>` : ''}${fav ? `<small>${esc(teamInfo(fav.team)?.abbr || '')}</small>` : ''}</span></div>
+    </div>
+    <div class="ga-foot"><span class="gd-info"><span class="ga-tag">${gameTag(g, true)}</span>${where ? `<span class="ga-where">${esc(where)}</span>` : ''}</span>${action}</div></div>`;
 }
 
 // The read-only box score for a played game; "Edit score" opens the editor.
@@ -299,8 +308,8 @@ function boxScore(g) {
     const xw = winnerOf(x), xi = Math.max(x.homeLine.length, x.awayLine.length);
     return `<button class="bx-sg${cur}" data-sg="${x.id}"><b>${esc(x.day)}</b><span>${esc(teamInfo(xw)?.abbr || xw)} ${Math.max(x.homeR, x.awayR)}-${Math.min(x.homeR, x.awayR)}${xi !== 7 ? ` (${xi})` : ''}</span></button>`;
   };
-  return `<div class="bx">${gameTop(s, g, true)}
-    <div class="bx-teams">${teamRow(g, g.away, g.awayR, { big: true })}${teamRow(g, g.home, g.homeR, { big: true })}</div>
+  return `<div class="bx">${gameTop(s, g)}
+    <div class="bx-teams">${teamRow(g, g.away, g.awayR)}${teamRow(g, g.home, g.homeR)}</div>
     <div class="bx-sec"><div class="table-wrap"><table class="bx-ls"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join('')}<th class="bx-r">R</th><th>H</th><th>E</th></tr></thead>
       <tbody>${row(g.away, g.awayLine, g.awayR, g.awayH, g.awayE)}${row(g.home, g.homeLine, g.homeR, g.homeH, g.homeE)}</tbody></table></div></div>
     <div class="bx-sec bx-info">
