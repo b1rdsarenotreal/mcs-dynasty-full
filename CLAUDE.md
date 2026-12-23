@@ -31,6 +31,11 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   (`freshTeam`).
   **The owner's rule: no pitcher with a losing record wins any award**, bar his
   conference's all-freshman team (`okArm`).
+- `awards.ws` (`worldSeries` in `js/awards.js`): MCWS Most Outstanding Player and
+  all-tournament team. The owner: only postseason stats. NCAA tournament games,
+  the MCWS counting twice; `CHAMP_EDGE` makes about 85% of the winners champions.
+  About half are pitchers.
+  Finished seasons without it gain it (`had.ws === undefined`).
 - WAR: `addWar` in `js/stats.js` sets `war` on every bat and pit line and team
   total. The league's total is fixed at (0.5 - `REPLACEMENT`) wins per team game,
   so team WAR lines up with wins above a .294 team (correlation about 0.9).

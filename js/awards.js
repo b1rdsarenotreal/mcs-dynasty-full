@@ -17,14 +17,17 @@
 // conference's all-freshman team. (`okPit`: pitched enough; `okArm`: and
 // didn't lose more than he won, in the games the award counts.)
 //
+// The MCWS all-tournament team and its Most Outstanding Player (`awards.ws`) go
+// by the NCAA tournament alone; see worldSeries.
+//
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261222215719';
-import { playerIndex } from './roster.js?v=20261222215719';
-import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261222215719';
-import { records, isFinal, isIndependent } from './standings.js?v=20261222215719';
-import { hashStr } from './util.js?v=20261222215719';
+import { BAT, PIT } from './game.js?v=20261222222624';
+import { playerIndex } from './roster.js?v=20261222222624';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261222222624';
+import { records, isFinal, isIndependent } from './standings.js?v=20261222222624';
+import { hashStr, wsShort } from './util.js?v=20261222222624';
 
 // Raise this when the formula changes. Finished seasons keep their winners
 // unless they were picked before version REPICK: the owner asked for every award
@@ -41,7 +44,8 @@ const FAMILY = { LF: 'OF', CF: 'OF', RF: 'OF' };
 
 // { id: { id, school, cls, bat, pit, total, pos, sched } } in runs. `sched` is the
 // part that comes from who he played.
-export function playerValues(season, filter = null) {
+// `credit` is how much his team's winning adds (1 as for season awards).
+export function playerValues(season, filter = null, credit = 1) {
   const st = seasonStats(season, filter), ix = playerIndex(season), recs = records(season, filter || undefined);
   const T = Object.values(season.teams), avg = k => T.reduce((n, t) => n + t[k], 0) / (T.length || 1), off = avg('off'), arm = avg('pit');
   const facedBat = {}, facedPit = {}, pos = {};
@@ -71,7 +75,7 @@ export function playerValues(season, filter = null) {
     if (!p.bf || !ix.has(p.id)) continue;
     const x = get(p.id, p.school); x.pit = erAll * p.bf - p.er + 0.06 * (p.k - kAll * p.bf) + (facedPit[p.id] || 0) + p.bf * 0.02; x.sched += facedPit[p.id] || 0; x.okPit = qualifiedPit(st, p); x.okArm = x.okPit && p.l <= p.w;
   }
-  for (const x of Object.values(out)) { const w = team(x.school); if (x.okBat) x.bat += 8 * w; if (x.okPit) x.pit += 12 * w; }
+  for (const x of Object.values(out)) { const w = team(x.school) * credit; if (x.okBat) x.bat += 8 * w; if (x.okPit) x.pit += 12 * w; }
   // WAR in runs, blended in.
   const blend = (v, war) => v * (1 - WAR_SHARE) + war * (st.perWin || 9) * WAR_SHARE;
   for (const x of Object.values(out)) { if (st.bat[x.id]?.pa) x.bat = blend(x.bat, st.bat[x.id].war); if (st.pit[x.id]?.bf) x.pit = blend(x.pit, st.pit[x.id].war); }
@@ -126,7 +130,7 @@ function group(list, scale, { teams, pitchers }, fresh = false) {
   if (fresh) out.freshmen = freshTeam(list, scale, out.freshman?.id);
   return out;
 }
-const topAverage = (l, f) => { const v = l.map(f).sort((a, b) => b - a).slice(0, 10); return Math.max(1, v.reduce((a, b) => a + b, 0) / (v.length || 1)); };
+const topAverage = (l, f, n = 10) => { const v = l.map(f).sort((a, b) => b - a).slice(0, n); return Math.max(1, v.reduce((a, b) => a + b, 0) / (v.length || 1)); };
 
 function compute(season, keepConf = null) {
   const nat = playerValues(season).players, reg = keepConf ? [] : playerValues(season, confGames).players;
@@ -134,6 +138,41 @@ function compute(season, keepConf = null) {
   const conf = keepConf || {}, rs = keepConf ? null : scaleOf(reg);
   if (!keepConf) for (const c of Object.keys(size)) if (!isIndependent(c) && size[c] >= 4) conf[c] = group(reg.filter(x => season.teams[x.school]?.conference === c), rs, { teams: 2, pitchers: 2 }, true);
   return { nat: { ...group(nat, scaleOf(nat), { teams: 3, pitchers: 3 }), freshmen: chooseTeam(nat.filter(x => x.cls === 1), SLOTS(3), new Set(), scaleOf(nat)) }, conf };
+}
+
+// The games of the NCAA tournament, and of the MCWS itself.
+export const ncaaGames = g => g.type === 'regional' || g.type === 'super' || g.type === 'mcws';
+const wsGames = g => g.type === 'mcws';
+// The MCWS all-tournament team and Most Outstanding Player: { mop, team }, or
+// null before the MCWS starts. Only for players on the teams that got there,
+// from their NCAA tournament games and nothing earlier, with games at the MCWS
+// counting twice. He has to have played a regular part at the MCWS too. The
+// losing-record rule goes by the MCWS, the tournament and his whole season.
+// What the numbers miss: a little for his team winning, and for the Most
+// Outstanding Player a good head start for being on the champion.
+const WS_TEAM = 12, WS_ARMS = [2, 4], WS_CREDIT = 0.15, CHAMP_EDGE = 0.25;
+// Takes back the credit a season's awards give for each time up, so a cold bat
+// doesn't make it by playing for a team that went far.
+const WS_VOLUME = 0.04;
+function worldSeries(season) {
+  if (!season.games.some(g => wsGames(g) && isFinal(g) && g.box)) return null;
+  const { players, stats } = playerValues(season, ncaaGames, WS_CREDIT), { players: there, stats: mcws } = playerValues(season, wsGames, WS_CREDIT), at = new Map(there.map(x => [x.id, x])), year = seasonStats(season).pit;
+  const list = players.filter(x => at.has(x.id)).map(x => {
+    const w = at.get(x.id), okPit = x.okPit && w.okPit;
+    return { ...x, bat: x.bat + w.bat - WS_VOLUME * (stats.bat[x.id]?.pa + mcws.bat[x.id]?.pa || 0), pit: x.pit + w.pit, okBat: x.okBat && w.okBat, okPit, okArm: okPit && x.okArm && w.okArm && year[x.id].l <= year[x.id].w };
+  });
+  // Hitters and pitchers on one scale: the best eight bats and best five arms.
+  const scale = { bat: topAverage(list.filter(x => x.okBat), x => x.bat, 8), pit: topAverage(list.filter(x => x.okArm), x => x.pit, 5) }, mop = best(list.filter(x => x.okBat || x.okArm), x => share(x, scale, x.okArm) + (x.school === season.post?.champion ? CHAMP_EDGE : 0));
+  if (!mop) return null;
+  // The best twelve whatever they play, as the real ones do it: with four or
+  // eight teams there, filling every position would put cold bats on it. He
+  // leads it, and two to four of them are pitchers.
+  const isArm = x => x.okArm && (!x.okBat || x.pit / scale.pit > x.bat / scale.bat), order = l => l.sort((a, b) => (b.id === mop.id) - (a.id === mop.id) || share(b, scale, b.okArm) - share(a, scale, a.okArm) || (a.id < b.id ? -1 : 1));
+  const arms = order(list.filter(isArm)), rest = order(list.filter(x => x.okBat && !isArm(x)));
+  const team = arms.slice(0, WS_ARMS[0]);
+  for (const x of order([...arms.slice(WS_ARMS[0], WS_ARMS[1]), ...rest])) if (team.length < WS_TEAM) team.push(x);
+  // What he did in the tournament: a pitcher's line, or a hitter's.
+  return { mop: { id: mop.id, arm: isArm(mop) }, team: team.map(x => ({ id: x.id, pos: isArm(x) ? 'P' : x.pos === 'DP' || !x.pos ? 'DP/UT' : x.pos })) };
 }
 
 // Conference awards are settled once every conference tournament is over,
@@ -150,12 +189,16 @@ export function awardsOf(season) {
   const who = hashStr(Object.values(season.teams).map(t => `${t.school}:${t.conference}`).sort().join('|'));
   const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards;
   // A finished season keeps its winners if the formula changes later on.
-  if (had && (had.sig === sig || (natFinal(season) && parseInt(had.sig) >= REPICK && had.sig.slice(had.sig.indexOf('|') + 1) === body))) return had;
+  if (had && (had.sig === sig || (natFinal(season) && parseInt(had.sig) >= REPICK && had.sig.slice(had.sig.indexOf('|') + 1) === body))) {
+    // Seasons finished before the MCWS awards existed gain them; nothing else moves.
+    if (had.ws === undefined) had.ws = worldSeries(season);
+    return had;
+  }
   // Settled conference awards stay settled while the NCAA tournament goes on
   // (it moves the ratings that strength of schedule uses), unless one of the
   // games they count is changed.
   const confSig = `${VERSION}|${conf}|${who}`, keep = confFinal(season) && had?.settled === confSig ? had.conf : null;
-  season.awards = { sig, ...compute(season, keep) };
+  season.awards = { sig, ...compute(season, keep), ws: worldSeries(season) };
   if (confFinal(season)) season.awards.settled = confSig;
   return season.awards;
 }
@@ -167,9 +210,11 @@ export function settleAwards(season) {
 
 const NTH = ['First', 'Second', 'Third'];
 // Every award a player won in a season, national first: [{ text, big, kind,
-// conf, n }]. `kind` is player, pitcher, freshman, team or freshteam; `conf` is
+// conf, n }]. `kind` is player, pitcher, freshman, team, freshteam, mop or
+// wsteam (the MCWS ones, with its short name in `ws`); `conf` is
 // null for national ones; `n` is 0 for a first team, 1 for a second...
-// `big` marks the national Player, Pitcher and Freshman of the Year.
+// `big` marks the national Player, Pitcher and Freshman of the Year and the
+// MCWS Most Outstanding Player.
 export function playerAwards(season, id) {
   if (!confFinal(season)) return [];
   const a = awardsOf(season), out = [];
@@ -183,6 +228,11 @@ export function playerAwards(season, id) {
     if (g.freshmen?.some(x => x.id === id)) out.push({ text: name === 'nat' ? 'Freshman All-American' : `${who} All-Freshman team`, big: false, kind: 'freshteam', conf });
   };
   if (natFinal(season)) add(a.nat, 'National', 'nat');
+  if (natFinal(season) && a.ws) {
+    const ws = wsShort(season.settings?.mcwsName);
+    if (a.ws.mop.id === id) out.push({ text: `${ws} Most Outstanding Player`, big: true, kind: 'mop', conf: null, ws });
+    if (a.ws.team.some(x => x.id === id)) out.push({ text: `${ws} All-Tournament team`, big: false, kind: 'wsteam', conf: null, ws });
+  }
   for (const [c, g] of Object.entries(a.conf)) add(g, c, 'conf');
   return out;
 }

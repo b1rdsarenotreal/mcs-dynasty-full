@@ -1056,6 +1056,10 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .aw-line { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
 .aw-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
 .aw-teams > .card + .card { margin-top: 0; }
+.ws-aw { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.ws-aw .aw-team { margin: 0; } .ws-aw .plain-list { columns: 2; column-gap: 28px; } .ws-aw .plain-list li { break-inside: avoid; }
+@media (max-width: 820px) { .ws-aw { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .ws-aw .plain-list { columns: 1; } }
 .aw-team h3 { margin: 0 0 6px; }
 .aw-team li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .aw-team li:last-child { border-bottom: 0; }

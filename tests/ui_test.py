@@ -346,7 +346,7 @@ try:
         assert pg.locator(".trophy-case .trophy-row").first.locator(".plate").count() >= 1
         pg.screenshot(path=f"{OUT}/16d-trophy-case.png", full_page=True)
         pg.goto(url + "#/awards"); pg.wait_for_selector("#aw-scope"); assert "National winners" in pg.content(); pg.select_option("#aw-scope", "Big Ten"); pg.wait_for_timeout(200); assert "Big Ten winners" in pg.content(); pg.goto(url + "#/awards")
-        pg.select_option("#season-picker select", "2016"); pg.wait_for_selector(".aw-card"); assert "frontrunner" not in pg.content() and "Final" in pg.inner_text(".section-head"); pg.screenshot(path=f"{OUT}/17-awards.png", full_page=True)
+        pg.select_option("#season-picker select", "2016"); pg.wait_for_selector(".aw-card"); assert pg.locator(".ws-aw .aw-team li").count() == 12 and "Most Outstanding Player" in pg.inner_text(".ws-aw") and "frontrunner" not in pg.content() and "Final" in pg.inner_text(".section-head"); pg.screenshot(path=f"{OUT}/17-awards.png", full_page=True)
         pg.goto(url + "#/conference/Big Ten"); pg.wait_for_selector(".aw-mini"); pg.select_option("#season-picker select", "2017")
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
         pg.click("[data-ttab=history]"); pg.wait_for_timeout(250)
@@ -387,6 +387,9 @@ try:
         pg.screenshot(path=f"{OUT}/16j-bracket.png", full_page=True)
         pg.click("[data-pt=overview]"); pg.wait_for_timeout(300)
         assert pg.locator(".ps-stage").count() == 6 and pg.locator(".ps-stage.champ").count() == 1, "tracker with super regionals and a champion"
+        assert pg.locator(".ws-aw").count() == 1; pg.screenshot(path=f"{OUT}/16k-ws-awards.png", full_page=True)
+        ov = pg.url; pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(200); assert pg.evaluate("document.documentElement.scrollWidth") <= 390; pg.locator(".ws-aw").screenshot(path=f"{OUT}/16l-ws-phone.png"); pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.locator(".ws-aw .aw-card").click(); pg.wait_for_selector(".trophies"); assert pg.locator(".trophies .plate").count() >= 2; pg.screenshot(path=f"{OUT}/16m-mop.png"); pg.goto(ov); pg.wait_for_selector("[data-pt]"); pg.click("[data-pt=overview]"); pg.wait_for_timeout(200)
         pg.click("[data-pt=participants]"); pg.wait_for_timeout(300)
         assert pg.locator("table.participants tbody tr").count() == 8, "eight MCWS participants"
         assert "8 of 8 spots filled" in pg.content()

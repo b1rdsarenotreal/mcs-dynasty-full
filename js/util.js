@@ -33,3 +33,10 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 
 export function pct(w, l) { const n = w + l; return n ? w / n : 0; }
 export function fmtPct(x) { return x.toFixed(3).replace(/^0/, ''); }
+
+// The short word for the national championship on a badge: an acronym for a
+// long name ("Men's College World Series" → MCWS), else its first word.
+export function wsShort(name) {
+  const w = String(name || '').split(/\s+/).filter(Boolean);
+  return w.length >= 3 ? w.map(x => x[0]).join('').toUpperCase() : (w[0] || 'Title').toUpperCase();
+}

@@ -174,6 +174,21 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
     s.awards = wrong(99); assert.equal(awardsOf(s).nat.player.id, was.nat.teams[2][4].id, 'later ones are kept');
     s.awards = a;
   }
+  // MCWS all-tournament team and Most Outstanding Player: only players whose
+  // teams got there, only NCAA tournament games, and the losing-record rule.
+  {
+    const { ncaaGames } = await import('../js/awards.js'), ws = a.ws, there = new Set(s.games.filter(g => g.type === 'mcws').flatMap(g => [g.home, g.away])), post = seasonStats(s, ncaaGames);
+    assert.equal(ws.team.length, 12); assert.equal(new Set(ws.team.map(x => x.id)).size, 12); assert.ok(ws.team.some(x => x.id === ws.mop.id));
+    const arms = ws.team.filter(x => x.pos === 'P'); assert.ok(arms.length >= 1 && arms.length <= 4, `${arms.length} pitchers`);
+    for (const x of ws.team) assert.ok(there.has(ix.get(x.id).school));
+    for (const x of arms) assert.ok(post.pit[x.id].w >= post.pit[x.id].l && st.pit[x.id].w >= st.pit[x.id].l);
+    const won = playerAwards(s, ws.mop.id).map(x => x.text); assert.ok(won.includes('MCWS Most Outstanding Player') && won.includes('MCWS All-Tournament team'));
+    // Nothing before the NCAA tournament counts.
+    const z = structuredClone(s); z.awards = null; for (const g of z.games) if (g.type === 'regular' && g.box) for (const k of ['away', 'home']) for (const b of g.box[k].bat) b[5] = 0;
+    assert.deepEqual(awardsOf(z).ws, ws);
+    // A season finished before these existed gains them and keeps its winners.
+    const old = structuredClone(a); delete old.ws; s.awards = old; assert.deepEqual(awardsOf(s), a); s.awards = a;
+  }
   // Same line against better opponents is worth more.
   const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');
   assert.ok(playerAwards(s, a.nat.player.id).some(x => x.text === 'National Player of the Year' && x.big));
@@ -223,8 +238,8 @@ const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferen
 // Every award can be drawn as a badge.
 { const { playerAwards } = await import('../js/awards.js'), { newLeague, currentSeason, simGames } = await import('../js/league.js'), M = newLeague(), z = currentSeason(M);
   simGames(z, () => true, { autoLock: true }); const l = Object.values(z.rosters).flatMap(r => r.players).flatMap(p => playerAwards(z, p.id));
-  assert.ok(l.length > 100 && l.every(x => ['player', 'pitcher', 'freshman', 'team', 'freshteam'].includes(x.kind) && (x.kind !== 'team' || x.n < 3) && (x.conf === null || z.teams && M.conferences[x.conf])));
-  assert.equal(l.filter(x => x.big).length, 3); assert.ok(l.filter(x => x.big).every(x => !x.conf)); }
+  assert.ok(l.length > 100 && l.every(x => ['player', 'pitcher', 'freshman', 'team', 'freshteam', 'mop', 'wsteam'].includes(x.kind) && (x.kind !== 'team' || x.n < 3) && (x.conf === null || z.teams && M.conferences[x.conf])));
+  assert.equal(l.filter(x => x.big).length, 4); assert.equal(l.filter(x => x.kind === 'wsteam').length, 12); assert.ok(l.filter(x => x.big).every(x => !x.conf)); }
 // Total rows: counts add up, rates come from the added-up counts.
 { const { totalLine } = await import('../js/stats.js');
   const b = totalLine('bat', [{ g: 1, ab: 4, h: 4 }, { g: 2, ab: 6, h: 1, hr: 1 }]); assert.equal(b.g, 3); assert.equal(b.avg, 0.5); assert.equal(b.tb, 8);
