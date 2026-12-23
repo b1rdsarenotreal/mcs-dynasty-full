@@ -16,8 +16,8 @@
 // Each week also counts on its own: what the week's results did to a
 // résumé, and head to head (a ranked team that beats a ranked team a few
 // spots above it goes above it).
-import { rng, normal, hashStr, clamp } from './util.js?v=20261222163457';
-import { records, rpi, rating, indexName, usesNpi, isFinal, winnerOf } from './standings.js?v=20261222163457';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261222171034';
+import { records, rpi, rating, indexName, usesNpi, isFinal, winnerOf, loserOf } from './standings.js?v=20261222171034';
 
 export const DEFAULT_POLL_SIZE = 15;
 export const POLL_SIZES = [10, 15, 20, 25];
@@ -143,19 +143,23 @@ export function previousPoll(season, week) {
 // where they were fitted to the real USA Today/NFCA coaches poll, 2021-2026.
 // Real voters are sticky: a ballot starts mostly from last week's poll
 // (memory) and moves toward what the results say, and programs that finished
-// high last season keep a little benefit of the doubt (brand). Checked here on
-// 45 teams and a Top 15: teams move about 0.9 spots a week (1.6 before).
-// memoryPre is this app's own: at the fitted 0.75 the preseason poll nearly
-// copied last season's final and ignored who left and who signed.
+// high last season keep a little benefit of the doubt (brand).
+// This app's own changes: memory was 0.75 there, and with 45 teams that left a
+// 3-2 No. 1 on top after Week 1 (the owner's save, December 2026), so it's 0.6
+// and a bad week costs ground (badWeek). Ranked teams move about 1.3 spots a
+// week, between the older poll (1.6) and the fitted one (0.9), and a No. 1
+// that loses twice in a week nearly always drops. memoryPre: at 0.75 the
+// preseason poll nearly copied last season's final and ignored the rosters.
 export const POLL_DIALS = {
   priorGames: 13.3, homeRuns: 0.11, runCap: 7.5,         // power ratings
   strengthStart: 0.85, strengthDrop: 0.43, strengthFloor: 0.2, // strength vs résumé over the season
   inertia: 0.3,                                         // last week's rank, as a bonus
   winBase: 0.5, winQ: 1.2, lossBase: 1.875, lossQ: 0.3, // résumé
   weekWeight: 0.035, h2hGap: 2,                         // this week's results
+  badWeek: 0.4,                                         // cost of this week's losses (see setback)
   recordPenalty: 14, recordPar: 0.6,                    // records under about .600
   holdLosers: 1,                                        // a ranked team with a losing week can't move up
-  memory: 0.75,                                         // 0..1: ballots start from last week's poll (see memoryScores)
+  memory: 0.6,                                          // 0..1: ballots start from last week's poll (see memoryScores)
   memoryPre: 0.35,                                      // the preseason poll's blend with last season's final (0: same as memory)
   brand: 0.3, brandFade: 0.5,                           // reputation: last season's final poll, fading by half over the season
 };
@@ -323,6 +327,12 @@ export function generatePoll(season, week, { final = false, postBonus = null } =
     weekW[w] = (weekW[w] || 0) + 1; weekL[l] = (weekL[l] || 0) + 1;
   }
 
+  // A bad week costs a team ground, whoever it is: each loss this week counts
+  // 1, or half against a ranked team, and the first half is forgiven. It costs
+  // most early, when the week is a big part of the season so far.
+  const setback = {};
+  if (!final && week > 0) for (const g of season.games) if (g.week === week && isFinal(g)) { const l = loserOf(g), w = winnerOf(g); if (l) setback[l] = (setback[l] || 0) + (prevRank[w] ? 0.5 : 1); }
+  const badWeek = t => { const n = recs[t].w + recs[t].l; return n ? Math.max(0, (setback[t] || 0) - 0.5) * ((weekW[t] || 0) + (weekL[t] || 0)) / n : 0; };
   const pts = {}, fp = {}, ballots = {};
   const panel = votersOf(season);
   const lam0 = !final && week === 0 ? D.memoryPre || D.memory : D.memory;
@@ -354,6 +364,7 @@ export function generatePoll(season, week, { final = false, postBonus = null } =
       // across the poll (Nov. 2026: the owner found the moves too big).
       if (zDelta) sc += D.weekWeight * clamp(zDelta[t], -1.5, 1.5);
       sc -= v.losses * badLosses[t];
+      sc -= D.badWeek * badWeek(t);
       if (vconf && season.teams[t].conference === vconf) sc += v.regionBoost;
       sc += postBonus?.[t] || 0;
       sc -= penalty[t] || 0;

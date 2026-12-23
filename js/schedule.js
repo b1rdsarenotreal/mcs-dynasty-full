@@ -19,9 +19,9 @@
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261222163457';
-import { cityPoint, miles } from './geo.js?v=20261222163457';
-import { rng, shuffle, hashStr } from './util.js?v=20261222163457';
+import { isIndependent } from './standings.js?v=20261222171034';
+import { cityPoint, miles } from './geo.js?v=20261222171034';
+import { rng, shuffle, hashStr } from './util.js?v=20261222171034';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;

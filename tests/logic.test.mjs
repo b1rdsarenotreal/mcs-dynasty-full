@@ -811,3 +811,10 @@ console.log(`ok in ${Date.now() - t0} ms`);
   for (const n of ['Cal State Fullerton', 'Long Beach State', 'UC Santa Barbara', 'Oakland', 'Green Bay', 'Milwaukee', 'St. Thomas', 'Saint Louis', 'Detroit Mercy', 'UW–Whitewater', 'UMKC', 'Bemidji State', 'Hawaii', 'New Haven']) if (!/ncaa\/500\/\d+\.png$/.test(logoFor({ school: n }))) throw new Error(`no logo: ${n}`);
   for (const c of [...Object.keys(CONFERENCES), 'SEC', 'Summit League']) if (!confLogoFor(c, {})) throw new Error(`no logo: ${c}`);
   if (confLogoFor('SEC', { logo: 'https://x/y.png' }) !== 'https://x/y.png' || confLogoFor('Independent', {})) throw new Error('own logo first, none for independents'); }
+
+// A No. 1 that opens 3-2 or worse with losses to unranked teams doesn't stay No. 1.
+{ const { newLeague, currentSeason, simGames } = await import('../js/league.js'), { generatePoll } = await import('../js/polls.js'), M = newLeague(), z = currentSeason(M);
+  simGames(z, g => g.week === 1); const [a, b] = z.polls[0].ranks.map(x => x.team), of = t => z.games.filter(g => g.week === 1 && (g.home === t || g.away === t));
+  const set = (g, t, win) => { const h = (g.home === t) === win; g.homeR = h ? 5 : 1; g.awayR = h ? 1 : 5; };
+  of(b).forEach(g => set(g, b, true)); of(a).filter(g => g.home !== b && g.away !== b).forEach((g, i) => set(g, a, i > 1));
+  const now = generatePoll(z, 1).ranks.map(x => x.team); if (now[0] === a || !(now.indexOf(a) < 12 && now.includes(a))) throw new Error(`${a} is No. ${now.indexOf(a) + 1} after two bad losses`); console.log(`No. 1 with two bad losses falls to No. ${now.indexOf(a) + 1}`); }

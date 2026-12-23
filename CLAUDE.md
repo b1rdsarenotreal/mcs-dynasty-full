@@ -103,7 +103,9 @@ tournament hasn't started; a new season picks up the latest version.
 ## Polls
 
 `POLL_DIALS` in `js/polls.js` came from NCAA Softball Dynasty at the owner's
-request (December 2026; that repo has the fitting tools), except `memoryPre`.
+request (December 2026; that repo has the fitting tools), except
+`memoryPre`, `memory` (0.6, was 0.75) and `badWeek`: the owner asked for a happy
+medium after a 3-2 team stayed No. 1.
 The original MCS Dynasty still has the older poll, on purpose.
 
 ## Next
