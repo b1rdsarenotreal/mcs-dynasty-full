@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222210937';
-import { logoFor, confLogoFor } from './logos.js?v=20261222210937';
-import { LOGO_ALIASES } from './data.js?v=20261222210937';
-import { ovr, winProbability } from './sim.js?v=20261222210937';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222210937';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222210937';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222210937';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222210937';
-import { DAY_ORDER } from './schedule.js?v=20261222210937';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261222210937';
-import { esc } from './util.js?v=20261222210937';
+import { saveLeague } from './store.js?v=20261222214424';
+import { logoFor, confLogoFor } from './logos.js?v=20261222214424';
+import { LOGO_ALIASES } from './data.js?v=20261222214424';
+import { ovr, winProbability } from './sim.js?v=20261222214424';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222214424';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222214424';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222214424';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222214424';
+import { DAY_ORDER } from './schedule.js?v=20261222214424';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261222214424';
+import { esc } from './util.js?v=20261222214424';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -194,7 +194,7 @@ export function teamBlock(name) {
   const bg = teamBg(name);
   return `background:${esc(bg)};color:${esc(readableOn(bg))}`;
 }
-function teamBg(name) {
+export function teamBg(name) {
   const t = teamInfo(name) || {};
   return /^#[0-9a-f]{6}$/i.test(t.color || '') && t.color.toLowerCase() !== '#ffffff' ? t.color : (t.altColor || '#2c3e50');
 }
@@ -238,7 +238,7 @@ function gameConf(s, g) {
   return null;
 }
 const venueText = (s, g) => { const v = gameVenue(s, g); return v.stadium || v.city ? [v.stadium, (v.city || '').split(',')[0]].filter(Boolean).join(', ') : ''; };
-function favorite(s, g) {
+export function favorite(s, g) {
   if (!(g.home && g.away && s.teams[g.home] && s.teams[g.away])) return null;
   const wp = winProbability(s.teams[g.home], s.teams[g.away], g, { volatility: s.settings.volatility });
   const fav = wp >= 0.5 ? g.home : g.away;
@@ -624,50 +624,6 @@ function editGame(id, { isNew = false } = {}) {
   if (!modal.open) modal.showModal();
 }
 
-// ---------- compact bracket cards (team, R, H, E) ----------
-
 // Poll rankings show on regular-season and conference tournament games; NCAA
 // games show only the regional hosts' national seeds.
 const showsRank = type => type !== 'regional' && type !== 'super' && type !== 'mcws';
-// A winner's row in a bracket card: a gradient in the team's color, with
-// black or white text, whichever reads better on that color.
-function winTint(t) {
-  const c = teamInfo(t)?.color;
-  if (!/^#[0-9a-f]{6}$/i.test(c || '')) return '';
-  const fg = readableOn(c);
-  const end = fg === '#ffffff' ? `color-mix(in srgb, ${c} 62%, #000)` : `color-mix(in srgb, ${c} 70%, #fff)`;
-  return ` style="--tint:${esc(c)};--tint-end:${end};--tint-fg:${fg}"`;
-}
-export function compactCard(g, seedFn = () => null) {
-  const s = S();
-  const fin = isFinal(g);
-  const w = fin ? winnerOf(g) : null;
-  const inn = Math.max(g.homeLine.length, g.awayLine.length);
-  const row = (t, R, H, E) => `<div class="bg-row ${fin ? (w === t ? 'winner win-tint' : 'loser') : ''}"${fin && w === t ? winTint(t) : ''}>
-      <span class="bg-team">${team(t, { seed: seedFn(t), size: 16, rank: showsRank(g.type), ranks: fin ? cache.ranksAt(g.week) : null })}</span>
-      <span class="bg-n bg-r">${fin ? R : ''}</span></div>`;
-  let status = '';
-  if (fin) status = `<span class="badge final">Final${inn !== 7 ? '/' + inn : ''}</span>`;
-  else if (s.teams[g.home] && s.teams[g.away]) {
-    const wp = winProbability(s.teams[g.home], s.teams[g.away], g, { volatility: s.settings.volatility });
-    const fav = wp >= 0.5 ? g.home : g.away;
-    status = `<span class="muted">${esc(s.teams[fav].abbr)} ${Math.round(Math.max(wp, 1 - wp) * 100)}%</span><button class="btn sm bg-sim" data-simgame="${g.id}" title="Simulate this game and save the result" aria-label="Simulate this game">🎲</button>`;
-  }
-  const label = g.label ? g.label.split(' · ').slice(-1)[0] : '';
-  return `<div class="bgame" data-game="${g.id}" tabindex="0" title="Click for the full line score">
-    <div class="bg-row bg-head"><span class="bg-label">${esc(label)}</span><span class="bg-status">${status}</span></div>
-    ${row(g.away, g.awayR, g.awayH, g.awayE)}${row(g.home, g.homeR, g.homeH, g.homeE)}</div>`;
-}
-export function placeholderCard(label, teams, seedFn = () => null, { faded = false, note = '', ranks = true } = {}) {
-  const row = t => {
-    let inner;
-    if (t === 'BYE') inner = '<span class="muted">Bye</span>';
-    else if (t && typeof t === 'object') inner = `<span class="muted slot-ref">${esc(t.text)}</span>`;
-    else if (t) inner = team(t, { seed: seedFn(t), size: 16, rank: ranks });
-    else inner = '<span class="muted">TBD</span>';
-    return `<div class="bg-row"><span class="bg-team">${inner}</span><span class="bg-n"></span></div>`;
-  };
-  return `<div class="bgame placeholder ${faded ? 'faded' : ''}">
-    <div class="bg-row bg-head"><span class="bg-label">${esc(label)}</span><span class="bg-status muted">${esc(note)}</span></div>
-    ${row(teams[0])}${row(teams[1])}</div>`;
-}

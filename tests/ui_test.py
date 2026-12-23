@@ -160,7 +160,7 @@ try:
         opts = sel.locator("option").all_inner_texts(); cur = sel.input_value()
         new_host = next(o for o in opts if o != cur)
         sel.select_option(new_host); pg.wait_for_timeout(300)
-        assert f"Hosted by {new_host}" in pg.locator(".card", has_text="MAC Tournament").first.inner_text().replace("\n", " "), "host changed"
+        assert pg.locator(".card", has_text="MAC Tournament").first.locator(".ev-host b").inner_text() == new_host, "host changed"
         pg.click("#ct-sim"); pg.wait_for_timeout(800)
         pg.goto(url + "#/postseason"); pg.click("[data-pt=conf]"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/07b-conf-brackets.png", full_page=True)
@@ -220,11 +220,13 @@ try:
         seeds = pg.evaluate("[...document.querySelectorAll('.nb-seed')].map(e => e.textContent.trim()).filter(Boolean).map(Number)")
         assert seeds and max(seeds) <= 16, seeds
         pg.locator("[data-pod]").first.click(); pg.wait_for_timeout(200)
-        assert pg.locator(".nb-detail:not([hidden]) .bk-node .bgame").count() >= 4, "a regional opens its bracket in the middle"
-        assert pg.locator(".nb-rec").first.inner_text().count("–") == 1, "pods show records"
-        pg.click(".nb-detail [data-close]"); pg.wait_for_timeout(150)
-        assert pg.locator(".nb-detail[hidden]").count() == 1, "the bracket view closes"
-        pg.locator("[data-pod]").first.click(); pg.wait_for_timeout(200)
+        assert pg.locator("dialog.bk-modal[open] .bk-node .bgame").count() >= 4, "a regional opens its bracket in a pop-up"
+        assert pg.locator("dialog .ev-host .logo, dialog .ev-host .tbadge").count() >= 1, "the host's logo is by his name"
+        pg.screenshot(path=f"{OUT}/10d-popup.png")
+        # A game opened from the pop-up comes back to it when it closes.
+        pg.locator("dialog.bk-modal .bgame.final").first.click(); pg.wait_for_selector("dialog.bx-modal"); pg.click("dialog [data-x]"); pg.wait_for_selector("dialog.bk-modal[open]")
+        pg.locator("dialog [data-x]").first.click(); pg.wait_for_timeout(200); assert not pg.locator("dialog[open]").count(), "the pop-up closes"
+        assert pg.locator(".nb-run").count() >= 16 and pg.locator(".nb-r.win").count() == 5 and pg.locator(".nb-lines .lit").count() == 4, "winners in color, with a line to the MCWS"
         pg.screenshot(path=f"{OUT}/10c-bracket.png", full_page=True)
         pg.goto(url + "#/team/" + champ); pg.wait_for_timeout(400)
         pg.screenshot(path=f"{OUT}/11-team.png", full_page=True)
@@ -428,6 +430,7 @@ try:
               if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(sel + ' boxes overlap');
             }
           }
+          for (const el of document.querySelectorAll('.bk-fit')) if (el.scrollWidth > el.clientWidth + 1) out.push('a bracket scrolls sideways');
           // Bracket cards must hold their content.
           for (const el of document.querySelectorAll('.bk-node > .bgame')) if (el.scrollHeight > el.clientHeight + 1) out.push('bracket card overflows: ' + name(el));
           for (const el of document.querySelectorAll('.series-tag')) if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.push('series text cut off: ' + name(el));

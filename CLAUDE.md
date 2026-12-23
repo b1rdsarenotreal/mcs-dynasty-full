@@ -150,6 +150,20 @@ AAB 9%, ABB 5%, AAA 4% (the owner: three straight starts should be rare). The
 postseason has no plan; aces pitch as much as their arms allow. The score entry
 title stays put while typing, at the owner's request.
 
+## Brackets on the Postseason page (December 2026)
+
+The owner's picks: in every bracket the winner's row fills with his color and
+the line to his next game carries it (`drawBracket`, `treeGame`, `treeLine` in
+`js/views-season.js`; bracket-builder brackets use the same pieces in
+`customBracketView`). **A bracket never scrolls sideways:** `fitted` /
+`fitBrackets` lay it out for the width it has and again when that changes
+(names, then abbreviations, then logo and score). Anything that puts a bracket
+on a page has to call `fitBrackets` once it's in the document. Hosts always have
+their logo by the name (`hostLine`). The Bracket tab (`renderBracket`) is the
+whole NCAA tournament with the same color lines, measured from the page;
+clicking an event opens its bracket in a pop-up (`podPopup`), and a game opened
+from there goes back to it when closed (`ui.pod`).
+
 ## Next
 
 Changing an award winner by hand, if asked. Batter splits (left/right) if asked.

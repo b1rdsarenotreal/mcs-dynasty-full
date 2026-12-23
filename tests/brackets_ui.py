@@ -36,7 +36,7 @@ try:
         pg.evaluate("""async () => { const v = document.querySelector('script[type=module]').src.split('?')[1]; const U = await import('./js/ui.js?' + v), L = await import('./js/league.js?' + v); L.simGames(U.S(), g => g.type === 'regular'); U.changed(); }""")
         pg.goto(url + "#/postseason/2016/conf"); pg.wait_for_selector("#ct-sim"); pg.screenshot(path=f"{OUT}/b2-before.png", full_page=True); pg.click("#ct-sim"); pg.wait_for_timeout(1500)
         pg.goto(url + "#/postseason/2016/conf"); card = pg.locator(".card", has_text="Big Ten Tournament").first; card.wait_for()
-        assert card.locator(".cb-pool").count() == 2 and "Champion:" in card.inner_text() and "Pool party" in card.inner_text(), card.inner_text()[:300]
+        assert card.locator(".cb-pool").count() == 2 and card.locator(".ev-champ").count() == 1 and card.evaluate("e => [...e.querySelectorAll('.bk-fit')].every(x => x.scrollWidth <= x.clientWidth + 1)") and "Pool party" in card.inner_text(), card.inner_text()[:300]
         card.screenshot(path=f"{OUT}/b3-pools.png"); pg.locator(".card", has_text="Big West Tournament").first.screenshot(path=f"{OUT}/b4-double.png")
         pg.goto(url + "#/brackets"); pg.locator("[data-open]", has_text="Pool party").click(); assert pg.is_disabled("[data-use='Big Ten']"), "locked once it has started"
         for w in (390, 768):
