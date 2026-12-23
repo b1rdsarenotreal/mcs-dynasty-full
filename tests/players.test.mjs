@@ -105,6 +105,23 @@ const st = seasonStats(s), W = Object.values(st.pit).reduce((n, p) => n + p.w, 0
 assert.equal(W, s.games.filter(x => x.final).length); assert.equal(st.games, W);
 assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce((n, x) => n + x.homeR + x.awayR, 0));
 
+// Weekends: usually the No. 1 in Games 1 and 3 and the No. 2 in Game 2, now and
+// then three arms, and only rarely one arm in all three.
+{
+  const { formOf } = await import('../js/lineups.js'), n = { ABA: 0, ABC: 0, AAB: 0, ABB: 0, AAA: 0 }; let sets = 0;
+  for (const t of Object.keys(s.teams)) {
+    const wk = {}; for (const x of s.games) if (x.type === 'regular' && !x.midweek && (x.home === t || x.away === t)) (wk[x.week] ||= []).push(x);
+    for (const l of Object.values(wk)) if (l.length === 3) { const seen = {}; l.sort((a, b) => a.order - b.order || a.id - b.id); n[l.map(x => (seen[x.box.ids[x.box[x.home === t ? 'home' : 'away'].pit[0][0]]] ??= 'ABC'[Object.keys(seen).length])).join('')]++; sets++; }
+  }
+  const p = k => n[k] / sets; assert.ok(p('ABA') > 0.5 && p('ABA') < 0.72 && p('ABC') > 0.12 && p('AAA') < 0.09 && p('AAA') > 0, JSON.stringify(n));
+  // A hot bench bat takes a cold regular's job.
+  let won = 0; for (const [t, ros] of Object.entries(s.rosters)) { const a = pickLineup(ros), b = pickLineup(ros, { form: formOf(s, t).bat }); won += b.filter(x => !a.some(y => y.id === x.id)).length; }
+  assert.ok(won > 15 && won < 100, `${won} jobs won on form at 45 schools`);
+  const ros = s.rosters.Texas, ss = pickLineup(ros).find(x => x.pos === 'SS').id, sub = ros.players.find(x => x.pos === 'SS' && !pickLineup(ros).some(y => y.id === x.id));
+  if (sub) { const l = pickLineup(ros, { form: { [ss]: -40, [sub.id]: 40 } }); assert.ok(l.some(x => x.id === sub.id) && !l.some(x => x.id === ss)); }
+  const lv = JSON.stringify(rosterLevels(ros)); formOf(s, 'Texas'); assert.equal(JSON.stringify(rosterLevels(ros)), lv, 'form never touches team ratings');
+}
+
 // Awards: from the numbers, final when the games are, one set per conference.
 {
   const { awardsOf, playerValues, playerAwards, schoolAwards } = await import('../js/awards.js');

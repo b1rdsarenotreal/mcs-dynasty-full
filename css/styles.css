@@ -1396,3 +1396,4 @@ button.bx-sg:hover { border-color: var(--muted); } .bx-sg.cur { border-color: va
   .bx-ls th, .bx-ls td { font-size: 15px; padding: 2px 0; } .bx-ls .bx-r { font-size: 22px; padding: 0 3px; } .bx-ls tbody th { width: 34px; } .bx-ls .ga-logo { width: 30px; height: 30px; border-radius: 8px; } .bx-ls .ga-logo .logo, .bx-ls .ga-logo .logo img, .bx-ls .ga-logo .tbadge { width: 22px !important; height: 22px !important; }
   .bx-ls .bx-run { width: 30px; height: 30px; } .bx-ls .bx-run b { font-size: 14px; }
 }
+.lu-job { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13.5px; } .lu-job .base-mark { width: 14px; height: 14px; }

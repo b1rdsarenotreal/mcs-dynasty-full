@@ -1,10 +1,10 @@
 // The full box score: batting and pitching for both teams, the notes under
 // them, and the play-by-play. Shown in the game window (see js/ui.js).
 
-import { BAT, PIT } from './game.js?v=20261222200736';
-import { playerIndex } from './roster.js?v=20261222200736';
-import { ipText } from './stats.js?v=20261222200736';
-import { esc } from './util.js?v=20261222200736';
+import { BAT, PIT } from './game.js?v=20261222202521';
+import { playerIndex } from './roster.js?v=20261222202521';
+import { ipText } from './stats.js?v=20261222202521';
+import { esc } from './util.js?v=20261222202521';
 
 export const playerHref = id => `#/player/${encodeURIComponent(id)}`;
 const POS_TEXT = { P: 'pitcher', C: 'catcher', '1B': 'first base', '2B': 'second base', '3B': 'third base', SS: 'shortstop', LF: 'left field', CF: 'center field', RF: 'right field', DP: 'designated player' };

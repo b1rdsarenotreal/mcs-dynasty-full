@@ -10,8 +10,8 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222200736';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261222200736';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222202521';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261222202521';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 const BASE = { k: 0.19, bb: 0.073, hbp: 0.016, hr: 0.0203, tri: 0.0055, dbl: 0.043, sgl: 0.149, err: 0.03 };
@@ -48,10 +48,10 @@ export function coachStyle(key) {
 
 // The starting pitcher and bullpen order for a game: the best arm once
 // recent work is counted. `tired` is points lost to recent work; `save`
-// rests the ace (midweek).
-export function pickStaff(ros, tired = {}, { r = Math.random, saveAce = false, big = false } = {}) {
+// rests the ace (midweek); `form` is how each has pitched lately.
+export function pickStaff(ros, tired = {}, { r = Math.random, saveAce = false, big = false, form = {} } = {}) {
   const arms = ros.players.filter(isPitcher), ace = [...arms].sort((a, b) => armOvr(b) - armOvr(a));
-  const day = new Map(arms.map(p => [p, armOvr(p) - (tired[p.id] || 0) * (big ? 0.6 : 1) + normal(r) * (big ? 0.5 : 1.5) - (saveAce ? Math.max(0, 7 - ace.indexOf(p) * 3) : 0)]));
+  const day = new Map(arms.map(p => [p, armOvr(p) + (form[p.id] || 0) - (tired[p.id] || 0) * (big ? 0.6 : 1) + normal(r) * (big ? 0.5 : 1.5) - (saveAce ? Math.max(0, 7 - ace.indexOf(p) * 3) : 0)]));
   return arms.sort((a, b) => day.get(b) - day.get(a)).map(p => p.id);
 }
 

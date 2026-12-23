@@ -132,6 +132,19 @@ scoring plays, then both teams' full stats on one scrolling page, **no tabs**.
 score. Cards never say "Non-conference". Once a day is final, a base next to
 its heading goes to the next day, or the next week.
 
+## Lineups and rotations (December 2026)
+
+`formOf` in `js/lineups.js` turns recent box scores into rating points per
+player (results against what his ratings say, recent games counting most).
+`pickLineup({ form })` and `pickStaff({ form })` use it, so a hot bench bat can
+win a job and a cold regular can lose it: about one job per team at any time.
+Form only decides who plays. It never changes how anyone plays, or a team's
+ratings (`rosterLevels` must not get it). A lineup the commissioner set wins.
+`WEEKEND` holds how often each weekend rotation happens: ABA about 62%, ABC 20%,
+AAB 9%, ABB 5%, AAA 4% (the owner: three straight starts should be rare). The
+postseason has no plan; aces pitch as much as their arms allow. The score entry
+title stays put while typing, at the owner's request.
+
 ## Next
 
 Changing an award winner by hand, if asked. Batter splits (left/right) if asked.

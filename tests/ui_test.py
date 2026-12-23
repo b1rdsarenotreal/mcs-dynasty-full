@@ -86,12 +86,13 @@ try:
         assert not pg.locator("[data-next]").count(), "no next-day base while games are left"
         # Typing: the next half inning is lit, and a tie after seven adds an eighth.
         pg.locator(".game.upcoming").first.click(); pg.wait_for_selector(".ed-modal #m-grid")
-        assert pg.inner_text("#m-half") == "Top 1st" and pg.locator(".ed-cell.next").count() == 1 and pg.locator("#m-save.waiting").count() == 1
+        title = pg.inner_text("#m-title"); assert " at " in title or " vs. " in title
+        assert pg.locator(".ed-cell.next").count() == 1 and pg.locator("#m-save.waiting").count() == 1
         pg.focus("input[data-side='away'][data-inn='0']")
         for _ in range(14): pg.keyboard.type("1"); pg.keyboard.press("Tab")
-        assert pg.inner_text("#m-half") == "Top 8th" and pg.evaluate("document.activeElement.dataset.inn") == "7", pg.inner_text("#m-half")
+        assert pg.evaluate("document.activeElement.dataset.inn") == "7" and pg.inner_text("#m-title") == title, "an eighth inning, same title"
         for v in ("0", "1"): pg.keyboard.type(v); pg.keyboard.press("Tab")
-        assert pg.inner_text("#m-half").startswith("Final: ") and not pg.locator("#m-save.waiting").count()
+        assert not pg.locator("#m-save.waiting").count()
         pg.click(".ed-modal [data-x]"); pg.wait_for_timeout(100)
         # manual entry with extra inning
         pg.locator(".game:not(.placeholder)").nth(3).click(); pg.wait_for_selector("dialog[open]")

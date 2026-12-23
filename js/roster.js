@@ -10,11 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261222200736';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261222200736';
-import { worldName, worldHome } from './names-world.js?v=20261222200736';
-import { cityPoint, miles } from './geo.js?v=20261222200736';
-import { playerName } from './names.js?v=20261222200736';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261222202521';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261222202521';
+import { worldName, worldHome } from './names-world.js?v=20261222202521';
+import { cityPoint, miles } from './geo.js?v=20261222202521';
+import { playerName } from './names.js?v=20261222202521';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -158,10 +158,11 @@ function fitAt(p, pos) {
 
 // The nine hitters and where they play: the eight fielders and a DP. `noise`
 // is the day-to-day variety (a regular gets a day off). `pitcher` is today's
-// starter: a two-way player on the mound can only bat as the DP.
-export function pickLineup(ros, { noise = 0, r = Math.random, pitcher = null } = {}) {
+// starter: a two-way player on the mound can only bat as the DP. `form` is how
+// each player has been hitting lately, in rating points (formOf in lineups.js).
+export function pickLineup(ros, { noise = 0, r = Math.random, pitcher = null, form = null } = {}) {
   const pool = ros.players.filter(p => p.con !== undefined && p !== pitcher);
-  const day = new Map(pool.map(p => [p, noise ? normal(r) * noise : 0]));
+  const hot = p => form?.[p.id] || 0, day = new Map(pool.map(p => [p, (noise ? normal(r) * noise : 0) + hot(p)]));
   const used = new Set(), out = [];
   for (const pos of ORDER_OF_NEED) {
     let best = null, bv = -Infinity;
@@ -175,12 +176,13 @@ export function pickLineup(ros, { noise = 0, r = Math.random, pitcher = null } =
   let bat = pool.filter(p => !used.has(p)).sort((a, b) => batOvr(b) + day.get(b) - batOvr(a) - day.get(a))[0];
   if (pitcher?.con !== undefined && (!bat || batOvr(pitcher) >= batOvr(bat))) bat = pitcher;
   if (bat) out.push({ p: bat, pos: 'DP' });
-  return battingOrder(out).map(s => ({ id: s.p.id, pos: s.pos }));
+  return battingOrder(out, hot).map(s => ({ id: s.p.id, pos: s.pos }));
 }
 // Leadoff gets on and runs, the best bats go 2 to 5, power fourth.
-function battingOrder(list) {
+// A hot bat moves up some, a cold one down.
+function battingOrder(list, hot = () => 0) {
   const left = [...list], order = [];
-  const take = f => { left.sort((a, b) => f(b.p) - f(a.p)); order.push(left.shift()); };
+  const val = (f, p) => f(p) + hot(p) * 0.5, take = f => { left.sort((a, b) => val(f, b.p) - val(f, a.p)); order.push(left.shift()); };
   const spots = [p => p.con * 0.4 + p.eye * 0.35 + p.spd * 0.35, p => p.con * 0.6 + p.eye * 0.25 + p.spd * 0.1, p => batOvr(p), p => p.pow * 0.6 + p.con * 0.35, p => p.pow * 0.4 + batOvr(p) * 0.6];
   for (const f of spots) if (left.length) take(f);
   while (left.length) take(batOvr);
@@ -195,7 +197,7 @@ export function savedLineup(season, school) {
   const ok = lu.length === 9 && new Set(lu.map(s => s.id)).size === 9 && new Set(lu.map(s => s.pos)).size === 9 && lu.every(s => by.get(s.id)?.con !== undefined);
   return ok ? lu : null;
 }
-export const usualLineup = (season, school) => savedLineup(season, school) || pickLineup(season.rosters[school]);
+export const usualLineup = (season, school, form = null) => savedLineup(season, school) || pickLineup(season.rosters[school], { form });
 
 // The team's ratings follow its players: after a player is edited, OFF, PIT
 // and DEF move by what the change does to the roster.

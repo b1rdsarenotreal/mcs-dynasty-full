@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222200736';
-import { logoFor, confLogoFor } from './logos.js?v=20261222200736';
-import { LOGO_ALIASES } from './data.js?v=20261222200736';
-import { ovr, winProbability } from './sim.js?v=20261222200736';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222200736';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222200736';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222200736';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222200736';
-import { DAY_ORDER } from './schedule.js?v=20261222200736';
-import { playerBox, boxOverview, baseMark } from './boxscore.js?v=20261222200736';
-import { esc } from './util.js?v=20261222200736';
+import { saveLeague } from './store.js?v=20261222202521';
+import { logoFor, confLogoFor } from './logos.js?v=20261222202521';
+import { LOGO_ALIASES } from './data.js?v=20261222202521';
+import { ovr, winProbability } from './sim.js?v=20261222202521';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222202521';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222202521';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222202521';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222202521';
+import { DAY_ORDER } from './schedule.js?v=20261222202521';
+import { playerBox, boxOverview, baseMark } from './boxscore.js?v=20261222202521';
+import { esc } from './util.js?v=20261222202521';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -406,7 +406,7 @@ function editGame(id, { isNew = false } = {}) {
   modal.className = 'ed-modal';
   modal.innerHTML = `
     <div class="ed-board">
-      <div class="ed-head"><div><span class="ed-tag">${g.label || g.confGame || g.midweek ? (g.confGame && regular ? `${esc(s.teams[g.home]?.conference || 'Conference')} · ` : '') + gameTag(g) : regular ? 'Regular season' : ''}</span><h2 id="m-half" aria-live="polite"></h2></div>
+      <div class="ed-head"><div><span class="ed-tag">${g.label || g.confGame || g.midweek ? (g.confGame && regular ? `${esc(s.teams[g.home]?.conference || 'Conference')} · ` : '') + gameTag(g) : regular ? 'Regular season' : ''}</span><h2 id="m-title"></h2></div>
         ${isFinal(g) ? '<button class="btn sm" id="m-back">‹ Box score</button>' : ''}<button class="ga-x" data-x aria-label="Close">✕</button></div>
       <div class="ed-body">
         <div class="table-wrap"><div class="lsgrid" id="m-grid"></div></div>
@@ -455,6 +455,7 @@ function editGame(id, { isNew = false } = {}) {
         <input type="text" inputmode="numeric" maxlength="2" id="m-${side}E" value="${esc(values[side + 'E'])}" aria-label="${esc(t[side] || side)} errors"></div>`;
     }
     $('#m-grid', modal).innerHTML = h;
+    $('#m-title', modal).textContent = t.away && t.home ? `${t.away} ${t.neutral ? 'vs.' : 'at'} ${t.home}` : 'New game';
     $$('#m-grid input', modal).forEach(i => (i.oninput = () => {
       source = 'manual';
       if (i.dataset.inn != null) {
@@ -488,7 +489,7 @@ function editGame(id, { isNew = false } = {}) {
   };
   const lineOf = side => Array.from({ length: n }, (_, i) => String(values[side][i] ?? '').trim());
   const runs = side => sum(lineOf(side));
-  // Totals, the look of each inning, and which half inning comes next.
+  // Totals, and which half inning comes next.
   const totals = () => {
     const a = lineOf('away'), h = lineOf('home'), R = { away: runs('away'), home: runs('home') };
     let next = null, skip = false;
@@ -502,9 +503,7 @@ function editGame(id, { isNew = false } = {}) {
       el.parentNode.className = `ed-cell${on ? ' next' : v === '' ? '' : Number(v) > 0 ? ' run' : ' zero'}`;
       el.placeholder = skip && el.dataset.side === 'home' && i === n - 1 ? 'X' : '';
     });
-    const t = cur(), won = R.home > R.away ? t.home : t.away, ready = !next && R.home !== R.away;
-    const ord = k => `${k}${k % 100 > 10 && k % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th'}`;
-    $('#m-half', modal).textContent = next ? `${next[0] === 'away' ? 'Top' : 'Bottom'} ${ord(next[1] + 1)}` : ready ? `Final: ${won} ${Math.max(R.home, R.away)}-${Math.min(R.home, R.away)}` : `Tied ${R.home}-${R.away}`;
+    const ready = !next && R.home !== R.away;
     $('#m-note', modal).textContent = ready ? 'Ready to save. The full box score will end in exactly this line score. Hits and errors left on auto are filled in for you.'
       : next ? "Type the runs for each half inning. Leave the home team's last one blank if they didn't bat." : "Games can't end tied. Add an inning.";
     $('#m-save', modal).classList.toggle('waiting', !ready);
