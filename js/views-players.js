@@ -1,17 +1,17 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222155708';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222155708';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine } from './stats.js?v=20261222155708';
-import { movesCard } from './views-offseason.js?v=20261222155708';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261222155708';
-import { BAT, PIT } from './game.js?v=20261222155708';
-import { playerHref } from './boxscore.js?v=20261222155708';
-import { isFinal, winnerOf } from './standings.js?v=20261222155708';
-import { styleOf } from './lineups.js?v=20261222155708';
-import { weekName, coachName } from './league.js?v=20261222155708';
-import { clamp, fmtPct } from './util.js?v=20261222155708';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222160525';
+import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222160525';
+import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261222160525';
+import { movesCard } from './views-offseason.js?v=20261222160525';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261222160525';
+import { BAT, PIT } from './game.js?v=20261222160525';
+import { playerHref } from './boxscore.js?v=20261222160525';
+import { isFinal, winnerOf } from './standings.js?v=20261222160525';
+import { styleOf } from './lineups.js?v=20261222160525';
+import { weekName, coachName } from './league.js?v=20261222160525';
+import { clamp, fmtPct } from './util.js?v=20261222160525';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -74,7 +74,7 @@ export function renderStats() {
   } else {
     const B = ui.tab === 'teambat', cs = (B ? BATC : PITC).filter(([k]) => !['g', 'gs'].includes(k)), o = B ? ui.teamBat : ui.teamPit;
     const list = sorted(Object.entries(st.teams).filter(([t]) => s.teams[t] && inConf(t)).map(([school, T]) => ({ ...(B ? T.bat : T.pit), school })), o);
-    body = `<div class="card"><div class="table-wrap"><table class="stat-table" id="st-table"><thead><tr><th class="num">#</th><th>Team</th>${head(o, cs)}</tr></thead><tbody>${list.map((x, i) => `<tr><td class="num muted">${i + 1}</td><td>${team(x.school, { rank: false, size: 18 })}</td>${cells(o, cs, x)}</tr>`).join('')}</tbody></table></div></div>`;
+    body = `<div class="card"><div class="table-wrap"><table class="stat-table" id="st-table"><thead><tr><th class="num">#</th><th>Team</th>${head(o, cs)}</tr></thead><tbody>${list.map((x, i) => `<tr><td class="num muted">${i + 1}</td><td>${team(x.school, { rank: false, size: 18 })}</td>${cells(o, cs, x)}</tr>`).join('')}${list.length ? `<tr class="tot"><td></td><td>Total</td>${cells({}, cs, totalLine(B ? 'bat' : 'pit', list))}</tr>` : ''}</tbody></table></div></div>`;
   }
   app.innerHTML = top + body;
   $$('[data-stab]').forEach(a => (a.onclick = e => { e.preventDefault(); ui.tab = a.dataset.stab; ui.show = 50; renderStats(); }));
@@ -112,7 +112,7 @@ export function teamStatsTab(name) {
   const s = S(), ros = s.rosters?.[name], t = s.teams[name];
   if (!ros || !t) return '<div class="empty">No player stats were kept for this season.</div>';
   const st = stats(), by = new Map(ros.players.map(p => [p.id, p]));
-  const T = st.teams[name], line = (map, cols, o, ok, id) => { const l = sorted(Object.values(map).filter(x => x.school === name && ok(x) && by.has(x.id)), o); return l.length ? `<div class="table-wrap"><table class="stat-table" id="${id}"><thead><tr><th>Player</th>${head(o, cols)}</tr></thead><tbody>${l.map(x => `<tr><td>${pname(by.get(x.id))} <span class="muted small">${posLabel(by.get(x.id))}</span></td>${cells(o, cols, x)}</tr>`).join('')}<tr class="tot"><td>Team</td>${cells({}, cols, cols === BATC ? T.bat : T.pit)}</tr></tbody></table></div>` : '<p class="muted">Fills in as games are played.</p>'; };
+  const T = st.teams[name], line = (map, cols, o, ok, id) => { const l = sorted(Object.values(map).filter(x => x.school === name && ok(x) && by.has(x.id)), o); return l.length ? `<div class="table-wrap"><table class="stat-table" id="${id}"><thead><tr><th>Player</th>${head(o, cols)}</tr></thead><tbody>${l.map(x => `<tr><td>${pname(by.get(x.id))} <span class="muted small">${posLabel(by.get(x.id))}</span></td>${cells(o, cols, x)}</tr>`).join('')}<tr class="tot"><td>Total</td>${cells({}, cols, cols === BATC ? T.bat : T.pit)}</tr></tbody></table></div>` : '<p class="muted">Fills in as games are played.</p>'; };
   return `<div class="card"><h2>${s.year} batting</h2>${line(st.bat, BATC, ui.rBat, x => x.pa > 0, 'ros-bat')}</div>
     <div class="card" style="margin-top:16px"><h2>${s.year} pitching</h2>${line(st.pit, PITC, ui.rPit, x => x.bf > 0, 'ros-pit')}</div>`;
 }
@@ -141,7 +141,7 @@ export function renderPlayer(id) {
   const y = has.includes(L.viewYear) ? L.viewYear : has[has.length - 1], s = L.seasons[y], { p: raw, school, ros } = playerIndex(s).get(id), t = s.teams[school] || teamInfo(school), p = current(raw, ros, s.teams[school]);
   const per = has.map(yr => { const se = L.seasons[yr], st = se === S() ? stats() : seasonStats(se), e = playerIndex(se).get(id); return { yr, school: e.school, cls: e.p.cls, bat: st.bat[id], pit: st.pit[id] }; });
   const keys = [...(p.con !== undefined ? [...BAT_KEYS, 'spd'] : []), 'fld', ...(p.stf !== undefined ? [...ARM_KEYS, 'sta'] : [])];
-  const table = (kind, cols) => { const l = per.filter(x => (kind === 'bat' ? x.bat?.pa : x.pit?.bf)); return l.length ? `<div class="card" style="margin-top:16px"><h2>${kind === 'bat' ? 'Batting' : 'Pitching'}</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th>${cols.map(([, l2, , ti]) => `<th class="num" title="${esc(ti)}">${l2}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr><td>${x.yr}</td><td>${team(x.school, { rank: false, size: 16 })}</td><td>${CLASS[x.cls]}</td>${cells({}, cols, x[kind])}</tr>`).join('')}</tbody></table></div></div>` : ''; };
+  const table = (kind, cols) => { const l = per.filter(x => (kind === 'bat' ? x.bat?.pa : x.pit?.bf)); return l.length ? `<div class="card" style="margin-top:16px"><h2>${kind === 'bat' ? 'Batting' : 'Pitching'}</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th>${cols.map(([, l2, , ti]) => `<th class="num" title="${esc(ti)}">${l2}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr><td>${x.yr}</td><td>${team(x.school, { rank: false, size: 16 })}</td><td>${CLASS[x.cls]}</td>${cells({}, cols, x[kind])}</tr>`).join('')}<tr class="tot"><td>Total</td><td>${l.length} season${l.length === 1 ? '' : 's'}</td><td></td>${cells({}, cols, totalLine(kind, l.map(x => x[kind])))}</tr></tbody></table></div></div>` : ''; };
   const log = s.games.filter(g => isFinal(g) && g.box && (g.home === school || g.away === school)).map(g => [g, gameLine(g, id)]).filter(([, x]) => x).sort(([a], [b]) => b.week - a.week || b.order - a.order || b.id - a.id);
   const batText = b => (b ? `${b[BAT.H]}-${b[BAT.AB]}${[['HR', BAT.HR], ['3B', BAT.T], ['2B', BAT.D], ['RBI', BAT.RBI], ['R', BAT.R], ['BB', BAT.BB], ['K', BAT.K], ['SB', BAT.SB]].filter(([, i]) => b[i]).map(([l, i]) => `, ${b[i] > 1 ? `${b[i]} ` : ''}${l}`).join('')}` : '');
   const pitText = (x, dec) => (x ? `${dec ? `<b>${dec}</b> · ` : ''}${ipText(x[PIT.OUTS])} IP, ${x[PIT.H]} H, ${x[PIT.ER]} ER, ${x[PIT.BB]} BB, ${x[PIT.K]} K` : '');

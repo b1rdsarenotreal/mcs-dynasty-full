@@ -1,8 +1,8 @@
 // Player and team statistics, added up from every game's box score.
 
-import { BAT, PIT } from './game.js?v=20261222155708';
-import { playerIndex } from './roster.js?v=20261222155708';
-import { isFinal } from './standings.js?v=20261222155708';
+import { BAT, PIT } from './game.js?v=20261222160525';
+import { playerIndex } from './roster.js?v=20261222160525';
+import { isFinal } from './standings.js?v=20261222160525';
 
 const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, sh: 0, e: 0 });
 const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0, np: 0, wp: 0 });
@@ -18,6 +18,13 @@ export function rates(b) {
 export function pitchRates(p) {
   const ip = p.outs / 3;
   return Object.assign(p, { era: p.outs ? (p.er * 7) / ip : p.er ? Infinity : 0, whip: p.outs ? (p.h + p.bb) / ip : 0, k7: p.outs ? (p.k * 7) / ip : 0, bb7: p.outs ? (p.bb * 7) / ip : 0, baa: p.bf - p.bb - p.hbp ? p.h / (p.bf - p.bb - p.hbp) : 0 });
+}
+// Several lines added into one ('bat' or 'pit'). Averages, ERA and the like
+// come from the added-up numbers, not from averaging the lines.
+export function totalLine(kind, lines) {
+  const t = kind === 'bat' ? newBat() : newPit();
+  for (const x of lines) for (const k of Object.keys(t)) t[k] += x[k] || 0;
+  return kind === 'bat' ? rates(t) : pitchRates(t);
 }
 export const ipText = outs => `${Math.floor(outs / 3)}.${outs % 3}`;
 

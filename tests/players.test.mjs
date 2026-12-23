@@ -169,4 +169,8 @@ const read = readLibrary(L); assert.ok(read.teams.length === 46 && read.conferen
   simGames(z, () => true, { autoLock: true }); const l = Object.values(z.rosters).flatMap(r => r.players).flatMap(p => playerAwards(z, p.id));
   assert.ok(l.length > 100 && l.every(x => ['player', 'pitcher', 'freshman', 'team', 'freshteam'].includes(x.kind) && (x.kind !== 'team' || x.n < 3) && (x.conf === null || z.teams && M.conferences[x.conf])));
   assert.equal(l.filter(x => x.big).length, 3); assert.ok(l.filter(x => x.big).every(x => !x.conf)); }
+// Total rows: counts add up, rates come from the added-up counts.
+{ const { totalLine } = await import('../js/stats.js');
+  const b = totalLine('bat', [{ g: 1, ab: 4, h: 4 }, { g: 2, ab: 6, h: 1, hr: 1 }]); assert.equal(b.g, 3); assert.equal(b.avg, 0.5); assert.equal(b.tb, 8);
+  const p = totalLine('pit', [{ outs: 0, er: 2, era: Infinity }, { outs: 42, er: 2, k: 14 }]); assert.equal(p.era, 2); assert.equal(p.k7, 7); }
 console.log('players ok');
