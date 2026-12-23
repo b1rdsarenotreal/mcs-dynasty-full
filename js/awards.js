@@ -11,11 +11,11 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261222202521';
-import { playerIndex } from './roster.js?v=20261222202521';
-import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222202521';
-import { records, isFinal, isIndependent } from './standings.js?v=20261222202521';
-import { hashStr } from './util.js?v=20261222202521';
+import { BAT, PIT } from './game.js?v=20261222203638';
+import { playerIndex } from './roster.js?v=20261222203638';
+import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222203638';
+import { records, isFinal, isIndependent } from './standings.js?v=20261222203638';
+import { hashStr } from './util.js?v=20261222203638';
 
 const VERSION = 2;
 // The games conference awards count.

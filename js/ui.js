@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222202521';
-import { logoFor, confLogoFor } from './logos.js?v=20261222202521';
-import { LOGO_ALIASES } from './data.js?v=20261222202521';
-import { ovr, winProbability } from './sim.js?v=20261222202521';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222202521';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222202521';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222202521';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222202521';
-import { DAY_ORDER } from './schedule.js?v=20261222202521';
-import { playerBox, boxOverview, baseMark } from './boxscore.js?v=20261222202521';
-import { esc } from './util.js?v=20261222202521';
+import { saveLeague } from './store.js?v=20261222203638';
+import { logoFor, confLogoFor } from './logos.js?v=20261222203638';
+import { LOGO_ALIASES } from './data.js?v=20261222203638';
+import { ovr, winProbability } from './sim.js?v=20261222203638';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222203638';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222203638';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222203638';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222203638';
+import { DAY_ORDER } from './schedule.js?v=20261222203638';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261222203638';
+import { esc } from './util.js?v=20261222203638';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -247,6 +247,7 @@ function favorite(s, g) {
 
 // A game card, split in the two teams' colors with a diamond between them: the
 // favorite's win chance before the game, "Final" after. The loser's side fades.
+// Underneath: the ballpark before the game, the winning and losing pitchers after.
 // Conference games hang a tab with the conference's logo above the diamond.
 // `matchup` is the card's colored part; the box score shows it bigger.
 function matchup(s, g) {
@@ -269,11 +270,11 @@ function matchup(s, g) {
     </div>`;
 }
 export function gameCard(g) {
-  const s = S(), fin = isFinal(g), where = venueText(s, g), tag = gameTag(g, true);
+  const s = S(), fin = isFinal(g), where = venueText(s, g), tag = gameTag(g, true), decs = fin ? decisionLine(s, g) : '';
   const action = fin ? '<span class="ga-link">Box score ›</span>'
     : s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : '';
   return `<div class="game gd ${fin ? 'final' : 'upcoming'}${gameConf(s, g) ? ' conf-game' : ''}" data-game="${g.id}" tabindex="0">${matchup(s, g)}
-    <div class="ga-foot"><span class="gd-info">${tag ? `<span class="ga-tag">${tag}</span>` : ''}${where ? `<span class="ga-where">${esc(where)}</span>` : ''}</span>${action}</div></div>`;
+    <div class="ga-foot"><span class="gd-info">${tag ? `<span class="ga-tag">${tag}</span>` : ''}${decs ? `<span class="gd-decs">${decs}</span>` : where ? `<span class="ga-where">${esc(where)}</span>` : ''}</span>${action}</div></div>`;
 }
 
 // The read-only box score for a played game; "Edit score" opens the editor.

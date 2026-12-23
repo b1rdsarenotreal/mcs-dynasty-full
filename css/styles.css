@@ -1397,3 +1397,5 @@ button.bx-sg:hover { border-color: var(--muted); } .bx-sg.cur { border-color: va
   .bx-ls .bx-run { width: 30px; height: 30px; } .bx-ls .bx-run b { font-size: 14px; }
 }
 .lu-job { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13.5px; } .lu-job .base-mark { width: 14px; height: 14px; }
+/* Winning and losing pitchers on a finished card: a long name shortens, the record doesn't. */
+.gd-decs { display: flex; gap: 12px; min-width: 0; } .gd-decs > span { display: flex; gap: 4px; min-width: 0; white-space: nowrap; } .gd-decs .pl-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; } .gd-decs i { font-style: normal; font-variant-numeric: tabular-nums; } .gd-decs .dec { font-size: 12px; margin: 0; }

@@ -94,6 +94,10 @@ try:
         for v in ("0", "1"): pg.keyboard.type(v); pg.keyboard.press("Tab")
         assert not pg.locator("#m-save.waiting").count()
         pg.click(".ed-modal [data-x]"); pg.wait_for_timeout(100)
+        # A finished card names the winning and losing pitchers where the ballpark was.
+        done = pg.locator(".game.final").first
+        assert done.locator(".gd-decs .dec").all_inner_texts() == ["W", "L"] and not done.locator(".ga-where").count()
+        assert pg.locator(".game.upcoming .ga-where").count() and not pg.locator(".game.upcoming .gd-decs").count()
         # manual entry with extra inning
         pg.locator(".game:not(.placeholder)").nth(3).click(); pg.wait_for_selector("dialog[open]")
         pg.click("#m-addinn")

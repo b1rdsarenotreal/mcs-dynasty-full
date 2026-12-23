@@ -1,10 +1,10 @@
 // The full box score: batting and pitching for both teams, the notes under
 // them, and the play-by-play. Shown in the game window (see js/ui.js).
 
-import { BAT, PIT } from './game.js?v=20261222202521';
-import { playerIndex } from './roster.js?v=20261222202521';
-import { ipText } from './stats.js?v=20261222202521';
-import { esc } from './util.js?v=20261222202521';
+import { BAT, PIT } from './game.js?v=20261222203638';
+import { playerIndex } from './roster.js?v=20261222203638';
+import { ipText } from './stats.js?v=20261222203638';
+import { esc } from './util.js?v=20261222203638';
 
 export const playerHref = id => `#/player/${encodeURIComponent(id)}`;
 const POS_TEXT = { P: 'pitcher', C: 'catcher', '1B': 'first base', '2B': 'second base', '3B': 'third base', SS: 'shortstop', LF: 'left field', CF: 'center field', RF: 'right field', DP: 'designated player' };
@@ -40,6 +40,16 @@ function facedNotes(B, nm) {
 
 // A small base: a diamond in a team's color.
 export const baseMark = (fill, edge = fill) => `<svg class="base-mark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 95 50 50 95 5 50Z" fill="${esc(fill)}" stroke="${esc(edge)}" stroke-width="6" stroke-linejoin="round"/></svg>`;
+
+// The winning and losing pitchers in one short line, for a schedule card.
+export function decisionLine(season, g) {
+  const B = g.box, ix = playerIndex(season);
+  if (!B) return '';
+  const one = (i, t) => { const p = i >= 0 ? ix.get(B.ids[i])?.p : null; if (!p) return '';
+    const r = recordThrough(season, g, B.ids[i]);
+    return `<span title="${t === 'W' ? 'Winning' : 'Losing'} pitcher: ${esc(p.name)}"><b class="dec ${t.toLowerCase()}">${t}</b> <a class="pl-link" href="${playerHref(p.id)}">${esc(shortName(p.name))}</a> <i>${r.w}-${r.l}</i></span>`; };
+  return one(B.w, 'W') + one(B.l, 'L');
+}
 
 // The top of the box score: pitchers of record, each team's best bats and how
 // every run scored. `look[side]` = { name, bg, block } (name already escaped).

@@ -129,7 +129,8 @@ inning (`editGame`, `.ed-modal`), and the box score is the schedule card opened
 up (`boxScore`, `.bx-modal`): card, line score, pitchers of record, best bats,
 scoring plays, then both teams' full stats on one scrolling page, **no tabs**.
 `matchup` in `js/ui.js` draws the colored part for both the card and the box
-score. Cards never say "Non-conference". Once a day is final, a base next to
+score. Cards never say "Non-conference"; once final, the winning and losing pitchers
+take the ballpark's place (`decisionLine`). Once a day is final, a base next to
 its heading goes to the next day, or the next week.
 
 ## Lineups and rotations (December 2026)
