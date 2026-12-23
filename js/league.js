@@ -1,19 +1,19 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222160525';
-import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222160525';
-import { simulate, simulateLine } from './lineups.js?v=20261222160525';
-import { ensureRosters, usedNames } from './roster.js?v=20261222160525';
-import { estimateHitsErrors } from './sim.js?v=20261222160525';
-import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, RATING_KEYS } from './offseason.js?v=20261222160525';
-import { awardsOf, settleAwards } from './awards.js?v=20261222160525';
-import { seasonStats } from './stats.js?v=20261222160525';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261222160525';
-import { replayRatings, ensureBase } from './ratings.js?v=20261222160525';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261222160525';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222160525';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222160525';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222161551';
+import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222161551';
+import { simulate, simulateLine } from './lineups.js?v=20261222161551';
+import { ensureRosters, usedNames } from './roster.js?v=20261222161551';
+import { estimateHitsErrors } from './sim.js?v=20261222161551';
+import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, RATING_KEYS } from './offseason.js?v=20261222161551';
+import { awardsOf, settleAwards } from './awards.js?v=20261222161551';
+import { seasonStats } from './stats.js?v=20261222161551';
+import { generatePoll, releaseDuePolls } from './polls.js?v=20261222161551';
+import { replayRatings, ensureBase } from './ratings.js?v=20261222161551';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261222161551';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222161551';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222161551';
 
 export const SCHEMA_VERSION = 4;
 
@@ -258,7 +258,7 @@ export function renameConference(league, from, to) {
   delete league.conferences[from];
   for (const s of Object.values(league.seasons)) {
     for (const t of Object.values(s.teams)) if (t.conference === from) t.conference = to;
-    if (s.settings.confTourney?.[from] != null) { s.settings.confTourney[to] = s.settings.confTourney[from]; delete s.settings.confTourney[from]; }
+    for (const k of ['confTourney', 'confFormat']) if (s.settings[k]?.[from] != null) { s.settings[k][to] = s.settings[k][from]; delete s.settings[k][from]; }
     for (const k of ['regChamps', 'autoBids']) if (s.overrides?.[k]?.[from]) { s.overrides[k][to] = s.overrides[k][from]; delete s.overrides[k][from]; }
     if (s.post?.confT?.[from]) { s.post.confT[to] = { ...s.post.confT[from], conf: to }; delete s.post.confT[from]; }
     for (const f of s.post?.field || []) if (f.conf === from) f.conf = to;
@@ -563,6 +563,8 @@ export function startNextSeason(league) {
   delete league.draft;
   for (const t of Object.values(teams)) { delete t.dev; delete t.given; delete t.units; }
   const season = newSeason(year, teams, prev.settings, prev);
+  // Custom tournament brackets: the builder's latest version.
+  for (const id of Object.keys(season.settings.customBrackets || {})) { const b = (league.brackets || []).find(x => x.id === id); if (b) season.settings.customBrackets[id] = JSON.parse(JSON.stringify(b)); }
   season.rosters = plan.rosters; season.nextPid = 1; season.rosterRev = 1;
   season.coachMoves = moves;
   season.recruiting = {

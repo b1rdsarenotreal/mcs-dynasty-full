@@ -1,14 +1,15 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261222160525';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261222160525';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261222160525';
-import { ovr } from './sim.js?v=20261222160525';
-import { simGames, addGame, weekName } from './league.js?v=20261222160525';
-import { CONF_FORMATS, confFormatName, confKind } from './postseason.js?v=20261222160525';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261222160525';
-import { fmtPct, hashStr } from './util.js?v=20261222160525';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261222160525';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261222161551';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261222161551';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261222161551';
+import { ovr } from './sim.js?v=20261222161551';
+import { simGames, addGame, weekName } from './league.js?v=20261222161551';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261222161551';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261222161551';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261222161551';
+import { fmtPct, hashStr } from './util.js?v=20261222161551';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261222161551';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -230,7 +231,7 @@ export function renderStandings(arg = '') {
   const gbTxt = x => x.gb ? x.gb.toFixed(1).replace('.0', '') : '—';
   const info = c => {
     const st = confStandings(s, c, regRecs, r), n = st.length;
-    const size = Math.min(n, s.settings.confTourney?.[c] ?? defaultConfTourneySize(n));
+    const { size } = customPlan(s, c);
     // Fail-safe check: scheduled conference games should be equal (manual edits can change that).
     const sched = Object.fromEntries(st.map(x => [x.team, 0]));
     for (const g of s.games) if (g.type === 'regular' && g.confGame && g.home in sched && g.away in sched) { sched[g.home]++; sched[g.away]++; }
@@ -241,9 +242,9 @@ export function renderStandings(arg = '') {
   const commish = (c, { st, n, size }) => `<details class="small st-commish"><summary class="muted">Commissioner</summary><div class="row" style="margin-top:8px">
         <label class="field">Regular-season champion <select data-champ="${esc(c)}"><option value="">Automatic (${esc(regSeasonChamps({ ...s, overrides: {} }, c, regRecs, r).join(' & ') || '—')})</option>${teamOptions(s.overrides.regChamps?.[c], { blank: false, list: st.map(x => x.team) })}</select></label>
         <label class="field">Weekend series <select data-weekend="${esc(c)}">${CONF_WEEKENDS.map(([k, l]) => `<option value="${k}" ${(s.settings.confWeekend?.[c] || 'fss') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="field">Tournament format <select data-format="${esc(c)}" ${canSize ? '' : 'disabled'}>${CONF_FORMATS.map(([k, l]) => `<option value="${k}" ${(s.settings.confFormat?.[c] || 'single') === k ? 'selected' : ''}>${l}${k === 'playin' && size < 5 ? ' (top 5 or more; double elimination for now)' : ''}</option>`).join('')}</select></label>
-        <label class="field">Tournament teams <select data-size="${esc(c)}" ${canSize ? '' : 'disabled'}>${[0, ...Array.from({ length: Math.max(0, Math.min(n, 16) - 1) }, (_, i) => i + 2)].map(k => `<option value="${k}" ${k === size ? 'selected' : ''}>${k ? `Top ${k}` : 'No tournament'}</option>`).join('')}</select></label>
-      </div>${canSize ? '' : `<p class="muted">Tournament size and format are locked once the tournaments are set. You can still switch a tournament's format on the Postseason page until its first game.</p>`}</details>`;
+        <label class="field">Tournament format <select data-format="${esc(c)}" ${canSize ? '' : 'disabled'}>${formatOptions(s, c, s.settings.confFormat?.[c] || 'single', size, true)}</select></label>
+        <label class="field">Tournament teams <select data-size="${esc(c)}" ${canSize && !customPlan(s, c).custom ? '' : 'disabled'} title="${customPlan(s, c).custom ? 'Set by the bracket' : ''}">${[0, ...Array.from({ length: Math.max(0, Math.min(n, 16) - 1) }, (_, i) => i + 2)].map(k => `<option value="${k}" ${k === size ? 'selected' : ''}>${k ? `Top ${k}` : 'No tournament'}</option>`).join('')}</select></label>
+      </div><p class="muted">Want something else? <a href="#/brackets">Build a bracket</a> with byes, pools, series or re-seeding.</p>${canSize ? '' : `<p class="muted">Tournament size and format are locked once the tournaments are set. You can still switch a tournament's format on the Postseason page until its first game.</p>`}</details>`;
   const unevenNote = ({ uneven, sched }) => uneven ? `<div class="hint warn small" style="margin-bottom:8px">Conference schedules are uneven: ${Object.entries(sched).sort((a, b) => b[1] - a[1]).map(([t, k]) => `${esc(t)} ${k}`).join(', ')} conference games. This usually means a game was added or removed by hand.</div>` : '';
   const band = (c, I, big) => { const cc = confColor(c), lead = I.st[0];
     return `<div class="st-band" style="--cc:${esc(cc)};color:${esc(readableOn(cc))}"><a href="${confHref(c)}">${confLogo(c, big ? 44 : 34)}</a><h2>${big ? esc(c) : `<a href="#/standings/${encodeURIComponent(c)}">${esc(c)}</a>`}</h2>
@@ -292,7 +293,7 @@ export function renderStandings(arg = '') {
     changed({ progress: false });
     toast(`${c} conference series: ${CONF_WEEKENDS.find(([k]) => k === sel.value)[1].toLowerCase()}.${n ? ` ${n} unplayed series updated.` : ''}`);
   }));
-  $$('[data-format]').forEach(sel => (sel.onchange = () => { s.settings.confFormat ||= {}; s.settings.confFormat[sel.dataset.format] = sel.value; changed({ progress: false }); }));
+  $$('[data-format]').forEach(sel => (sel.onchange = () => { adoptBracket(s, sel.value); s.settings.confFormat ||= {}; s.settings.confFormat[sel.dataset.format] = sel.value; changed({ progress: false }); }));
   $$('[data-size]').forEach(sel => (sel.onchange = () => { s.settings.confTourney ||= {}; s.settings.confTourney[sel.dataset.size] = Number(sel.value); changed({ progress: false }); }));
 }
 
@@ -916,6 +917,43 @@ function renderBracket(root) {
   $$('.ps-sg[data-game]', root).forEach(el => { el.onclick = () => openGame(Number(el.dataset.game)); el.onkeydown = e => { if (e.key === 'Enter') openGame(Number(el.dataset.game)); }; });
 }
 
+// Conference tournament formats: the built-in ones, then the bracket
+// builder's that fit the conference. A season keeps its own copy of a bracket it uses.
+function formatOptions(s, conf, current, size, note = false) {
+  const n = Object.values(s.teams).filter(t => t.conference === conf).length;
+  const lib = (ctx.league.brackets || []).filter(b => b.teams <= n);
+  const own = Object.values(s.settings.customBrackets || {}).filter(b => b.teams <= n && !lib.some(x => x.id === b.id));
+  const opt = (v, l) => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(l)}</option>`;
+  const custom = [...lib, ...own].map(b => opt(`custom:${b.id}`, `${b.name} (${b.teams} teams)`)).join('');
+  return CONF_FORMATS.filter(([k]) => note || k !== 'playin' || size >= 5).map(([k, l]) => opt(k, `${l}${k === 'playin' && size < 5 ? ' (top 5 or more; double elimination for now)' : ''}`)).join('') + (custom ? `<optgroup label="Your brackets">${custom}</optgroup>` : '');
+}
+function adoptBracket(s, value) {
+  if (!isCustomFormat(value)) return null;
+  const id = value.slice(7), b = (ctx.league.brackets || []).find(x => x.id === id) || s.settings.customBrackets?.[id];
+  if (!b) return null;
+  (s.settings.customBrackets ||= {})[id] = JSON.parse(JSON.stringify(b));
+  return b;
+}
+// A custom bracket, day by day: the pools' standings, then each day's games.
+function customBracketView(ev) {
+  const s = S(), seedFn = t => ev.seeds.indexOf(t) + 1 || null;
+  const pools = (ev.pools || []).map(p => {
+    const st = poolStandings(ev, p.key);
+    return `<div class="cb-pool"><div class="cb-head">${esc(p.name)}</div><table class="cb-table"><tbody>${(st?.teams || []).map((r, i) => `<tr><td class="num muted">${i + 1}</td><td>${team(r.team, { size: 18 })}</td><td class="num"><b>${r.w}-${r.l}</b></td><td class="num muted">${r.f}–${r.a}</td></tr>`).join('')}</tbody></table></div>`;
+  }).join('');
+  const cell = node => {
+    const label = node.code || node.label;
+    if (node.gameId) { const g = s.games.find(x => x.id === node.gameId); if (g) return compactCard({ ...g, label }, seedFn); }
+    const [a, b] = nodeTeams(ev, node);
+    if (a === 'BYE' || b === 'BYE') return placeholderCard(label, [a === 'BYE' ? b : a, 'BYE'], seedFn, { faded: true, note: 'Bye' });
+    const state = node.cond ? cbCondState(ev, node) : 'yes';
+    const slot = (t, ref) => t || (refLabel(ev, ref) ? { text: refLabel(ev, ref) } : null);
+    return placeholderCard(label, [slot(a, node.a), slot(b, node.b)], seedFn, { faded: state === 'no', note: node.cond ? (state === 'no' ? 'Not needed' : 'If necessary') : node.pool ? `${(ev.pools || []).find(p => p.key === node.pool)?.name || 'Pool'}` : '' });
+  };
+  const days = CB_DAYS.filter(d => ev.nodes.some(n => n.day === d));
+  return `${pools ? `<div class="cb-pools">${pools}</div>` : ''}<div class="bk-scroll"><div class="cb-days">${days.map(d => `<div class="cb-day"><div class="cb-head">${DAY_NAMES[d]}</div>${ev.nodes.filter(n => n.day === d).sort((x, y) => x.t - y.t).map(n => `<div class="cb-node">${cell(n)}</div>`).join('')}</div>`).join('')}</div></div>`;
+}
+
 function renderConfTourneys(root) {
   const s = S(), p = s.post || {};
   if (s.phase === 'regular') {
@@ -923,10 +961,9 @@ function renderConfTourneys(root) {
     const confs = conferences(s);
     root.innerHTML = `<div class="hint">Conference tournaments are seeded and start automatically when the regular season ends (${left} game${left === 1 ? '' : 's'} left). Tournament sizes can be changed on the Standings page until then. Projected seeds:</div>
       <div class="grid" style="margin-top:14px">${confs.map(c => {
-        const n = Object.values(s.teams).filter(t => t.conference === c).length;
-        const size = Math.min(n, s.settings.confTourney?.[c] ?? defaultConfTourneySize(n));
+        const { size, custom } = customPlan(s, c);
         const seeds = confTourneySeeds(s, c).slice(0, size);
-        return `<div class="card"><div class="row"><a href="${confHref(c)}">${confLogo(c, 26)}</a><h3 style="margin:0">${esc(c)} Tournament</h3><span class="spacer"></span><span class="muted small">${size ? `Top ${size}, ${confFormatName(confKind(s.settings.confFormat?.[c], size)).toLowerCase()}` : 'No tournament: regular-season champion gets the bid'}</span></div>
+        return `<div class="card"><div class="row"><a href="${confHref(c)}">${confLogo(c, 26)}</a><h3 style="margin:0">${esc(c)} Tournament</h3><span class="spacer"></span><span class="muted small">${custom ? `Top ${size}, ${esc(custom.name)}` : size ? `Top ${size}, ${confFormatName(confKind(s.settings.confFormat?.[c], size)).toLowerCase()}` : 'No tournament: regular-season champion gets the bid'}</span></div>
           ${size ? hostPicker(s, c) : ''}
           <ol class="seedlist">${seeds.map(t => `<li>${team(t)}</li>`).join('')}</ol></div>`;
       }).join('')}</div>`;
@@ -935,23 +972,24 @@ function renderConfTourneys(root) {
   }
   const evs = Object.values(p.confT || {});
   const anyOpen = s.games.some(g => g.type === 'conf' && !isFinal(g));
-  root.innerHTML = `${anyOpen ? '<div class="row" style="margin-bottom:12px"><span class="spacer"></span><button class="btn primary" id="ct-sim">🎲 Sim conference tournaments</button></div>' : ''}
+  root.innerHTML = `${anyOpen ? '<div class="row" style="margin-bottom:12px"><a class="btn" href="#/brackets">Bracket builder</a><span class="spacer"></span><button class="btn primary" id="ct-sim">🎲 Sim conference tournaments</button></div>' : ''}
     ${evs.map(ev => {
       const started = ev.nodes.some(n => n.gameId && s.games.find(g => g.id === n.gameId && isFinal(g)));
       return `<div class="card" id="${evAnchor(ev.id)}"><div class="row" style="margin-bottom:10px"><a href="${confHref(ev.conf)}">${confLogo(ev.conf, 28)}</a><h2 style="margin:0">${esc(ev.conf)} Tournament</h2>
         ${ev.champion ? `<span class="badge gold">Champion: ${esc(ev.champion)}</span>` : ''}<span class="spacer"></span>
-        ${started ? `<span class="muted small">${confFormatName(ev.kind)}</span>` : `${ev.size >= 3 ? `<select class="sm-select" data-cformat="${esc(ev.conf)}" aria-label="${esc(ev.conf)} tournament format">${CONF_FORMATS.filter(([k]) => k !== 'playin' || ev.size >= 5).map(([k, l]) => `<option value="${k}" ${ev.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn sm" data-reseed="${esc(ev.conf)}">Edit seeds</button>`}</div>
+        ${started ? `<span class="muted small">${esc(ev.kind === 'custom' ? ev.bracketName : confFormatName(ev.kind))}</span>` : `${ev.size >= 3 || ev.kind === 'custom' ? `<select class="sm-select" data-cformat="${esc(ev.conf)}" aria-label="${esc(ev.conf)} tournament format">${formatOptions(s, ev.conf, ev.kind === 'custom' ? `custom:${ev.bracketId}` : ev.kind, ev.size)}</select>` : ''}<button class="btn sm" data-reseed="${esc(ev.conf)}">Edit seeds</button>`}</div>
         ${hostPicker(s, ev.conf, ev)}
         <div class="small muted" style="margin-bottom:8px">Seeds: ${ev.seeds.map((t, i) => `${i + 1}. ${esc(t)}`).join(' · ')}</div>
-        ${eventBracket(ev, t => ev.seeds.indexOf(t) + 1 || null)}</div>`;
+        ${ev.kind === 'custom' ? customBracketView(ev) : eventBracket(ev, t => ev.seeds.indexOf(t) + 1 || null)}</div>`;
     }).join('')}
     ${!evs.length ? '<div class="empty">No conference tournaments this season.</div>' : ''}`;
   if ($('#ct-sim', root)) $('#ct-sim', root).onclick = () => simAndReport(g => g.type === 'conf', 'in the conference tournaments');
   $$('[data-reseed]', root).forEach(b => (b.onclick = () => editSeeds(b.dataset.reseed)));
   bindHostPickers(root);
   $$('[data-cformat]', root).forEach(sel => (sel.onchange = () => {
+    const b = adoptBracket(s, sel.value);
     try { setConfFormat(s, sel.dataset.cformat, sel.value); } catch (e) { return toast(e.message, true); }
-    changed(); toast(`${sel.dataset.cformat} Tournament is now ${sel.value} elimination.`);
+    changed(); toast(`${sel.dataset.cformat} Tournament: ${b ? b.name : confFormatName(sel.value).toLowerCase()}.`);
   }));
 }
 

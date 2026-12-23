@@ -86,6 +86,20 @@ re-check scoring and win rates against `js/sim.js` too.
 Box rows only ever gain columns at the end; read new ones with `|| 0`, since
 older saved boxes don't have them.
 
+## Bracket builder (December 2026)
+
+From NWCAA Dynasty's bracket editor, at the owner's request. `js/custom-bracket.js`
+is the engine (format, checks, templates; same format as the NWCAA and AAU
+apps), `js/views-brackets.js` the page (`#/brackets`, linked from Conferences,
+Standings → Commissioner and Postseason). The library is `league.brackets`;
+brackets saved by the NWCAA and AAU apps in the same browser (`nwcaa-brackets`,
+`aau-brackets`) can be copied in and are only ever read. A conference plays one
+with `settings.confFormat[conf] = 'custom:<id>'`, from the season's own copy in
+`settings.customBrackets`; the event is `kind: 'custom'`. `customPlan` in
+`js/postseason.js` gives a conference's bracket and size (use it, not
+`confTourney`, for the size). Saving an edit updates conferences whose
+tournament hasn't started; a new season picks up the latest version.
+
 ## Polls
 
 `POLL_DIALS` in `js/polls.js` came from NCAA Softball Dynasty at the owner's
@@ -100,5 +114,5 @@ Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
 
 - `python3 tools/stamp.py`
 - `sh tools/check.sh`
-- `node tests/logic.test.mjs`, `node tests/players.test.mjs` and `node tests/offseason.test.mjs`
-- `python3 tests/ui_test.py` and `python3 tests/players_ui.py`
+- `node tests/logic.test.mjs`, `node tests/players.test.mjs`, `node tests/brackets.test.mjs` and `node tests/offseason.test.mjs`
+- `python3 tests/ui_test.py`, `python3 tests/players_ui.py` and `python3 tests/brackets_ui.py`
