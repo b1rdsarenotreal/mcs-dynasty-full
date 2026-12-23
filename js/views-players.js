@@ -1,17 +1,17 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222223729';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222223729';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261222223729';
-import { movesCard } from './views-offseason.js?v=20261222223729';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261222223729';
-import { BAT, PIT } from './game.js?v=20261222223729';
-import { playerHref, baseMark } from './boxscore.js?v=20261222223729';
-import { isFinal, winnerOf } from './standings.js?v=20261222223729';
-import { styleOf, formOf } from './lineups.js?v=20261222223729';
-import { weekName, coachName } from './league.js?v=20261222223729';
-import { clamp, fmtPct } from './util.js?v=20261222223729';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222233054';
+import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222233054';
+import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261222233054';
+import { movesCard } from './views-offseason.js?v=20261222233054';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261222233054';
+import { BAT, PIT } from './game.js?v=20261222233054';
+import { playerHref, baseMark } from './boxscore.js?v=20261222233054';
+import { isFinal, winnerOf } from './standings.js?v=20261222233054';
+import { styleOf, formOf } from './lineups.js?v=20261222233054';
+import { weekName, coachName } from './league.js?v=20261222233054';
+import { clamp, fmtPct } from './util.js?v=20261222233054';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -64,7 +64,7 @@ export function renderStats() {
   if (!st.games) body = '<div class="empty">Player stats fill in as games are played.</div>';
   else if (ui.tab === 'leaders') {
     const qb = bats.filter(b => qualifiedBat(st, b)), qp = arms.filter(p => qualifiedPit(st, p));
-    const board = (title, list, k, f, dir = -1) => { const l = sorted(list.filter(x => dir > 0 || x[k] > 0), { k, dir }).slice(0, 5); return `<div class="card rec-card"><h3>${title}</h3>${l.length ? `<ol class="rec-list">${l.map(x => { const { p, school } = ix.get(x.id); return `<li><span class="rec-who">${pname(p)}<span class="small muted"> ${esc(teamInfo(school)?.abbr || school)} · ${CLASS[p.cls]} ${posLabel(p)}</span></span><b>${f(x[k])}</b></li>`; }).join('')}</ol>` : '<p class="small muted">No one qualifies yet.</p>'}</div>`; };
+    const board = (title, list, k, f, dir = -1) => { const l = sorted(list.filter(x => dir > 0 || x[k] > 0), { k, dir }).slice(0, 5); return `<div class="card rec-card"><h3>${title}</h3>${l.length ? `<ol class="rec-list">${l.map(x => { const { p, school } = ix.get(x.id); return `<li class="has-logo"><span class="rec-logos"><a href="${teamHref(school)}" title="${esc(school)}">${logoImg(teamInfo(school) || { school }, 26)}</a></span><span class="rec-who">${pname(p)}<span class="small muted"> ${esc(teamInfo(school)?.abbr || school)} · ${CLASS[p.cls]} ${posLabel(p)}</span></span><b>${f(x[k])}</b></li>`; }).join('')}</ol>` : '<p class="small muted">No one qualifies yet.</p>'}</div>`; };
     // Two-way players get credit for both sides.
     const both = {}; for (const x of [...bats, ...arms]) (both[x.id] ||= { id: x.id, war: 0 }).war += x.war;
     body = `<h2>Wins above replacement</h2><div class="rec-grid">${board('WAR, all players', Object.values(both), 'war', f1)}${board('WAR, hitting', bats, 'war', f1)}${board('WAR, pitching', arms, 'war', f1)}</div>

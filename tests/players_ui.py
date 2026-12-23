@@ -43,6 +43,8 @@ try:
         pg.screenshot(path=f"{OUT}/p3-player.png", full_page=True)
         pg.fill("#pl-name", "Test Slugger"); pg.click("#pl-save"); pg.wait_for_timeout(500)
         pg.goto(url + "#/stats"); pg.wait_for_selector(".rec-grid"); pg.screenshot(path=f"{OUT}/p4-leaders.png", full_page=True)
+        assert pg.locator(".rec-list li").count() == pg.locator(".rec-list li.has-logo .rec-logos a").count() > 50, "every leader has his team's logo"
+        pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(150); assert pg.evaluate("document.documentElement.scrollWidth") <= 390; pg.screenshot(path=f"{OUT}/p4-leaders-phone.png", full_page=True); pg.set_viewport_size({"width": 1400, "height": 900})
         pg.click("[data-stab='batting']"); pg.wait_for_selector("#st-table"); pg.click("#st-table [data-sk='hr']")
         hr = pg.evaluate("[...document.querySelectorAll('#st-table tbody tr')].map(r => +r.cells[11].textContent)")
         assert hr == sorted(hr, reverse=True) and hr[0] > 0, hr[:9]
