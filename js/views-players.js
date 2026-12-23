@@ -1,27 +1,28 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222214424';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222214424';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261222214424';
-import { movesCard } from './views-offseason.js?v=20261222214424';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261222214424';
-import { BAT, PIT } from './game.js?v=20261222214424';
-import { playerHref, baseMark } from './boxscore.js?v=20261222214424';
-import { isFinal, winnerOf } from './standings.js?v=20261222214424';
-import { styleOf, formOf } from './lineups.js?v=20261222214424';
-import { weekName, coachName } from './league.js?v=20261222214424';
-import { clamp, fmtPct } from './util.js?v=20261222214424';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261222215719';
+import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261222215719';
+import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261222215719';
+import { movesCard } from './views-offseason.js?v=20261222215719';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261222215719';
+import { BAT, PIT } from './game.js?v=20261222215719';
+import { playerHref, baseMark } from './boxscore.js?v=20261222215719';
+import { isFinal, winnerOf } from './standings.js?v=20261222215719';
+import { styleOf, formOf } from './lineups.js?v=20261222215719';
+import { weekName, coachName } from './league.js?v=20261222215719';
+import { clamp, fmtPct } from './util.js?v=20261222215719';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
 const RLABEL = { con: 'CON', pow: 'POW', eye: 'EYE', spd: 'SPD', fld: 'FLD', stf: 'STF', ctl: 'CTL', mov: 'MOV', sta: 'STA' };
 const RTITLE = { con: 'Contact', pow: 'Power', eye: 'Plate discipline', spd: 'Speed', fld: 'Fielding', stf: 'Stuff (strikeouts)', ctl: 'Control (walks)', mov: 'Movement (hits and home runs)', sta: 'Stamina' };
 
-const f3 = x => fmtPct(x), f2 = x => (Number.isFinite(x) ? x.toFixed(2) : '∞'), n0 = x => x;
+const f3 = x => fmtPct(x), f2 = x => (Number.isFinite(x) ? x.toFixed(2) : '∞'), f1 = x => (x || 0).toFixed(1).replace(/^-0\.0$/, '0.0'), n0 = x => x;
+const WAR = ['war', 'WAR', f1, 'Wins above replacement: how many more games the team won with him than it would with a bench-level player'];
 // [key, label, format, title]
-const BATC = [['g', 'G', n0, 'Games'], ['pa', 'PA', n0, 'Plate appearances'], ['ab', 'AB', n0, 'At-bats'], ['avg', 'AVG', f3, 'Batting average'], ['r', 'R', n0, 'Runs'], ['h', 'H', n0, 'Hits'], ['d', '2B', n0, 'Doubles'], ['t', '3B', n0, 'Triples'], ['hr', 'HR', n0, 'Home runs'], ['rbi', 'RBI', n0, 'Runs batted in'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['sb', 'SB', n0, 'Stolen bases'], ['sh', 'SH', n0, 'Sacrifice bunts'], ['obp', 'OBP', f3, 'On-base percentage'], ['slg', 'SLG', f3, 'Slugging percentage'], ['ops', 'OPS', f3, 'On-base plus slugging'], ['e', 'E', n0, 'Errors']];
-const PITC = [['w', 'W', n0, 'Wins'], ['l', 'L', n0, 'Losses'], ['sv', 'SV', n0, 'Saves'], ['era', 'ERA', f2, 'Earned runs per seven innings'], ['g', 'G', n0, 'Games'], ['gs', 'GS', n0, 'Starts'], ['cg', 'CG', n0, 'Complete games'], ['sho', 'SHO', n0, 'Shutouts'], ['outs', 'IP', ipText, 'Innings'], ['h', 'H', n0, 'Hits allowed'], ['er', 'ER', n0, 'Earned runs'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['hr', 'HR', n0, 'Home runs allowed'], ['whip', 'WHIP', f2, 'Walks and hits per inning'], ['k7', 'K/7', f2, 'Strikeouts per seven innings'], ['baa', 'BAA', f3, 'Opponents batting average']];
+const BATC = [['g', 'G', n0, 'Games'], ['pa', 'PA', n0, 'Plate appearances'], ['ab', 'AB', n0, 'At-bats'], ['avg', 'AVG', f3, 'Batting average'], ['r', 'R', n0, 'Runs'], ['h', 'H', n0, 'Hits'], ['d', '2B', n0, 'Doubles'], ['t', '3B', n0, 'Triples'], ['hr', 'HR', n0, 'Home runs'], ['rbi', 'RBI', n0, 'Runs batted in'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['sb', 'SB', n0, 'Stolen bases'], ['sh', 'SH', n0, 'Sacrifice bunts'], ['obp', 'OBP', f3, 'On-base percentage'], ['slg', 'SLG', f3, 'Slugging percentage'], ['ops', 'OPS', f3, 'On-base plus slugging'], WAR, ['e', 'E', n0, 'Errors']];
+const PITC = [['w', 'W', n0, 'Wins'], ['l', 'L', n0, 'Losses'], ['sv', 'SV', n0, 'Saves'], ['era', 'ERA', f2, 'Earned runs per seven innings'], ['g', 'G', n0, 'Games'], ['gs', 'GS', n0, 'Starts'], ['cg', 'CG', n0, 'Complete games'], ['sho', 'SHO', n0, 'Shutouts'], ['outs', 'IP', ipText, 'Innings'], ['h', 'H', n0, 'Hits allowed'], ['er', 'ER', n0, 'Earned runs'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['hr', 'HR', n0, 'Home runs allowed'], ['whip', 'WHIP', f2, 'Walks and hits per inning'], ['k7', 'K/7', f2, 'Strikeouts per seven innings'], ['baa', 'BAA', f3, 'Opponents batting average'], WAR];
 const LOW = new Set(['era', 'whip', 'baa', 'bb7']);
 
 const head = (st, cols) => cols.map(([k, l, , t]) => `<th class="num sortable ${st.k === k ? 'sorted' : ''}" data-sk="${k}" title="${esc(t)}" tabindex="0">${l}${st.k === k ? (st.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
@@ -64,9 +65,12 @@ export function renderStats() {
   else if (ui.tab === 'leaders') {
     const qb = bats.filter(b => qualifiedBat(st, b)), qp = arms.filter(p => qualifiedPit(st, p));
     const board = (title, list, k, f, dir = -1) => { const l = sorted(list.filter(x => dir > 0 || x[k] > 0), { k, dir }).slice(0, 5); return `<div class="card rec-card"><h3>${title}</h3>${l.length ? `<ol class="rec-list">${l.map(x => { const { p, school } = ix.get(x.id); return `<li><span class="rec-who">${pname(p)}<span class="small muted"> ${esc(teamInfo(school)?.abbr || school)} · ${CLASS[p.cls]} ${posLabel(p)}</span></span><b>${f(x[k])}</b></li>`; }).join('')}</ol>` : '<p class="small muted">No one qualifies yet.</p>'}</div>`; };
-    body = `<h2>Batting</h2><div class="rec-grid">${board('Batting average', qb, 'avg', f3)}${board('Home runs', bats, 'hr', n0)}${board('Runs batted in', bats, 'rbi', n0)}${board('Hits', bats, 'h', n0)}${board('Runs', bats, 'r', n0)}${board('Stolen bases', bats, 'sb', n0)}${board('On-base percentage', qb, 'obp', f3)}${board('Slugging', qb, 'slg', f3)}</div>
+    // Two-way players get credit for both sides.
+    const both = {}; for (const x of [...bats, ...arms]) (both[x.id] ||= { id: x.id, war: 0 }).war += x.war;
+    body = `<h2>Wins above replacement</h2><div class="rec-grid">${board('WAR, all players', Object.values(both), 'war', f1)}${board('WAR, hitting', bats, 'war', f1)}${board('WAR, pitching', arms, 'war', f1)}</div>
+      <h2 style="margin-top:22px">Batting</h2><div class="rec-grid">${board('Batting average', qb, 'avg', f3)}${board('Home runs', bats, 'hr', n0)}${board('Runs batted in', bats, 'rbi', n0)}${board('Hits', bats, 'h', n0)}${board('Runs', bats, 'r', n0)}${board('Stolen bases', bats, 'sb', n0)}${board('On-base percentage', qb, 'obp', f3)}${board('Slugging', qb, 'slg', f3)}</div>
       <h2 style="margin-top:22px">Pitching</h2><div class="rec-grid">${board('ERA', qp, 'era', f2, 1)}${board('Wins', arms, 'w', n0)}${board('Strikeouts', arms, 'k', n0)}${board('Shutouts', arms, 'sho', n0)}${board('Saves', arms, 'sv', n0)}${board('Innings', arms, 'outs', ipText)}${board('WHIP', qp, 'whip', f2, 1)}${board('Opponents average', qp, 'baa', f3, 1)}</div>
-      <p class="small muted">Averages need two plate appearances per team game; ERA, WHIP and opponents average need two thirds of an inning per team game. ERA is per seven innings.</p>`;
+      <p class="small muted">Averages need two plate appearances per team game; ERA, WHIP and opponents average need two thirds of an inning per team game. ERA is per seven innings. WAR (wins above replacement) is how many more games a team wins with a player than with a bench-level one, from his hitting or pitching, his position and glove, who he played and how much he played.</p>`;
   } else if (ui.tab === 'batting' || ui.tab === 'pitching') {
     const B = ui.tab === 'batting', cs = B ? BATC : PITC, o = B ? ui.bat : ui.pit, list = sorted((B ? bats : arms).filter(x => ui.all || (B ? qualifiedBat(st, x) : qualifiedPit(st, x))), o);
     body = `<div class="card"><div class="table-wrap"><table class="stat-table" id="st-table"><thead><tr><th class="num">#</th><th>Player</th><th>Team</th>${head(o, cs)}</tr></thead><tbody>${list.slice(0, ui.show).map((x, i) => `<tr><td class="num muted">${i + 1}</td>${who(x.id)}${cells(o, cs, x)}</tr>`).join('')}</tbody></table></div>
@@ -147,6 +151,7 @@ export function renderPlayer(id) {
   if (!has.length) { app.innerHTML = '<div class="empty">That player isn\'t in this dynasty. <a href="#/stats">Player stats</a></div>'; return; }
   const y = has.includes(L.viewYear) ? L.viewYear : has[has.length - 1], s = L.seasons[y], { p: raw, school, ros } = playerIndex(s).get(id), t = s.teams[school] || teamInfo(school), p = current(raw, ros, s.teams[school]);
   const per = has.map(yr => { const se = L.seasons[yr], st = se === S() ? stats() : seasonStats(se), e = playerIndex(se).get(id); return { yr, school: e.school, cls: e.p.cls, bat: st.bat[id], pit: st.pit[id] }; });
+  const wars = per.filter(x => x.bat?.pa || x.pit?.bf).map(x => ({ yr: x.yr, n: (x.bat?.war || 0) + (x.pit?.war || 0) }));
   const keys = [...(p.con !== undefined ? [...BAT_KEYS, 'spd'] : []), 'fld', ...(p.stf !== undefined ? [...ARM_KEYS, 'sta'] : [])];
   const table = (kind, cols) => { const l = per.filter(x => (kind === 'bat' ? x.bat?.pa : x.pit?.bf)); return l.length ? `<div class="card" style="margin-top:16px"><h2>${kind === 'bat' ? 'Batting' : 'Pitching'}</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th>${cols.map(([, l2, , ti]) => `<th class="num" title="${esc(ti)}">${l2}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr><td>${x.yr}</td><td>${team(x.school, { rank: false, size: 16 })}</td><td>${CLASS[x.cls]}</td>${cells({}, cols, x[kind])}</tr>`).join('')}<tr class="tot"><td>Total</td><td>${l.length} season${l.length === 1 ? '' : 's'}</td><td></td>${cells({}, cols, totalLine(kind, l.map(x => x[kind])))}</tr></tbody></table></div></div>` : ''; };
   const log = s.games.filter(g => isFinal(g) && g.box && (g.home === school || g.away === school)).map(g => [g, gameLine(g, id)]).filter(([, x]) => x).sort(([a], [b]) => b.week - a.week || b.order - a.order || b.id - a.id);
@@ -156,7 +161,7 @@ export function renderPlayer(id) {
       <div style="flex:1;min-width:200px"><div class="team-hero-name"><span class="team-hero-rank">#${p.num}</span> ${esc(p.name)}</div>
       <div class="team-hero-sub">${posLabel(p)}${p.alt?.length ? ` (also ${p.alt.join(', ')})` : ''} · ${CLASS[p.cls]} · Bats ${p.bats}, throws ${p.throws} · <a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}${p.from ? ` · Transfer from ${esc(p.from)}` : ''}</div>${p.home || p.stars ? `<div class="team-hero-sub">${p.home ? esc(p.home) : ''}${p.stars > 1 ? `${p.home ? ' · ' : ''}${'★'.repeat(p.stars)} recruit${p.nat ? `, No. ${p.nat} in his class` : ''}` : p.stars === 1 ? ' · Walk-on' : ''}</div>` : ''}${heroAwards(id, has)}</div>
       <a class="btn" href="${teamHref(school)}" id="pl-team">Team roster</a></div>
-    <div class="kpis kpis-sm"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${RTITLE[k].replace(/ \(.*/, '')}</div></div>`).join('')}</div>
+    <div class="kpis kpis-sm"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${wars.length ? `<div class="kpi" title="${esc(WAR[3])}. Hitting and pitching together."><div class="v">${f1(wars.find(x => x.yr === y)?.n)}</div><div class="l">${y} WAR</div></div>${wars.length > 1 ? `<div class="kpi"><div class="v">${f1(wars.reduce((n, x) => n + x.n, 0))}</div><div class="l">Career WAR</div></div>` : ''}` : ''}${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${RTITLE[k].replace(/ \(.*/, '')}</div></div>`).join('')}</div>
     ${playerAwardsCard(id, has)}
     ${table('bat', BATC)}${table('pit', PITC)}
     ${has.length > 1 ? `<div class="card" style="margin-top:16px"><h2>Development</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th><th class="num">OVR</th>${keys.map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>${has.map((yr, i) => { const e = playerIndex(L.seasons[yr]).get(id), q = current(e.p, e.ros, L.seasons[yr].teams[e.school]); const pr = i ? (x => overall(current(x.p, x.ros, L.seasons[has[i - 1]].teams[x.school])))(playerIndex(L.seasons[has[i - 1]]).get(id)) : null, dl = pr === null ? 0 : overall(q) - pr; return `<tr><td>${yr}</td><td>${team(e.school, { rank: false, size: 16 })}</td><td>${CLASS[e.p.cls]}</td><td class="num"><b>${overall(q)}</b>${dl ? ` <span class="${dl > 0 ? 'good' : 'bad'} small">${dl > 0 ? '+' : ''}${dl}</span>` : ''}</td>${keys.map(k => `<td class="num">${q[k] ?? ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>` : ''}

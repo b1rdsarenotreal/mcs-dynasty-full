@@ -4,7 +4,9 @@
 //
 // Each player gets a value in runs from his box scores: what he produced above
 // an average player, plus credit for the strength of the pitching (or hitting)
-// he faced, plus a little for playing time and for his team winning.
+// he faced, plus a little for playing time and for his team winning. His WAR
+// (js/stats.js) then counts for about a third of the case, so his position,
+// glove and strikeouts matter too, but it never decides an award by itself.
 // Conference awards use the regular season and conference tournaments and are
 // final when those tournaments end; national awards use every game and are
 // final when there's a champion.
@@ -18,13 +20,18 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261222214424';
-import { playerIndex } from './roster.js?v=20261222214424';
-import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222214424';
-import { records, isFinal, isIndependent } from './standings.js?v=20261222214424';
-import { hashStr } from './util.js?v=20261222214424';
+import { BAT, PIT } from './game.js?v=20261222215719';
+import { playerIndex } from './roster.js?v=20261222215719';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261222215719';
+import { records, isFinal, isIndependent } from './standings.js?v=20261222215719';
+import { hashStr } from './util.js?v=20261222215719';
 
-const VERSION = 2;
+// Raise this when the formula changes. Finished seasons keep their winners
+// unless they were picked before version REPICK: the owner asked for every award
+// already given to be picked again when WAR came in.
+const VERSION = 3, REPICK = 3;
+// How much of a player's case is his WAR.
+const WAR_SHARE = 0.35;
 // The games conference awards count.
 export const confGames = g => g.type === 'regular' || g.type === 'conf';
 // Runs a plate appearance is worth per point of the opponent's rating.
@@ -50,7 +57,7 @@ export function playerValues(season, filter = null) {
       for (const x of B[k].pit) { const id = B.ids[x[0]]; facedPit[id] = (facedPit[id] || 0) + x[PIT.BF] * (opp.off - off) * OPP; }
     }
   }
-  const lw = b => 0.47 * (b.h - b.d - b.t - b.hr) + 0.78 * b.d + 1.07 * b.t + 1.4 * b.hr + 0.32 * (b.bb + b.hbp) + 0.18 * b.sb - 0.4 * b.cs - 0.12 * b.e;
+  const lw = b => swingRuns(b) - 0.12 * b.e;
   const all = Object.values(st.teams), sum = (o, k) => all.reduce((n, t) => n + t[o][k], 0);
   const paAll = sum('bat', 'pa') || 1, lwAll = all.reduce((n, t) => n + lw(t.bat), 0) / paAll, bfAll = sum('pit', 'bf') || 1, erAll = sum('pit', 'er') / bfAll, kAll = sum('pit', 'k') / bfAll;
   const out = {}, get = (id, school) => (out[id] ||= { id, school, cls: ix.get(id)?.p.cls, bat: 0, pit: 0, sched: 0, okBat: false, okPit: false, pos: null });
@@ -65,6 +72,9 @@ export function playerValues(season, filter = null) {
     const x = get(p.id, p.school); x.pit = erAll * p.bf - p.er + 0.06 * (p.k - kAll * p.bf) + (facedPit[p.id] || 0) + p.bf * 0.02; x.sched += facedPit[p.id] || 0; x.okPit = qualifiedPit(st, p); x.okArm = x.okPit && p.l <= p.w;
   }
   for (const x of Object.values(out)) { const w = team(x.school); if (x.okBat) x.bat += 8 * w; if (x.okPit) x.pit += 12 * w; }
+  // WAR in runs, blended in.
+  const blend = (v, war) => v * (1 - WAR_SHARE) + war * (st.perWin || 9) * WAR_SHARE;
+  for (const x of Object.values(out)) { if (st.bat[x.id]?.pa) x.bat = blend(x.bat, st.bat[x.id].war); if (st.pit[x.id]?.bf) x.pit = blend(x.pit, st.pit[x.id].war); }
   return { players: Object.values(out), stats: st };
 }
 
@@ -105,24 +115,16 @@ function freshTeam(list, scale, top) {
   }
   return out;
 }
-// Adds the all-freshman teams to conference awards that don't have them yet:
-// new ones, and ones given out before these teams existed (nothing else moves).
-function addFreshTeams(season, conf, reg = null) {
-  const todo = Object.entries(conf).filter(([, g]) => !g.freshmen);
-  if (!todo.length) return;
-  reg ||= playerValues(season, confGames).players;
-  const scale = scaleOf(reg);
-  for (const [c, g] of todo) g.freshmen = freshTeam(reg.filter(x => season.teams[x.school]?.conference === c), scale, g.freshman?.id);
-}
-
-function group(list, scale, { teams, pitchers }) {
+function group(list, scale, { teams, pitchers }, fresh = false) {
   const bats = list.filter(x => x.okBat), arms = list.filter(x => x.okArm), fr = list.filter(x => x.cls === 1 && (x.okBat || x.okArm));
   // Hitters and pitchers are put on one scale, so either can be the top freshman.
   const used = new Set();
-  return {
+  const out = {
     player: pick(best(bats, x => hitter(x, scale))), pitcher: pick(best(arms, x => x.pit)), freshman: pick(best(fr, x => share(x, scale, x.okArm))),
     teams: Array.from({ length: teams }, () => chooseTeam(list, SLOTS(pitchers), used, scale)),
   };
+  if (fresh) out.freshmen = freshTeam(list, scale, out.freshman?.id);
+  return out;
 }
 const topAverage = (l, f) => { const v = l.map(f).sort((a, b) => b - a).slice(0, 10); return Math.max(1, v.reduce((a, b) => a + b, 0) / (v.length || 1)); };
 
@@ -130,25 +132,8 @@ function compute(season, keepConf = null) {
   const nat = playerValues(season).players, reg = keepConf ? [] : playerValues(season, confGames).players;
   const size = {}; for (const t of Object.values(season.teams)) size[t.conference] = (size[t.conference] || 0) + 1;
   const conf = keepConf || {}, rs = keepConf ? null : scaleOf(reg);
-  if (!keepConf) for (const c of Object.keys(size)) if (!isIndependent(c) && size[c] >= 4) conf[c] = group(reg.filter(x => season.teams[x.school]?.conference === c), rs, { teams: 2, pitchers: 2 });
-  addFreshTeams(season, conf, keepConf ? null : reg);
-  return { noLosers: true, nat: { ...group(nat, scaleOf(nat), { teams: 3, pitchers: 3 }), freshmen: chooseTeam(nat.filter(x => x.cls === 1), SLOTS(3), new Set(), scaleOf(nat)) }, conf };
-}
-
-// Awards picked before the losing-record rule: only a set that breaks it is
-// picked again; every other winner stays.
-function dropLosers(season, had) {
-  if (!had || had.noLosers) return;
-  const all = playerValues(season).players, reg = playerValues(season, confGames).players;
-  const breaks = (g, list, fresh) => {
-    const by = new Map(list.map(x => [x.id, x])), scale = scaleOf(list), bad = id => { const x = by.get(id); return x?.okPit && !x.okArm; };
-    const f = by.get(g.freshman?.id);
-    return bad(g.pitcher?.id) || [...g.teams, fresh || []].some(t => t.some(w => w.pos === 'P' && bad(w.id))) || (f && bad(f.id) && !(f.okBat && f.bat / scale.bat >= f.pit / scale.pit));
-  };
-  const conf = {}; let redo = null;
-  for (const [c, g] of Object.entries(had.conf || {})) conf[c] = breaks(g, reg) ? (redo ||= compute(season)).conf[c] || g : g;
-  if (had.nat && breaks(had.nat, all, had.nat.freshmen)) had.nat = (redo || compute(season)).nat;
-  had.conf = conf; had.noLosers = true;
+  if (!keepConf) for (const c of Object.keys(size)) if (!isIndependent(c) && size[c] >= 4) conf[c] = group(reg.filter(x => season.teams[x.school]?.conference === c), rs, { teams: 2, pitchers: 2 }, true);
+  return { nat: { ...group(nat, scaleOf(nat), { teams: 3, pitchers: 3 }), freshmen: chooseTeam(nat.filter(x => x.cls === 1), SLOTS(3), new Set(), scaleOf(nat)) }, conf };
 }
 
 // Conference awards are settled once every conference tournament is over,
@@ -164,9 +149,8 @@ export function awardsOf(season) {
   if (!n) return null;
   const who = hashStr(Object.values(season.teams).map(t => `${t.school}:${t.conference}`).sort().join('|'));
   const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards;
-  dropLosers(season, had);
-  // A finished season keeps its winners, even ones picked under older rules.
-  if (had && (had.sig === sig || (natFinal(season) && had.sig.slice(had.sig.indexOf('|') + 1) === body))) { addFreshTeams(season, had.conf || {}); return had; }
+  // A finished season keeps its winners if the formula changes later on.
+  if (had && (had.sig === sig || (natFinal(season) && parseInt(had.sig) >= REPICK && had.sig.slice(had.sig.indexOf('|') + 1) === body))) return had;
   // Settled conference awards stay settled while the NCAA tournament goes on
   // (it moves the ratings that strength of schedule uses), unless one of the
   // games they count is changed.

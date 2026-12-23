@@ -1,11 +1,11 @@
 // Player and team statistics, added up from every game's box score.
 
-import { BAT, PIT } from './game.js?v=20261222214424';
-import { playerIndex } from './roster.js?v=20261222214424';
-import { isFinal } from './standings.js?v=20261222214424';
+import { BAT, PIT } from './game.js?v=20261222215719';
+import { playerIndex } from './roster.js?v=20261222215719';
+import { isFinal } from './standings.js?v=20261222215719';
 
-const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, sh: 0, e: 0 });
-const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0, np: 0, wp: 0 });
+const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, sh: 0, e: 0, war: 0 });
+const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0, np: 0, wp: 0, war: 0 });
 const BK = [['ab', BAT.AB], ['r', BAT.R], ['h', BAT.H], ['rbi', BAT.RBI], ['bb', BAT.BB], ['k', BAT.K], ['d', BAT.D], ['t', BAT.T], ['hr', BAT.HR], ['sb', BAT.SB], ['cs', BAT.CS], ['hbp', BAT.HBP], ['sf', BAT.SF], ['gdp', BAT.GDP], ['sh', BAT.SH]];
 const PK = [['bf', PIT.BF], ['outs', PIT.OUTS], ['h', PIT.H], ['r', PIT.R], ['er', PIT.ER], ['bb', PIT.BB], ['k', PIT.K], ['hr', PIT.HR], ['hbp', PIT.HBP], ['np', PIT.NP], ['wp', PIT.WP]];
 
@@ -69,7 +69,66 @@ export function seasonStats(season, filter = null) {
   }
   Object.values(bat).forEach(rates); Object.values(pit).forEach(pitchRates);
   for (const T of Object.values(teams)) { rates(T.bat); pitchRates(T.pit); }
-  return { bat, pit, teams, games };
+  const st = { bat, pit, teams, games };
+  addWar(season, st, filter);
+  return st;
+}
+
+// ---------- WAR ----------
+// Wins above replacement: how many more games a team wins with this player than
+// with the kind any program could find on its bench. It is worked out in runs
+// and turned into wins, as in the pros:
+//   hitters   what each time up was worth against an average hitter, steals,
+//             errors against others at his position, and how hard the position is
+//   pitchers  runs he saved against an average pitcher, half from what scored
+//             and half from what he controls (strikeouts, walks, homers)
+// Both are adjusted for the opponents faced and get credit for playing time.
+// A team of replacement players would win 29.4% of its games, so there are
+// always about 0.2 WAR to go around for every game a team plays.
+const REPLACEMENT = 0.294, BAT_SHARE = 0.57;
+// Runs per plate appearance for each point of the opponent's rating.
+const OPPONENT = 0.0037;
+// Runs a season of 162 games at each position is worth.
+const POSITION = { C: 12.5, SS: 7.5, CF: 2.5, '2B': 2.5, '3B': 2.5, LF: -7.5, RF: -7.5, '1B': -12.5, DP: -17.5, P: -17.5 };
+export const swingRuns = b => 0.47 * (b.h - b.d - b.t - b.hr) + 0.78 * b.d + 1.07 * b.t + 1.4 * b.hr + 0.32 * (b.bb + b.hbp) + 0.18 * b.sb - 0.4 * b.cs;
+
+function addWar(season, st, filter) {
+  const all = Object.values(st.teams), G = all.reduce((n, t) => n + t.g, 0);
+  if (!G) return;
+  const sum = (o, k) => all.reduce((n, t) => n + t[o][k], 0), T = Object.values(season.teams), avg = k => T.reduce((n, t) => n + t[k], 0) / (T.length || 1), off = avg('off'), arm = avg('pit');
+  // Runs a win costs in this league, from how much teams score.
+  const perWin = Math.max(4, (4 * sum('bat', 'r')) / G / 1.83);
+  const faced = {}, spot = {}, starts = {}, errs = {};
+  const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+  for (const g of season.games) {
+    const B = g.box; if (!B || !isFinal(g) || (filter && !filter(g))) continue;
+    for (const k of ['away', 'home']) {
+      const opp = season.teams[k === 'home' ? g.away : g.home], at = {};
+      for (const x of B[k].bat) {
+        const id = B.ids[x[0]], pos = x[BAT.POS].split('/')[0];
+        if (opp) add(faced, id, (x[BAT.AB] + x[BAT.BB] + x[BAT.HBP] + x[BAT.SF]) * (opp.pit - arm) * OPPONENT);
+        at[x[0]] = pos;
+        if (!x[BAT.IN] && pos in POSITION) { add((spot[id] ||= {}), pos, 1); add(starts, pos, 1); }
+      }
+      if (opp) for (const x of B[k].pit) add(faced, `p${B.ids[x[0]]}`, x[PIT.BF] * (opp.off - off) * OPPONENT);
+      for (const [i, n] of B[k].err) if (starts[at[i]] !== undefined || at[i] in POSITION) { add(errs, at[i], n); add((spot[B.ids[i]] ||= {}), `e${at[i]}`, n); }
+    }
+  }
+  const started = Object.values(starts).reduce((a, b) => a + b, 0) || 1, usual = Object.entries(starts).reduce((n, [p, k]) => n + k * POSITION[p], 0) / started;
+  const paAll = sum('bat', 'pa') || 1, swing = all.reduce((n, t) => n + swingRuns(t.bat), 0) / paAll;
+  const spare = (0.5 - REPLACEMENT) * G * perWin, perPa = (spare * BAT_SHARE) / paAll;
+  for (const b of Object.values(st.bat)) {
+    let field = 0;
+    for (const [k, n] of Object.entries(spot[b.id] || {})) field += k in POSITION ? (n * (POSITION[k] - usual)) / 162 + 0.45 * n * ((errs[k] || 0) / (starts[k] || 1)) : -0.45 * n;
+    b.war = (swingRuns(b) - swing * b.pa + (faced[b.id] || 0) + field + perPa * b.pa) / perWin;
+    if (st.teams[b.school]) st.teams[b.school].bat.war += b.war;
+  }
+  const outs = sum('pit', 'outs') || 1, own = p => (13 * p.hr + 3 * (p.bb + p.hbp) - 2 * p.k) / 9, er = sum('pit', 'er') / outs, level = er - all.reduce((n, t) => n + own(t.pit), 0) / outs, perOut = (spare * (1 - BAT_SHARE)) / outs;
+  for (const p of Object.values(st.pit)) {
+    p.war = (er * p.outs - 0.5 * p.er - 0.5 * (own(p) + level * p.outs) + (faced[`p${p.id}`] || 0) + perOut * p.outs) / perWin;
+    if (st.teams[p.school]) st.teams[p.school].pit.war += p.war;
+  }
+  st.perWin = perWin;
 }
 
 // Enough playing time to lead the league in a rate stat: two plate

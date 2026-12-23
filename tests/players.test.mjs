@@ -122,6 +122,19 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
   const lv = JSON.stringify(rosterLevels(ros)); formOf(s, 'Texas'); assert.equal(JSON.stringify(rosterLevels(ros)), lv, 'form never touches team ratings');
 }
 
+// WAR: adds up to the wins teams have above a replacement team's, and follows
+// who really won.
+{
+  const T = Object.entries(st.teams).map(([t, v]) => { const l = s.games.filter(x => x.box && (x.home === t || x.away === t)), w = l.filter(x => (x.homeR > x.awayR) === (x.home === t)).length; return [v.bat.war + v.pit.war, w - 0.294 * l.length]; });
+  const mean = i => T.reduce((n, x) => n + x[i], 0) / T.length, a = mean(0), b = mean(1), cov = (i, j) => T.reduce((n, x) => n + (x[i] - mean(i)) * (x[j] - mean(j)), 0);
+  assert.ok(Math.abs(a - b) < 1, `team WAR ${a.toFixed(1)}, wins above replacement ${b.toFixed(1)}`);
+  assert.ok(cov(0, 1) / Math.sqrt(cov(0, 0) * cov(1, 1)) > 0.8, 'better teams have more WAR');
+  const own = Object.values(st.bat).filter(x => x.school === 'Texas').reduce((n, x) => n + x.war, 0);
+  assert.ok(Math.abs(own - st.teams.Texas.bat.war) < 1e-6, 'players add up to the team');
+  assert.ok([...Object.values(st.bat), ...Object.values(st.pit)].every(x => Number.isFinite(x.war)));
+  const top = Math.max(...Object.values(st.bat).map(x => x.war)); assert.ok(top > 2 && top < 8, `best hitter: ${top.toFixed(1)} WAR`);
+}
+
 // Awards: from the numbers, final when the games are, one set per conference.
 {
   const { awardsOf, playerValues, playerAwards, schoolAwards } = await import('../js/awards.js');
@@ -135,16 +148,12 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
   assert.ok(poy.ops > avgs[Math.floor(avgs.length * 0.15)], `the player of the year can hit: ${poy.ops.toFixed(3)} OPS`);
   assert.equal(Object.keys(a.conf).length, 6);
   for (const [c, g] of Object.entries(a.conf)) for (const w of [g.player, g.pitcher, g.freshman, ...g.teams.flat()]) if (w) assert.equal(s.teams[ix.get(w.id).school].conference, c);
-  // Every conference has an all-freshman team, led by its Freshman of the Year;
-  // awards from before those teams existed gain one and change nothing else.
+  // Every conference has an all-freshman team, led by its Freshman of the Year.
   for (const [c, g] of Object.entries(a.conf)) {
     assert.ok(g.freshmen.length >= 4 && g.freshmen.length <= 12, `${c}: ${g.freshmen.length} freshmen`); assert.equal(g.freshmen[0].id, g.freshman.id); assert.ok(g.freshmen.filter(x => x.pos === 'P').length <= 4);
     for (const w of g.freshmen) { assert.equal(ix.get(w.id).p.cls, 1); assert.equal(s.teams[ix.get(w.id).school].conference, c); }
     assert.ok(playerAwards(s, g.freshman.id).some(x => x.text === `${c} All-Freshman team` && x.kind === 'freshteam' && x.conf === c));
   }
-  { const old = structuredClone(s.awards), rest = o => JSON.stringify(o, (k, v) => (k === 'freshmen' ? undefined : v)), was = rest(old);
-    for (const g of Object.values(old.conf)) delete g.freshmen;
-    s.awards = old; const now = awardsOf(s); assert.equal(rest(now), was); assert.ok(Object.values(now.conf).every(g => g.freshmen.length >= 4)); }
   // No pitcher with a losing record wins anything but a conference all-freshman spot.
   {
     const { confGames } = await import('../js/awards.js'), reg = seasonStats(s, confGames);
@@ -155,11 +164,15 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
       if (g.freshman && ix.get(g.freshman.id).p.con === undefined) assert.ok(ok(g.freshman.id));
     } };
     clean(a);
-    // Awards from before the rule: the set that breaks it is picked again, the rest stay.
-    const loser = Object.values(reg.pit).filter(p => p.l > p.w && reg.teams[p.school] && p.outs >= 2 * reg.teams[p.school].g).sort((p, q) => q.outs - p.outs)[0], c = s.teams[loser.school].conference;
-    const was = s.awards, old = structuredClone(was); delete old.noLosers; old.conf[c].pitcher = { id: loser.id };
-    s.awards = old; const now = awardsOf(s); clean(now); assert.notEqual(now.conf[c].pitcher.id, loser.id); assert.deepEqual(now.nat, was.nat);
-    for (const k of Object.keys(a.conf)) if (k !== c) assert.deepEqual(now.conf[k], was.conf[k]);
+  }
+  // Awards from before WAR are picked again, even in a finished season. Ones
+  // picked since then stay put if the formula changes later.
+  {
+    const was = structuredClone(a), c = Object.keys(a.conf)[0], wrong = v => { const o = structuredClone(was); o.sig = o.sig.replace(/^\d+/, v); o.settled = o.settled.replace(/^\d+/, v); o.nat.player = { ...o.nat.teams[2][4] }; o.conf[c].pitcher = null; delete o.conf[c].freshmen; return o; };
+    assert.equal(s.phase, 'complete');
+    s.awards = wrong(2); const now = awardsOf(s); assert.deepEqual(now.nat, was.nat, 'old awards are redone'); assert.ok(now.conf[c].pitcher && now.conf[c].freshmen);
+    s.awards = wrong(99); assert.equal(awardsOf(s).nat.player.id, was.nat.teams[2][4].id, 'later ones are kept');
+    s.awards = a;
   }
   // Same line against better opponents is worth more.
   const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');

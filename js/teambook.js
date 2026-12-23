@@ -2,10 +2,10 @@
 // category, from the box scores of every season played, for one program
 // (teamBook) or the whole dynasty (leagueBook).
 
-import { seasonStats, rates, pitchRates } from './stats.js?v=20261222214424';
-import { BAT, PIT } from './game.js?v=20261222214424';
-import { isFinal } from './standings.js?v=20261222214424';
-import { playerIndex } from './roster.js?v=20261222214424';
+import { seasonStats, rates, pitchRates } from './stats.js?v=20261222215719';
+import { BAT, PIT } from './game.js?v=20261222215719';
+import { isFinal } from './standings.js?v=20261222215719';
+import { playerIndex } from './roster.js?v=20261222215719';
 
 // Season stats kept until one of the season's games changes.
 const kept = new WeakMap();
@@ -22,8 +22,8 @@ export function savedStats(season) {
 export const SEASON_MIN = { pa: 100, outs: 180 }, CAREER_MIN = { pa: 200, outs: 300 };
 
 // [key, name, how it's shown, 1 when low is good, needs playing time]
-export const BAT_BOOK = [['avg', 'Batting average', 'avg', 0, 1], ['hr', 'Home runs'], ['rbi', 'Runs batted in'], ['h', 'Hits'], ['r', 'Runs'], ['d', 'Doubles'], ['t', 'Triples'], ['tb', 'Total bases'], ['bb', 'Walks'], ['sb', 'Stolen bases'], ['obp', 'On-base percentage', 'avg', 0, 1], ['slg', 'Slugging percentage', 'avg', 0, 1], ['ops', 'OPS', 'avg', 0, 1], ['g', 'Games played']];
-export const PIT_BOOK = [['era', 'ERA', 'two', 1, 1], ['w', 'Wins'], ['k', 'Strikeouts'], ['outs', 'Innings', 'ip'], ['sho', 'Shutouts'], ['cg', 'Complete games'], ['sv', 'Saves'], ['whip', 'WHIP', 'two', 1, 1], ['k7', 'Strikeouts per 7 innings', 'two', 0, 1], ['baa', 'Opponents average', 'avg', 1, 1], ['g', 'Games pitched']];
+export const BAT_BOOK = [['avg', 'Batting average', 'avg', 0, 1], ['hr', 'Home runs'], ['rbi', 'Runs batted in'], ['h', 'Hits'], ['r', 'Runs'], ['d', 'Doubles'], ['t', 'Triples'], ['tb', 'Total bases'], ['bb', 'Walks'], ['sb', 'Stolen bases'], ['obp', 'On-base percentage', 'avg', 0, 1], ['slg', 'Slugging percentage', 'avg', 0, 1], ['ops', 'OPS', 'avg', 0, 1], ['war', 'WAR', 'one'], ['g', 'Games played']];
+export const PIT_BOOK = [['era', 'ERA', 'two', 1, 1], ['w', 'Wins'], ['k', 'Strikeouts'], ['outs', 'Innings', 'ip'], ['sho', 'Shutouts'], ['cg', 'Complete games'], ['sv', 'Saves'], ['whip', 'WHIP', 'two', 1, 1], ['k7', 'Strikeouts per 7 innings', 'two', 0, 1], ['baa', 'Opponents average', 'avg', 1, 1], ['war', 'WAR', 'one'], ['g', 'Games pitched']];
 
 const top = (list, [k, , , low, rate], min, field, n = 5) => list
   .filter(x => (rate ? x.line[field] >= min : x.line[k] > 0))

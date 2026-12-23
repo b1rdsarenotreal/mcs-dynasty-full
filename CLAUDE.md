@@ -22,12 +22,18 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 - `js/awards.js`, `js/views-awards.js`: season awards, worked out from box
   scores and kept in `season.awards`. Nothing is given out before the last
   conference tournament ends (conference) or a champion is crowned (national);
-  settled conference awards don't move during the NCAA tournament. Finished
-  seasons keep their winners even if `VERSION` or the formula changes. A
+  settled conference awards don't move during the NCAA tournament. WAR is
+  35% of a player's case (`WAR_SHARE`; the owner: one reason among several, not
+  the only one). Finished seasons keep their winners if `VERSION` or the formula
+  changes, except ones picked before version `REPICK`: the owner asked for every
+  older award to be picked again when WAR came in. Don't raise `REPICK` unless asked. A
   conference's all-freshman team is its best freshmen at any position
-  (`freshTeam`); awards from before it existed gain one (`addFreshTeams`).
+  (`freshTeam`).
   **The owner's rule: no pitcher with a losing record wins any award**, bar his
-  conference's all-freshman team (`okArm`; `dropLosers` fixes older awards).
+  conference's all-freshman team (`okArm`).
+- WAR: `addWar` in `js/stats.js` sets `war` on every bat and pit line and team
+  total. The league's total is fixed at (0.5 - `REPLACEMENT`) wins per team game,
+  so team WAR lines up with wins above a .294 team (correlation about 0.9).
 - `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages.
 - `js/views-records.js` + `leagueBook` in `js/teambook.js`: the Players side of
   the Records page (`#/records/players`): single game, season and career.

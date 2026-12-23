@@ -1,11 +1,11 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, $, esc, teamInfo, logoImg, plateBadge, confInfo } from './ui.js?v=20261222214424';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames } from './awards.js?v=20261222214424';
-import { seasonStats, ipText } from './stats.js?v=20261222214424';
-import { playerIndex, CLASS } from './roster.js?v=20261222214424';
-import { playerHref } from './boxscore.js?v=20261222214424';
-import { fmtPct } from './util.js?v=20261222214424';
+import { ctx, S, app, $, esc, teamInfo, logoImg, plateBadge, confInfo } from './ui.js?v=20261222215719';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames } from './awards.js?v=20261222215719';
+import { seasonStats, ipText } from './stats.js?v=20261222215719';
+import { playerIndex, CLASS } from './roster.js?v=20261222215719';
+import { playerHref } from './boxscore.js?v=20261222215719';
+import { fmtPct } from './util.js?v=20261222215719';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 
@@ -42,8 +42,8 @@ export function heroAwards(id, years) {
   return `<div class="hero-trophies">${l.slice(0, 6).map(x => awardBadge(x, x.y, 40)).join('')}${l.length > 6 ? `<span class="ht-count">+${l.length - 6}</span>` : ''}</div>`;
 }
 
-const batLine = b => `${fmtPct(b.avg)}, ${b.hr} HR, ${b.rbi} RBI, ${fmtPct(b.ops)} OPS`;
-const pitLine = p => `${p.w}-${p.l}, ${p.era.toFixed(2)} ERA, ${p.k} K, ${ipText(p.outs)} IP`;
+const batLine = b => `${fmtPct(b.avg)}, ${b.hr} HR, ${b.rbi} RBI, ${fmtPct(b.ops)} OPS, ${b.war.toFixed(1)}\u00a0WAR`;
+const pitLine = p => `${p.w}-${p.l}, ${p.era.toFixed(2)} ERA, ${p.k} K, ${ipText(p.outs)} IP, ${p.war.toFixed(1)}\u00a0WAR`;
 // Show him by what he was picked for: pitchers' slots by pitching, everyone
 // else by hitting, and a freshman by whichever he did more of.
 const lineOf = (st, id, kind) => { const b = st.bat[id], p = st.pit[id], arm = kind === 'P' || (kind === 'any' && p && (!b || p.bf > b.pa)); return arm && p ? pitLine(p) : b ? batLine(b) + (kind !== 'any' && p && p.outs > 60 ? `; ${pitLine(p)}` : '') : ''; };
@@ -80,7 +80,7 @@ export function renderAwards(arg = '', tabs = '') {
     <div class="aw-grid">${winnerCard(s, st, g.player, `${who} Player of the Year${lead}`, 'bat', plate('player'))}${winnerCard(s, st, g.pitcher, `${who} Pitcher of the Year${lead}`, 'P', plate('pitcher'))}${winnerCard(s, st, g.freshman, `${who} Freshman of the Year${lead}`, 'any', plate('freshman'))}</div>
     <h2 style="margin:22px 0 10px">${conf ? `All-${esc(conf)}` : 'All-Americans'}${done ? '' : ', as of now'}</h2>
     <div class="aw-teams">${g.teams.map((t, i) => teamList(s, st, `${['First', 'Second', 'Third'][i]} team`, t)).join('')}${g.freshmen ? teamList(s, st, conf ? 'All-Freshman team' : 'Freshman All-Americans', byPos(g.freshmen)) : ''}</div>
-    <p class="small muted">Picked from the numbers: how much a player hit or pitched above average, adjusted for the pitchers or hitters he faced, with a little credit for playing time and for winning. A pitcher with a losing record can't win an award or make ${conf ? 'the first or second team, only the All-Freshman team' : 'an All-America team'}. ${conf ? 'Conference awards count the regular season and conference tournament.' : 'National awards count every game, the postseason included.'}</p>`}
+    <p class="small muted">Picked from the numbers: how much a player hit or pitched above average, adjusted for the pitchers or hitters he faced, with a little credit for playing time and for winning. WAR (wins above replacement) counts for about a third. A pitcher with a losing record can't win an award or make ${conf ? 'the first or second team, only the All-Freshman team' : 'an All-America team'}. ${conf ? 'Conference awards count the regular season and conference tournament.' : 'National awards count every game, the postseason included.'}</p>`}
     ${past ? `<div class="card" style="margin-top:16px"><h2>${esc(who)} winners</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Player of the Year</th><th>Pitcher of the Year</th><th>Freshman of the Year</th></tr></thead><tbody>${past}</tbody></table></div></div>` : ''}`;
   $('#aw-scope').onchange = e => { location.hash = awardsHref(e.target.value); };
 }
