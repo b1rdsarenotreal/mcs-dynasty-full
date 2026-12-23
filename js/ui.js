@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222194718';
-import { logoFor, confLogoFor } from './logos.js?v=20261222194718';
-import { LOGO_ALIASES } from './data.js?v=20261222194718';
-import { ovr, winProbability } from './sim.js?v=20261222194718';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222194718';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222194718';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222194718';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222194718';
-import { DAY_ORDER } from './schedule.js?v=20261222194718';
-import { playerBox } from './boxscore.js?v=20261222194718';
-import { esc } from './util.js?v=20261222194718';
+import { saveLeague } from './store.js?v=20261222200736';
+import { logoFor, confLogoFor } from './logos.js?v=20261222200736';
+import { LOGO_ALIASES } from './data.js?v=20261222200736';
+import { ovr, winProbability } from './sim.js?v=20261222200736';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222200736';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222200736';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222200736';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222200736';
+import { DAY_ORDER } from './schedule.js?v=20261222200736';
+import { playerBox, boxOverview, baseMark } from './boxscore.js?v=20261222200736';
+import { esc } from './util.js?v=20261222200736';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -191,9 +191,12 @@ export function resultText(g) {
 // A team's color for a solid block (the rank on poll rows and game cards):
 // its main color, or the alternate when the main one is white.
 export function teamBlock(name) {
-  const t = teamInfo(name) || {};
-  const bg = /^#[0-9a-f]{6}$/i.test(t.color || '') && t.color.toLowerCase() !== '#ffffff' ? t.color : (t.altColor || '#2c3e50');
+  const bg = teamBg(name);
   return `background:${esc(bg)};color:${esc(readableOn(bg))}`;
+}
+function teamBg(name) {
+  const t = teamInfo(name) || {};
+  return /^#[0-9a-f]{6}$/i.test(t.color || '') && t.color.toLowerCase() !== '#ffffff' ? t.color : (t.altColor || '#2c3e50');
 }
 
 // A team's record as of a game: through it once it's final, going into it
@@ -216,14 +219,15 @@ export function recordAt(t, g, both = false) {
 }
 
 // What a game is: the event, the label and where a series stands.
-// `short`: the schedule card's version, with Doubleheader shortened to DH.
+// `short`: the schedule card's version, with Doubleheader shortened to DH and
+// no "Non-conference" (the missing conference tab already says so).
 function gameTag(g, short = false) {
   const parts = [];
   if (g.tourney) parts.push(esc(g.label));
   else if (g.label) { const l = g.midweek ? g.label.replace(' · ', ' ') : g.label; parts.push(esc(short ? l.replace(/Doubleheader/g, 'DH').replace(g.type === 'mcws' ? /^[^·]+ · (?=.)/ : /$^/, '') : l)); }
   else if (g.midweek) parts.push('Midweek');
   else if (g.dh) parts.push(short ? 'DH' : 'Doubleheader');
-  else if (g.type === 'regular' && !g.confGame) parts.push('Non-conference');
+  else if (g.type === 'regular' && !g.confGame && !short) parts.push('Non-conference');
   const ser = seriesStatus(g, 30);
   if (ser) parts.push(ser);
   return parts.join(' · ');
@@ -233,7 +237,6 @@ function gameConf(s, g) {
   if (g.type === 'conf') return g.event.replace(/^ct-/, '');
   return null;
 }
-const gameStatus = g => (isFinal(g) ? `Final${(n => (n !== 7 ? `/${n}` : ''))(Math.max(g.homeLine.length, g.awayLine.length))}` : g.day);
 const venueText = (s, g) => { const v = gameVenue(s, g); return v.stadium || v.city ? [v.stadium, (v.city || '').split(',')[0]].filter(Boolean).join(', ') : ''; };
 function favorite(s, g) {
   if (!(g.home && g.away && s.teams[g.home] && s.teams[g.away])) return null;
@@ -242,34 +245,13 @@ function favorite(s, g) {
   return { team: fav, pct: `${Math.round(Math.max(wp, 1 - wp) * 100)}%` };
 }
 
-// One team's row on a box score: the logo in a box, the poll
-// rank and name (the seed in parentheses in the postseason) and the score.
-// The winner's row takes a faint wash of its color, strongest at the score.
-function teamRow(g, t, R) {
-  const fin = isFinal(g), w = fin ? winnerOf(g) : null;
-  const ranks = fin ? cache.ranksAt(g.week) : cache.ranks();
-  const seed = seedOf(g, t), poll = showsRank(g.type) ? ranks[t] : null;
-  const info = teamInfo(t);
-  const cls = fin ? (w === t ? 'win' : 'loss') : '';
-  const wc = w === t && /^#[0-9a-f]{6}$/i.test(info?.color || '') && info.color.toLowerCase() !== '#ffffff' ? info.color : w === t ? info?.altColor : null;
-  const sub = `<span class="ga-sub">${esc(info?.mascot || '')}${info?.mascot ? ' · ' : ''}${recordAt(t, g)}</span>`;
-  return `<div class="ga-line ${cls}"${wc ? ` style="--wc:${esc(wc)}"` : ''}>
-    <a class="ga-logo" href="${t ? teamHref(t) : '#'}" title="${esc(t || '')}">${logoImg(info, 30)}</a>
-    <span class="ga-name">${poll ? `<span class="ga-rk" title="Poll ranking">${poll}</span>` : ''}<a class="team-link" href="${t ? teamHref(t) : '#'}">${seed ? `<span class="ga-seed" title="Seed">(${seed})</span> ` : ''}${esc(t || 'TBD')}</a>${sub}</span>
-    <span class="ga-score">${fin ? R : ''}</span><span class="ga-caret">${w === t ? '◀' : ''}</span></div>`;
-}
-function gameTop(s, g) {
-  const conf = gameConf(s, g);
-  return `<div class="ga-top">${conf ? `<a class="ga-conf" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 18)}</a>` : ''}<span class="ga-tag">${gameTag(g)}</span>
-    <b class="ga-status ${isFinal(g) ? '' : 'up'}">${gameStatus(g)}</b><button class="ga-x" data-x aria-label="Close">✕</button></div>`;
-}
-
 // A game card, split in the two teams' colors with a diamond between them: the
 // favorite's win chance before the game, "Final" after. The loser's side fades.
 // Conference games hang a tab with the conference's logo above the diamond.
-export function gameCard(g) {
-  const s = S(), fin = isFinal(g), w = fin ? winnerOf(g) : null;
-  const where = venueText(s, g), conf = gameConf(s, g), fav = fin ? null : favorite(s, g);
+// `matchup` is the card's colored part; the box score shows it bigger.
+function matchup(s, g) {
+  const fin = isFinal(g), w = fin ? winnerOf(g) : null;
+  const conf = gameConf(s, g), fav = fin ? null : favorite(s, g);
   const ranks = fin ? cache.ranksAt(g.week) : cache.ranks();
   const side = (t, R) => {
     const info = teamInfo(t), seed = seedOf(g, t), poll = showsRank(g.type) ? ranks[t] : null, href = t ? teamHref(t) : '#';
@@ -281,44 +263,49 @@ export function gameCard(g) {
   };
   const inn = fin ? Math.max(g.homeLine.length, g.awayLine.length) : 7;
   const edge = teamInfo(fin ? w : fav?.team)?.color || '#586377';
-  const action = fin ? '<span class="ga-link">Box score ›</span>'
-    : s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : '';
-  return `<div class="game gd ${fin ? 'final' : 'upcoming'}${conf ? ' conf-game' : ''}"${conf ? ` style="--cc:${esc(confColor(conf))}"` : ''} data-game="${g.id}" tabindex="0">
-    <div class="gd-sides">${side(g.away, g.awayR)}${side(g.home, g.homeR)}
+  return `<div class="gd-sides"${conf ? ` style="--cc:${esc(confColor(conf))}"` : ''}>${side(g.away, g.awayR)}${side(g.home, g.homeR)}
       ${conf ? `<a class="gd-tab" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 24)}</a>` : ''}
       <div class="gd-dia"${fin ? '' : ' title="Win probability"'}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="${esc(edge)}" stroke-width="5" stroke-linejoin="round"/></svg><span><b>${fin ? 'Final' : fav ? fav.pct : 'vs'}</b>${inn !== 7 ? `<small>${inn} inn.</small>` : ''}${fav ? `<small>${esc(teamInfo(fav.team)?.abbr || '')}</small>` : ''}</span></div>
-    </div>
-    <div class="ga-foot"><span class="gd-info"><span class="ga-tag">${gameTag(g, true)}</span>${where ? `<span class="ga-where">${esc(where)}</span>` : ''}</span>${action}</div></div>`;
+    </div>`;
+}
+export function gameCard(g) {
+  const s = S(), fin = isFinal(g), where = venueText(s, g), tag = gameTag(g, true);
+  const action = fin ? '<span class="ga-link">Box score ›</span>'
+    : s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : '';
+  return `<div class="game gd ${fin ? 'final' : 'upcoming'}${gameConf(s, g) ? ' conf-game' : ''}" data-game="${g.id}" tabindex="0">${matchup(s, g)}
+    <div class="ga-foot"><span class="gd-info">${tag ? `<span class="ga-tag">${tag}</span>` : ''}${where ? `<span class="ga-where">${esc(where)}</span>` : ''}</span>${action}</div></div>`;
 }
 
 // The read-only box score for a played game; "Edit score" opens the editor.
 function boxScore(g) {
   const s = S();
   const n = Math.max(g.homeLine.length, g.awayLine.length), w = winnerOf(g);
-  const cell = (arr, i) => (i < arr.length ? (arr[i] === null ? 'X' : arr[i]) : '');
-  const row = (t, arr, R, H, E) => `<tr class="${w === t ? 'win' : ''}"><th><span class="bx-chip" style="${teamBlock(t)}">${esc(teamInfo(t)?.abbr || t)}</span></th>${Array.from({ length: n }, (_, i) => `<td>${cell(arr, i)}</td>`).join('')}<td class="bx-r">${R}</td><td>${H ?? ''}</td><td>${E ?? ''}</td></tr>`;
-  const side = t => `<span class="bx-chip" style="${teamBlock(t)}">${esc(teamInfo(t)?.abbr || t)}</span> ${esc(t)}`;
+  const bg = { away: teamBg(g.away), home: teamBg(g.home) };
+  const abbr = t => esc(teamInfo(t)?.abbr || t);
+  // Innings with runs are diamonds in the team's color.
+  const cell = (arr, i, k) => { const v = i < arr.length ? (arr[i] === null ? 'X' : arr[i]) : '';
+    return v > 0 ? `<span class="bx-run">${baseMark(bg[k])}<b style="color:${esc(readableOn(bg[k]))}">${v}</b></span>` : v; };
+  const row = (k, arr, R, H, E) => `<tr class="${w === g[k] ? 'win' : ''}"><th scope="row"><a class="ga-logo" href="${teamHref(g[k])}" title="${esc(g[k])}">${logoImg(teamInfo(g[k]), 24)}</a></th>${Array.from({ length: n }, (_, i) => `<td>${cell(arr, i, k)}</td>`).join('')}<td class="bx-r">${R}</td><td>${H ?? ''}</td><td>${E ?? ''}</td></tr>`;
   const v = gameVenue(s, g);
-  const kind = g.tourney ? g.label : g.type === 'regular' ? (g.confGame ? `${s.teams[g.home]?.conference || 'Conference'} game` : g.midweek ? 'Midweek game' : 'Non-conference game') : (g.label || '').split(' · ')[0];
   const key = g.series || (g.type === 'mcws' && /^F\d/.test(g.node || '') ? `${g.event}-finals` : null);
   const set = key ? s.games.filter(x => (x.series || (x.type === 'mcws' && /^F\d/.test(x.node || '') ? `${x.event}-finals` : null)) === key).sort((a, b) => a.week - b.week || a.order - b.order || a.id - b.id) : [];
   const chip = x => {
     const cur = x === g ? ' cur' : '';
-    if (!isFinal(x)) return `<span class="bx-sg${cur}"><b>${esc(x.day)}</b><span>Not played</span></span>`;
+    if (!isFinal(x)) return `<span class="bx-sg${cur}">${baseMark('none', 'var(--muted)')}${esc(x.day)}, not played</span>`;
     const xw = winnerOf(x), xi = Math.max(x.homeLine.length, x.awayLine.length);
-    return `<button class="bx-sg${cur}" data-sg="${x.id}"><b>${esc(x.day)}</b><span>${esc(teamInfo(xw)?.abbr || xw)} ${Math.max(x.homeR, x.awayR)}-${Math.min(x.homeR, x.awayR)}${xi !== 7 ? ` (${xi})` : ''}</span></button>`;
+    return `<button class="bx-sg${cur}" data-sg="${x.id}">${baseMark(teamBg(xw))}${esc(x.day)}, ${abbr(xw)} ${Math.max(x.homeR, x.awayR)}-${Math.min(x.homeR, x.awayR)}${xi !== 7 ? ` (${xi})` : ''}</button>`;
   };
-  return `<div class="bx">${gameTop(s, g)}
-    <div class="bx-teams">${teamRow(g, g.away, g.awayR)}${teamRow(g, g.home, g.homeR)}</div>
-    <div class="bx-sec"><div class="table-wrap"><table class="bx-ls"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join('')}<th class="bx-r">R</th><th>H</th><th>E</th></tr></thead>
-      <tbody>${row(g.away, g.awayLine, g.awayR, g.awayH, g.awayE)}${row(g.home, g.homeLine, g.homeR, g.homeH, g.homeE)}</tbody></table></div></div>
-    <div class="bx-sec bx-info">
-      <div><span class="bx-lbl">Where</span><b>${esc(v.stadium || v.host || 'Neutral site')}</b>${v.city ? `<span>${esc(v.city)}</span>` : ''}</div>
-      <div><span class="bx-lbl">When</span><b>${esc(DAY_NAMES[g.day] || g.day)} · ${esc(weekName(g.week, s))}</b>${kind ? `<span>${esc(kind)}</span>` : ''}</div>
-      ${set.length > 1 ? `<div class="bx-wide"><span class="bx-lbl">Series</span><div class="bx-series">${set.map(chip).join('')}</div></div>` : ''}
-    </div>
-    ${playerBox(s, g, { away: side(g.away), home: side(g.home) })}
-    <div class="bx-foot"><button class="btn" id="bx-sim" title="Simulate this game again and save the new result">🎲 Re-simulate</button><button class="btn" id="bx-clear">Clear result</button><span class="spacer"></span><button class="btn primary" id="bx-edit">Edit score</button></div></div>`;
+  const look = { away: { name: esc(g.away), bg: bg.away, block: teamBlock(g.away) }, home: { name: esc(g.home), bg: bg.home, block: teamBlock(g.home) } };
+  return `<div class="bx">
+    <div class="ga-top"><span class="ga-tag">${gameTag(g) || esc(gameConf(s, g) || '')}</span><button class="ga-x" data-x aria-label="Close">✕</button></div>
+    ${matchup(s, g)}
+    <div class="bx-board"><div class="table-wrap"><table class="bx-ls"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th scope="col">${i + 1}</th>`).join('')}<th scope="col" class="bx-r">R</th><th scope="col">H</th><th scope="col">E</th></tr></thead>
+      <tbody>${row('away', g.awayLine, g.awayR, g.awayH, g.awayE)}${row('home', g.homeLine, g.homeR, g.homeH, g.homeE)}</tbody></table></div></div>
+    ${boxOverview(s, g, look)}
+    <div class="bx-sec bx-info">${set.length > 1 ? `<div class="bx-series"><b>Series</b>${set.map(chip).join('')}</div>` : ''}
+      <span>${esc([v.stadium || v.host || 'Neutral site', v.city].filter(Boolean).join(', '))} · ${esc(DAY_NAMES[g.day] || g.day)}, ${esc(weekName(g.week, s))}</span></div>
+    ${playerBox(s, g, look)}
+    <div class="bx-foot"><button class="btn" id="bx-sim" title="Simulate this game again and save the new result">🎲 Simulate again</button><button class="btn" id="bx-clear">Clear result</button><span class="spacer"></span><button class="btn primary" id="bx-edit">Edit score</button></div></div>`;
 }
 
 // ---------- series tally ----------
@@ -386,11 +373,11 @@ export function openGame(id, { isNew = false, edit = false } = {}) {
   if (!g) return;
   if (isNew || edit || !isFinal(g)) return editGame(id, { isNew });
   modal.innerHTML = boxScore(g);
-  modal.classList.add('bx-modal');
+  modal.className = 'bx-modal';
   $$('[data-x]', modal).forEach(b => (b.onclick = () => modal.close()));
   $$('a[href]', modal).forEach(a => a.addEventListener('click', () => modal.close()));
-  modal.onclose = () => { modal.classList.remove('bx-modal'); ctx.render(); };
-  $('#bx-edit', modal).onclick = () => { modal.classList.remove('bx-modal'); editGame(id); };
+  modal.onclose = () => { modal.className = ''; ctx.render(); };
+  $('#bx-edit', modal).onclick = () => editGame(id);
   $$('[data-sg]', modal).forEach(b => (b.onclick = () => openGame(Number(b.dataset.sg))));
   $('#bx-sim', modal).onclick = () => {
     if (!confirm('Simulate this game again? The new result replaces this one.')) return;
@@ -416,30 +403,31 @@ function editGame(id, { isNew = false } = {}) {
   const regular = g.type === 'regular';
   const cellVal = (arr, i) => (isFinal(g) && i < arr.length ? (arr[i] === null ? '' : arr[i]) : '');
 
+  modal.className = 'ed-modal';
   modal.innerHTML = `
-    <div class="modal-head"><h2>${esc(g.label || `${weekName(g.week, s)} · ${DAY_NAMES[g.day] || g.day}`)}</h2>${isFinal(g) ? '<button class="btn sm ghost" id="m-back">‹ Box score</button>' : ''}<button class="btn ghost" data-x>✕</button></div>
-    <div class="modal-body stack">
-      ${(v => v.stadium || v.city ? `<div class="small muted venue-line">${esc([v.stadium, v.city].filter(Boolean).join(' · '))}</div>` : '')(gameVenue(s, g))}
-      ${regular ? `<div class="row">
-        <label class="field" style="flex:1;min-width:140px">Away <select id="m-away">${teamOptions(g.away)}</select></label>
-        <label class="field" style="flex:1;min-width:140px">Home <select id="m-home">${teamOptions(g.home)}</select></label>
-        <label class="field" style="width:64px">Week <input type="number" id="m-week" min="1" max="${regWeeksOf(s)}" value="${g.week}"></label>
-        <label class="field" style="width:84px">Day <select id="m-day">${DAYS.map(d => `<option ${d === g.day ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+    <div class="ed-board">
+      <div class="ed-head"><div><span class="ed-tag">${g.label || g.confGame || g.midweek ? (g.confGame && regular ? `${esc(s.teams[g.home]?.conference || 'Conference')} · ` : '') + gameTag(g) : regular ? 'Regular season' : ''}</span><h2 id="m-half" aria-live="polite"></h2></div>
+        ${isFinal(g) ? '<button class="btn sm" id="m-back">‹ Box score</button>' : ''}<button class="ga-x" data-x aria-label="Close">✕</button></div>
+      <div class="ed-body">
+        <div class="table-wrap"><div class="lsgrid" id="m-grid"></div></div>
+        <div class="row"><button class="btn sm" id="m-addinn">+ Inning</button><button class="btn sm" id="m-delinn">− Inning</button>
+          <button class="btn sm" id="m-est" title="Play out a game that ends in this line score and use its hits and errors">Fill in hits and errors</button></div>
+        <p class="ed-note" id="m-note"></p>
+        <div id="m-preview"></div>
+        ${regular ? `<details class="ed-info"${isNew || !g.home || !g.away ? ' open' : ''}><summary><span id="m-where"></span><b>Change</b></summary>
+          <div class="row"><label class="field" style="flex:1;min-width:140px">Away <select id="m-away">${teamOptions(g.away)}</select></label>
+            <label class="field" style="flex:1;min-width:140px">Home <select id="m-home">${teamOptions(g.home)}</select></label>
+            <label class="field" style="width:64px">Week <input type="number" id="m-week" min="1" max="${regWeeksOf(s)}" value="${g.week}"></label>
+            <label class="field" style="width:84px">Day <select id="m-day">${DAYS.map(d => `<option ${d === g.day ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>
+          <div class="row"><label class="check"><input type="checkbox" id="m-neutral" ${g.neutral ? 'checked' : ''}> Neutral site</label>
+            <label class="check"><input type="checkbox" id="m-conf" ${g.confGame ? 'checked' : ''}> Conference game</label></div></details>` : '<div class="ed-info"><span id="m-where"></span></div>'}
       </div>
-      <div class="row"><label class="check"><input type="checkbox" id="m-neutral" ${g.neutral ? 'checked' : ''}> Neutral site</label>
-        <label class="check"><input type="checkbox" id="m-conf" ${g.confGame ? 'checked' : ''}> Conference game</label></div>` : ''}
-      <div class="table-wrap"><div class="lsgrid" id="m-grid"></div></div>
-      <div class="row"><button class="btn sm" id="m-addinn">+ Extra inning</button><button class="btn sm" id="m-delinn">− Inning</button>
-        <button class="btn sm" id="m-est" title="Play out a game that ends in this line score and use its hits and errors">⚾ Fill in H &amp; E</button>
-        <span class="small muted">Leave the home team's last inning blank for an "X" (they didn't need to bat). When you save, a full box score is made that ends in exactly this line score. Hits and errors you type are matched; blank ones come from the box score.</span></div>
-      <div id="m-preview"></div>
     </div>
     <div class="modal-foot">
       <button class="btn" id="m-sim">🎲 Simulate</button>
       ${isFinal(g) ? '<button class="btn" id="m-clear">Clear result</button>' : ''}
       ${regular ? '<button class="btn danger" id="m-del">Delete game</button>' : ''}
       <span class="spacer"></span>
-      <button class="btn" data-x>Cancel</button>
       <button class="btn primary" id="m-save">Save final</button>
     </div>`;
 
@@ -457,14 +445,14 @@ function editGame(id, { isNew = false } = {}) {
   };
   const drawGrid = () => {
     const t = cur();
-    const cols = `minmax(110px,1fr) repeat(${n}, 34px) 40px 38px 38px`;
+    const cols = `var(--ed-t) repeat(${n}, minmax(var(--ed-c), 1fr)) var(--ed-r) var(--ed-h) var(--ed-h)`;
     let h = `<div class="lsrow head" style="grid-template-columns:${cols}"><div></div>${Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join('')}<div>R</div><div>H</div><div>E</div></div>`;
     for (const side of ['away', 'home']) {
-      h += `<div class="lsrow" style="grid-template-columns:${cols}"><div class="team-cell">${team(t[side], { link: false, rank: false })}</div>
-        ${Array.from({ length: n }, (_, i) => `<input type="text" inputmode="numeric" maxlength="2" autocomplete="off" data-side="${side}" data-inn="${i}" value="${esc(values[side][i] ?? '')}" aria-label="${side} inning ${i + 1}">`).join('')}
+      h += `<div class="lsrow" style="grid-template-columns:${cols}"><div class="ga-logo" title="${esc(t[side] || side)}">${t[side] ? logoImg(teamInfo(t[side]), 36) : '?'}</div>
+        ${Array.from({ length: n }, (_, i) => `<div class="ed-cell"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z"/></svg><input type="text" inputmode="numeric" maxlength="2" autocomplete="off" data-side="${side}" data-inn="${i}" value="${esc(values[side][i] ?? '')}" aria-label="${esc(t[side] || side)}, inning ${i + 1}"></div>`).join('')}
         <div class="tot" id="m-${side}-R"></div>
-        <input type="text" inputmode="numeric" maxlength="2" id="m-${side}H" value="${esc(values[side + 'H'])}" aria-label="${side} hits">
-        <input type="text" inputmode="numeric" maxlength="2" id="m-${side}E" value="${esc(values[side + 'E'])}" aria-label="${side} errors"></div>`;
+        <input type="text" inputmode="numeric" maxlength="2" id="m-${side}H" value="${esc(values[side + 'H'])}" aria-label="${esc(t[side] || side)} hits">
+        <input type="text" inputmode="numeric" maxlength="2" id="m-${side}E" value="${esc(values[side + 'E'])}" aria-label="${esc(t[side] || side)} errors"></div>`;
     }
     $('#m-grid', modal).innerHTML = h;
     $$('#m-grid input', modal).forEach(i => (i.oninput = () => {
@@ -473,6 +461,12 @@ function editGame(id, { isNew = false } = {}) {
         if (autoHE) { autoHE = false; for (const k of ['awayH', 'awayE', 'homeH', 'homeE']) { values[k] = ''; $(`#m-${k}`, modal).value = ''; } }
       } else autoHE = false;
       readGrid(); totals();
+    }));
+    // Every inning filled in and still tied: on to extra innings.
+    $$('#m-grid input[data-inn]', modal).forEach(i => (i.onchange = () => {
+      const all = [...lineOf('away'), ...lineOf('home')];
+      if (all.some(v => v === '') || runs('away') !== runs('home')) return;
+      n++; drawGrid(); $(`input[data-side="away"][data-inn="${n - 1}"]`, modal).focus();
     }));
     for (const k of ['awayH', 'awayE', 'homeH', 'homeE']) $(`#m-${k}`, modal).placeholder = 'auto';
     // Tab follows the game: top 1st, bottom 1st, top 2nd, … then hits and
@@ -492,14 +486,38 @@ function editGame(id, { isNew = false } = {}) {
     });
     totals();
   };
-  const totals = () => { for (const side of ['away', 'home']) $(`#m-${side}-R`, modal).textContent = sum(values[side].slice(0, n)); };
+  const lineOf = side => Array.from({ length: n }, (_, i) => String(values[side][i] ?? '').trim());
+  const runs = side => sum(lineOf(side));
+  // Totals, the look of each inning, and which half inning comes next.
+  const totals = () => {
+    const a = lineOf('away'), h = lineOf('home'), R = { away: runs('away'), home: runs('home') };
+    let next = null, skip = false;
+    for (let i = 0; i < n && !next; i++) {
+      if (a[i] === '') next = ['away', i];
+      else if (h[i] === '') { if (i === n - 1 && R.home > R.away) skip = true; else next = ['home', i]; }
+    }
+    for (const side of ['away', 'home']) $(`#m-${side}-R`, modal).textContent = R[side];
+    $$('#m-grid input[data-inn]', modal).forEach(el => {
+      const i = Number(el.dataset.inn), v = (el.dataset.side === 'away' ? a : h)[i], on = next && next[0] === el.dataset.side && next[1] === i;
+      el.parentNode.className = `ed-cell${on ? ' next' : v === '' ? '' : Number(v) > 0 ? ' run' : ' zero'}`;
+      el.placeholder = skip && el.dataset.side === 'home' && i === n - 1 ? 'X' : '';
+    });
+    const t = cur(), won = R.home > R.away ? t.home : t.away, ready = !next && R.home !== R.away;
+    const ord = k => `${k}${k % 100 > 10 && k % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th'}`;
+    $('#m-half', modal).textContent = next ? `${next[0] === 'away' ? 'Top' : 'Bottom'} ${ord(next[1] + 1)}` : ready ? `Final: ${won} ${Math.max(R.home, R.away)}-${Math.min(R.home, R.away)}` : `Tied ${R.home}-${R.away}`;
+    $('#m-note', modal).textContent = ready ? 'Ready to save. The full box score will end in exactly this line score. Hits and errors left on auto are filled in for you.'
+      : next ? "Type the runs for each half inning. Leave the home team's last one blank if they didn't bat." : "Games can't end tied. Add an inning.";
+    $('#m-save', modal).classList.toggle('waiting', !ready);
+  };
   const refresh = () => {
-    const t = cur(), prev = $('#m-preview', modal);
+    const t = cur(), prev = $('#m-preview', modal), v = gameVenue(s, { ...g, home: t.home, away: t.away, neutral: t.neutral });
+    $('#m-where', modal).textContent = `${regular ? `${DAY_NAMES[$('#m-day', modal).value] || ''}, Week ${$('#m-week', modal).value}` : `${DAY_NAMES[g.day] || g.day}, ${weekName(g.week, s)}`}${v.stadium || v.city ? ` at ${v.stadium || v.city}` : ''}`;
     if (t.home && t.away && s.teams[t.home] && s.teams[t.away] && t.home !== t.away) {
       const wp = winProbability(s.teams[t.home], s.teams[t.away], { ...g, home: t.home, away: t.away, neutral: t.neutral }, { volatility: s.settings.volatility });
       const ch = c => s.teams[c]?.color || '#999';
-      prev.innerHTML = `<div class="small muted" style="margin-bottom:4px">Pre-game: ${esc(t.home)} wins ${Math.round(wp * 100)}%, ${esc(t.away)} ${Math.round((1 - wp) * 100)}% · OVR ${ovr(s.teams[t.away])} vs ${ovr(s.teams[t.home])}</div>
-        <div class="wpbar"><div style="width:${(1 - wp) * 100}%;background:${esc(ch(t.away))}"></div><div style="width:${wp * 100}%;background:${esc(ch(t.home))}"></div></div>`;
+      const pc = Math.round(wp * 100);
+      prev.innerHTML = `<div class="ed-odds"><span>${esc(t.away)} ${100 - pc}%</span><span>${esc(t.home)} ${pc}%</span></div>
+        <div class="wpbar" title="Win chance before the game. OVR ${ovr(s.teams[t.away])} and ${ovr(s.teams[t.home])}"><div style="width:${100 - pc}%;background:${esc(ch(t.away))}"></div><div style="width:${pc}%;background:${esc(ch(t.home))}"></div></div>`;
     } else prev.innerHTML = '';
   };
   drawGrid(); refresh();
@@ -511,13 +529,14 @@ function editGame(id, { isNew = false } = {}) {
       drawGrid(); refresh();
     };
     $('#m-home', modal).onchange = onTeams; $('#m-away', modal).onchange = onTeams;
-    $('#m-neutral', modal).onchange = refresh;
+    for (const k of ['neutral', 'week', 'day']) $(`#m-${k}`, modal).onchange = refresh;
   }
   $('#m-addinn', modal).onclick = () => { readGrid(); n++; drawGrid(); };
   $('#m-delinn', modal).onclick = () => { readGrid(); if (n > 1) { n--; values.home.length = Math.min(values.home.length, n); values.away.length = Math.min(values.away.length, n); } drawGrid(); };
   $$('[data-x]', modal).forEach(b => (b.onclick = () => modal.close()));
   if ($('#m-back', modal)) $('#m-back', modal).onclick = () => openGame(g.id);
   modal.onclose = () => {
+    modal.className = '';
     if (isNew && !isFinal(g) && (!g.home || !g.away)) deleteGame(s, g.id);
     ctx.render();
   };

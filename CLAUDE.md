@@ -122,6 +122,16 @@ sits by the name, and the record line is overall (conference). Last 5 in the
 full standings is small diamonds, wins in a row joined, with the scores and
 opponents in a panel on hover (`bindPopups`, shared with the poll).
 
+## Entering scores and the box score (December 2026)
+
+The owner's picks: entry is a dark ballpark scoreboard with a diamond per
+inning (`editGame`, `.ed-modal`), and the box score is the schedule card opened
+up (`boxScore`, `.bx-modal`): card, line score, pitchers of record, best bats,
+scoring plays, then both teams' full stats on one scrolling page, **no tabs**.
+`matchup` in `js/ui.js` draws the colored part for both the card and the box
+score. Cards never say "Non-conference". Once a day is final, a base next to
+its heading goes to the next day, or the next week.
+
 ## Next
 
 Changing an award winner by hand, if asked. Batter splits (left/right) if asked.

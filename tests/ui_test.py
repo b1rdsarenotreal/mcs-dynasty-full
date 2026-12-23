@@ -44,6 +44,10 @@ try:
         pg.mouse.move(5, 5); assert not pg.locator(".wk-pop").is_visible(), "closes when the mouse leaves"
         pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
         # open a game and simulate in the editor, then save
+        d0 = pg.locator(".if-stop.on").get_attribute("data-day"); pg.locator("[data-next]").first.click()
+        assert "Week 2" in pg.inner_text(".sch-hero h1"), "a finished week's base leads to the next week"
+        pg.click("#w-day"); pg.wait_for_timeout(300); d1 = pg.locator(".if-stop.on").get_attribute("data-day"); pg.locator("[data-next]").first.click()
+        assert pg.locator(".if-stop.on").get_attribute("data-day") != d1, "and a finished day's to the next day"
         # Conference games hang a tab with the conference's logo, clear of the diamond;
         # the rank is by the name and both records are on their own line.
         pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
@@ -77,6 +81,18 @@ try:
         pg.screenshot(path=f"{OUT}/03-editor.png")
         pg.click("#m-save"); pg.wait_for_timeout(200)
         assert pg.evaluate(order_js) == before, "saving a score keeps every game in its place"
+        # Cards don't say "Non-conference"; the base for the next day waits for the last final.
+        assert "Non-conference" not in pg.inner_text(".games")
+        assert not pg.locator("[data-next]").count(), "no next-day base while games are left"
+        # Typing: the next half inning is lit, and a tie after seven adds an eighth.
+        pg.locator(".game.upcoming").first.click(); pg.wait_for_selector(".ed-modal #m-grid")
+        assert pg.inner_text("#m-half") == "Top 1st" and pg.locator(".ed-cell.next").count() == 1 and pg.locator("#m-save.waiting").count() == 1
+        pg.focus("input[data-side='away'][data-inn='0']")
+        for _ in range(14): pg.keyboard.type("1"); pg.keyboard.press("Tab")
+        assert pg.inner_text("#m-half") == "Top 8th" and pg.evaluate("document.activeElement.dataset.inn") == "7", pg.inner_text("#m-half")
+        for v in ("0", "1"): pg.keyboard.type(v); pg.keyboard.press("Tab")
+        assert pg.inner_text("#m-half").startswith("Final: ") and not pg.locator("#m-save.waiting").count()
+        pg.click(".ed-modal [data-x]"); pg.wait_for_timeout(100)
         # manual entry with extra inning
         pg.locator(".game:not(.placeholder)").nth(3).click(); pg.wait_for_selector("dialog[open]")
         pg.click("#m-addinn")
@@ -102,7 +118,7 @@ try:
         pg.locator(".game:not(.placeholder)").nth(4).click(); pg.wait_for_selector("dialog[open] .bx")
         # a played game opens as a box score; Edit score opens the editor
         box = pg.locator("dialog[open]").inner_text().lower()
-        assert "edit score" in box and "where" in box and pg.locator("dialog[open] .bx-ls").count() == 1, "box score view"
+        assert "edit score" in box and "scoring" in box and pg.locator("dialog[open] .bx-ls").count() == 1 and pg.locator("dialog[open] .bx-scoring li").count() >= 1 and pg.locator("dialog[open] .pteam").count() == 2, "box score view"
         pg.click("#bx-edit"); pg.wait_for_selector("#m-grid input")
         saved = [pg.input_value(f"#m-{k}") for k in ("awayH", "homeH", "awayE", "homeE")]
         print("estimated H/E on save:", saved)

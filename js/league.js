@@ -1,19 +1,19 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222194718';
-import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222194718';
-import { simulate, simulateLine } from './lineups.js?v=20261222194718';
-import { ensureRosters, usedNames } from './roster.js?v=20261222194718';
-import { estimateHitsErrors } from './sim.js?v=20261222194718';
-import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, RATING_KEYS } from './offseason.js?v=20261222194718';
-import { awardsOf, settleAwards } from './awards.js?v=20261222194718';
-import { seasonStats } from './stats.js?v=20261222194718';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261222194718';
-import { replayRatings, ensureBase } from './ratings.js?v=20261222194718';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261222194718';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222194718';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261222194718';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261222200736';
+import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261222200736';
+import { simulate, simulateLine } from './lineups.js?v=20261222200736';
+import { ensureRosters, usedNames } from './roster.js?v=20261222200736';
+import { estimateHitsErrors } from './sim.js?v=20261222200736';
+import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, RATING_KEYS } from './offseason.js?v=20261222200736';
+import { awardsOf, settleAwards } from './awards.js?v=20261222200736';
+import { seasonStats } from './stats.js?v=20261222200736';
+import { generatePoll, releaseDuePolls } from './polls.js?v=20261222200736';
+import { replayRatings, ensureBase } from './ratings.js?v=20261222200736';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261222200736';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261222200736';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261222200736';
 
 export const SCHEMA_VERSION = 4;
 

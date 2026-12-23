@@ -1,10 +1,10 @@
 // The full box score: batting and pitching for both teams, the notes under
 // them, and the play-by-play. Shown in the game window (see js/ui.js).
 
-import { BAT, PIT } from './game.js?v=20261222194718';
-import { playerIndex } from './roster.js?v=20261222194718';
-import { ipText } from './stats.js?v=20261222194718';
-import { esc } from './util.js?v=20261222194718';
+import { BAT, PIT } from './game.js?v=20261222200736';
+import { playerIndex } from './roster.js?v=20261222200736';
+import { ipText } from './stats.js?v=20261222200736';
+import { esc } from './util.js?v=20261222200736';
 
 export const playerHref = id => `#/player/${encodeURIComponent(id)}`;
 const POS_TEXT = { P: 'pitcher', C: 'catcher', '1B': 'first base', '2B': 'second base', '3B': 'third base', SS: 'shortstop', LF: 'left field', CF: 'center field', RF: 'right field', DP: 'designated player' };
@@ -38,7 +38,38 @@ function facedNotes(B, nm) {
   return out;
 }
 
-export function playerBox(season, g, labels) {
+// A small base: a diamond in a team's color.
+export const baseMark = (fill, edge = fill) => `<svg class="base-mark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 95 50 50 95 5 50Z" fill="${esc(fill)}" stroke="${esc(edge)}" stroke-width="6" stroke-linejoin="round"/></svg>`;
+
+// The top of the box score: pitchers of record, each team's best bats and how
+// every run scored. `look[side]` = { name, bg, block } (name already escaped).
+export function boxOverview(season, g, look) {
+  const B = g.box, ix = playerIndex(season);
+  if (!B) return '';
+  const full = i => ix.get(B.ids[i])?.p?.name || 'Unknown player', nm = i => shortName(full(i));
+  const link = i => `<a class="pl-link" href="${playerHref(B.ids[i])}" title="${esc(full(i))}">${esc(nm(i))}</a>`;
+  const mark = (k, t) => `<span class="bx-run">${baseMark(look[k].bg)}<b style="${look[k].block.replace(/^background:[^;]*;/, '')}">${t}</b></span>`;
+  const dec = (i, t) => {
+    if (i == null || i < 0) return '';
+    const k = B.home.pit.some(p => p[0] === i) ? 'home' : 'away', p = B[k].pit.find(x => x[0] === i), r = recordThrough(season, g, B.ids[i]);
+    if (!p) return '';
+    return `<div class="bx-dec">${mark(k, t)}<div><b>${link(i)}</b> <span class="muted">${t === 'S' ? `${r.s} save${r.s === 1 ? '' : 's'}` : `${r.w}-${r.l}`}</span><div class="muted">${ipText(p[PIT.OUTS])} IP, ${p[PIT.K]} K, ${p[PIT.ER]} ER</div></div></div>`;
+  };
+  const bats = k => {
+    const list = B[k].bat.map(b => ({ b, v: b[BAT.H] + 2 * b[BAT.HR] + b[BAT.T] + b[BAT.RBI] + b[BAT.R] * .5 + b[BAT.BB] * .3 })).filter(x => x.b[BAT.H] || x.b[BAT.RBI] || x.b[BAT.BB]).sort((a, b) => b.v - a.v).slice(0, 3);
+    const line = b => [`${b[BAT.H]}-${b[BAT.AB]}`, ...[['HR', BAT.HR], ['3B', BAT.T], ['2B', BAT.D], ['RBI', BAT.RBI], ['BB', BAT.BB]].filter(([, c]) => b[c]).map(([t, c]) => (b[c] > 1 || t === 'RBI' ? `${b[c]} ${t}` : t))].join(', ');
+    return `<div class="bx-bats"><h3 style="border-color:${esc(look[k].bg)}">${look[k].name}</h3>${list.map(({ b }) => `<div><b>${link(b[0])}</b><span>${line(b)}</span></div>`).join('') || '<div class="muted">No hits</div>'}</div>`;
+  };
+  const sc = { away: 0, home: 0 }, plays = [];
+  B.plays.forEach((half, i) => { const k = i % 2 ? 'home' : 'away';
+    for (const e of half) { const n = Array.isArray(e[4]) ? e[4].length : 0; if (!n) continue; sc[k] += n;
+      plays.push(`<li>${mark(k, `+${n}`)}<span><small class="muted">${i % 2 ? 'Bottom' : 'Top'} ${INN(Math.floor(i / 2) + 1)}</small>${playText(e, full, nm)}</span><b class="bx-sc">${sc.away}-${sc.home}</b></li>`); } });
+  return `<div class="bx-sec bx-over"><div class="bx-decs">${dec(B.w, 'W')}${dec(B.l, 'L')}${dec(B.s, 'S')}</div>
+    <div class="bx-tops">${bats('away')}${bats('home')}</div>
+    <h3>Scoring</h3><ol class="bx-scoring">${plays.join('')}</ol></div>`;
+}
+
+export function playerBox(season, g, look) {
   const B = g.box, ix = playerIndex(season);
   if (!B) return '<div class="bx-sec"><p class="small muted" style="margin:0">No player box score for this game yet. Settings → Simulation can create the missing ones.</p></div>';
   const P = i => ix.get(B.ids[i])?.p, full = i => P(i)?.name || 'Unknown player', nm = i => shortName(full(i));
@@ -60,8 +91,8 @@ export function playerBox(season, g, labels) {
     ${S.pit.map(p => `<tr><td>${link(p[0])} ${dec(p[0])}</td><td>${ipText(p[PIT.OUTS])}</td>${cols.map(c => `<td>${p[c]}</td>`).join('')}</tr>`).join('')}
     ${S.pit.length > 1 ? `<tr class="tot"><td>Totals</td><td>${ipText(tot(PIT.OUTS))}</td>${cols.map(c => `<td>${tot(c)}</td>`).join('')}</tr>` : ''}</tbody></table>${notes ? `<div class="pnotes">${notes}</div>` : ''}`; };
   const faced = facedNotes(B, nm);
-  return `<div class="bx-sec bx-players">${['away', 'home'].map(k => `<div class="pteam"><div class="pteam-h">${labels[k]}</div>${batting(k)}${pitching(k)}</div>`).join('')}${faced.length ? `<p class="bx-faced small muted">${faced.join(' ')}</p>` : ''}</div>
-    <details class="bx-sec bx-pbp"><summary>Play-by-play</summary>${playByPlay(B, full, nm, labels)}</details>`;
+  return `<div class="bx-sec bx-players">${['away', 'home'].map(k => `<div class="pteam"><div class="pteam-h" style="${look[k].block}">${look[k].name}</div>${batting(k)}${pitching(k)}</div>`).join('')}${faced.length ? `<p class="bx-faced small muted">${faced.join(' ')}</p>` : ''}</div>
+    <details class="bx-sec bx-pbp"><summary>Play-by-play</summary>${playByPlay(B, full, nm, look)}</details>`;
 }
 
 const INN = n => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -93,12 +124,12 @@ function playText(e, full, nm) {
   return `${who} ${text}.${ran(on)}`;
 }
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-function playByPlay(B, full, nm, labels) {
+function playByPlay(B, full, nm, look) {
   const sc = { away: 0, home: 0 };
   return B.plays.map((half, i) => {
     const side = i % 2 ? 'home' : 'away';
     const s0 = sc[side], cnt = f => half.filter(f).length, h = cnt(e => ['sgl', 'dbl', 'tri', 'hr'].includes(e[0])), er = cnt(e => e[0] === 'err'), end = half.find(e => e[0] === 'end');
     const items = half.filter(e => e[0] !== 'end').map(e => { const n = Array.isArray(e[4]) ? e[4].length : 0; sc[side] += n; return `<li${n ? ' class="run"' : ''}>${playText(e, full, nm)}${n ? ` <span class="score">${sc.away}–${sc.home}</span>` : ''}</li>`; }).join('');
-    return `<div class="pbp-half"><h4>${i % 2 ? 'Bottom' : 'Top'} ${INN(Math.floor(i / 2) + 1)} <span class="muted">· ${labels[side]}</span></h4><ol>${items}</ol><div class="pbp-sum">${pl(sc[side] - s0, 'run')}, ${pl(h, 'hit')}, ${pl(er, 'error')}${end ? `, ${end[1]} left on base` : ''}</div></div>`;
+    return `<div class="pbp-half"><h4>${baseMark(look[side].bg)}${i % 2 ? 'Bottom' : 'Top'} ${INN(Math.floor(i / 2) + 1)} <span class="muted">${look[side].name}</span></h4><ol>${items}</ol><div class="pbp-sum">${pl(sc[side] - s0, 'run')}, ${pl(h, 'hit')}, ${pl(er, 'error')}${end ? `, ${end[1]} left on base` : ''}</div></div>`;
   }).join('');
 }
