@@ -8,12 +8,12 @@
 // The library is league.brackets, so it's saved and backed up with the
 // dynasty. A season plays its own copy (settings.customBrackets).
 
-import { ctx, app, $, $$, esc, toast, persist, cache, confLogo } from './ui.js?v=20261222203638';
+import { ctx, app, $, $$, esc, toast, persist, cache, confLogo } from './ui.js?v=20261222210301';
 import { DAYS, DAY_NAMES, TEMPLATES, validate, simulate, refText, condText, ordinal, gameTime, poolStandings, roundRobin,
-  singleElimTemplate, doubleElimTemplate, poolPlayTemplate, finish, newId } from './custom-bracket.js?v=20261222203638';
-import { conferences } from './standings.js?v=20261222203638';
-import { afterChange } from './league.js?v=20261222203638';
-import { setConfFormat, customPlan, confTourneyStarted, refreshCustomBracket } from './postseason.js?v=20261222203638';
+  singleElimTemplate, doubleElimTemplate, poolPlayTemplate, finish, newId } from './custom-bracket.js?v=20261222210301';
+import { conferences } from './standings.js?v=20261222210301';
+import { afterChange } from './league.js?v=20261222210301';
+import { setConfFormat, customPlan, confTourneyStarted, refreshCustomBracket } from './postseason.js?v=20261222210301';
 
 const lib = () => (ctx.league.brackets ||= []);
 const season = () => ctx.league.seasons[ctx.league.currentYear];

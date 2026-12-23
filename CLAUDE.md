@@ -23,7 +23,9 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   scores and kept in `season.awards`. Nothing is given out before the last
   conference tournament ends (conference) or a champion is crowned (national);
   settled conference awards don't move during the NCAA tournament. Finished
-  seasons keep their winners even if `VERSION` or the formula changes.
+  seasons keep their winners even if `VERSION` or the formula changes. A
+  conference's all-freshman team is its best freshmen at any position
+  (`freshTeam`); awards from before it existed gain one (`addFreshTeams`).
 - `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages.
 - `js/views-records.js` + `leagueBook` in `js/teambook.js`: the Players side of
   the Records page (`#/records/players`): single game, season and career.

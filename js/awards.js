@@ -1,5 +1,6 @@
 // Season awards: player, pitcher and freshman of the year, All-America and
-// all-conference teams, nationally and for every conference.
+// all-conference teams and all-freshman teams, nationally and for every
+// conference.
 //
 // Each player gets a value in runs from his box scores: what he produced above
 // an average player, plus credit for the strength of the pitching (or hitting)
@@ -11,11 +12,11 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261222203638';
-import { playerIndex } from './roster.js?v=20261222203638';
-import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222203638';
-import { records, isFinal, isIndependent } from './standings.js?v=20261222203638';
-import { hashStr } from './util.js?v=20261222203638';
+import { BAT, PIT } from './game.js?v=20261222210301';
+import { playerIndex } from './roster.js?v=20261222210301';
+import { seasonStats, qualifiedBat, qualifiedPit } from './stats.js?v=20261222210301';
+import { records, isFinal, isIndependent } from './standings.js?v=20261222210301';
+import { hashStr } from './util.js?v=20261222210301';
 
 const VERSION = 2;
 // The games conference awards count.
@@ -81,24 +82,50 @@ function chooseTeam(list, slots, used, scale) {
   return out;
 }
 
+const share = (x, scale) => Math.max(x.okBat ? x.bat / scale.bat : -9, x.okPit ? x.pit / scale.pit : -9);
+const scaleOf = l => ({ bat: topAverage(l.filter(x => x.okBat), x => x.bat), pit: topAverage(l.filter(x => x.okPit), x => x.pit) });
+
+// A conference's all-freshman team: its best freshmen whatever they play, as
+// the real ones do it, since a conference rarely has a regular freshman at
+// every position. Up to 12 with at most four pitchers, and about two thirds of
+// those who played enough, but at least six if there are that many. The Freshman of the Year is always on it.
+const FRESH = 12, FRESH_ARMS = 4;
+function freshTeam(list, scale, top) {
+  const fr = list.filter(x => x.cls === 1 && (x.okBat || x.okPit)).sort((a, b) => (b.id === top) - (a.id === top) || share(b, scale) - share(a, scale) || (a.id < b.id ? -1 : 1));
+  const size = Math.min(FRESH, Math.max(6, Math.ceil(fr.length * 2 / 3))), out = []; let arms = 0;
+  for (const x of fr) {
+    const pos = x.okPit && (!x.okBat || x.pit / scale.pit >= x.bat / scale.bat) ? 'P' : x.pos || 'UT';
+    if (out.length < size && (pos !== 'P' || arms++ < FRESH_ARMS)) out.push({ id: x.id, pos });
+  }
+  return out;
+}
+// Adds the all-freshman teams to conference awards that don't have them yet:
+// new ones, and ones given out before these teams existed (nothing else moves).
+function addFreshTeams(season, conf, reg = null) {
+  const todo = Object.entries(conf).filter(([, g]) => !g.freshmen);
+  if (!todo.length) return;
+  reg ||= playerValues(season, confGames).players;
+  const scale = scaleOf(reg);
+  for (const [c, g] of todo) g.freshmen = freshTeam(reg.filter(x => season.teams[x.school]?.conference === c), scale, g.freshman?.id);
+}
+
 function group(list, scale, { teams, pitchers }) {
   const bats = list.filter(x => x.okBat), arms = list.filter(x => x.okPit), fr = list.filter(x => x.cls === 1 && (x.okBat || x.okPit));
   // Hitters and pitchers are put on one scale, so either can be the top freshman.
-  const share = x => Math.max(x.okBat ? x.bat / scale.bat : -9, x.okPit ? x.pit / scale.pit : -9);
   const used = new Set();
   return {
-    player: pick(best(bats, x => hitter(x, scale))), pitcher: pick(best(arms, x => x.pit)), freshman: pick(best(fr, share)),
+    player: pick(best(bats, x => hitter(x, scale))), pitcher: pick(best(arms, x => x.pit)), freshman: pick(best(fr, x => share(x, scale))),
     teams: Array.from({ length: teams }, () => chooseTeam(list, SLOTS(pitchers), used, scale)),
   };
 }
 const topAverage = (l, f) => { const v = l.map(f).sort((a, b) => b - a).slice(0, 10); return Math.max(1, v.reduce((a, b) => a + b, 0) / (v.length || 1)); };
 
 function compute(season, keepConf = null) {
-  const scaleOf = l => ({ bat: topAverage(l.filter(x => x.okBat), x => x.bat), pit: topAverage(l.filter(x => x.okPit), x => x.pit) });
   const nat = playerValues(season).players, reg = keepConf ? [] : playerValues(season, confGames).players;
   const size = {}; for (const t of Object.values(season.teams)) size[t.conference] = (size[t.conference] || 0) + 1;
   const conf = keepConf || {}, rs = keepConf ? null : scaleOf(reg);
   if (!keepConf) for (const c of Object.keys(size)) if (!isIndependent(c) && size[c] >= 4) conf[c] = group(reg.filter(x => season.teams[x.school]?.conference === c), rs, { teams: 2, pitchers: 2 });
+  addFreshTeams(season, conf, keepConf ? null : reg);
   return { nat: { ...group(nat, scaleOf(nat), { teams: 3, pitchers: 3 }), freshmen: chooseTeam(nat.filter(x => x.cls === 1), SLOTS(3), new Set(), scaleOf(nat)) }, conf };
 }
 
@@ -116,7 +143,7 @@ export function awardsOf(season) {
   const who = hashStr(Object.values(season.teams).map(t => `${t.school}:${t.conference}`).sort().join('|'));
   const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards;
   // A finished season keeps its winners, even ones picked under older rules.
-  if (had && (had.sig === sig || (natFinal(season) && had.sig.slice(had.sig.indexOf('|') + 1) === body))) return had;
+  if (had && (had.sig === sig || (natFinal(season) && had.sig.slice(had.sig.indexOf('|') + 1) === body))) { addFreshTeams(season, had.conf || {}); return had; }
   // Settled conference awards stay settled while the NCAA tournament goes on
   // (it moves the ratings that strength of schedule uses), unless one of the
   // games they count is changed.
@@ -146,7 +173,7 @@ export function playerAwards(season, id) {
     if (w('pitcher')) out.push({ text: `${who} Pitcher of the Year`, big: name === 'nat', kind: 'pitcher', conf });
     if (w('freshman')) out.push({ text: `${who} Freshman of the Year`, big: name === 'nat', kind: 'freshman', conf });
     g.teams.forEach((t, i) => { if (t.some(x => x.id === id)) out.push({ text: name === 'nat' ? `${NTH[i]}-team All-American` : `${NTH[i]}-team All-${who}`, big: false, kind: 'team', conf, n: i }); });
-    if (g.freshmen?.some(x => x.id === id)) out.push({ text: 'Freshman All-American', big: false, kind: 'freshteam', conf });
+    if (g.freshmen?.some(x => x.id === id)) out.push({ text: name === 'nat' ? 'Freshman All-American' : `${who} All-Freshman team`, big: false, kind: 'freshteam', conf });
   };
   if (natFinal(season)) add(a.nat, 'National', 'nat');
   for (const [c, g] of Object.entries(a.conf)) add(g, c, 'conf');

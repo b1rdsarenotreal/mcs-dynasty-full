@@ -135,6 +135,16 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
   assert.ok(poy.ops > avgs[Math.floor(avgs.length * 0.15)], `the player of the year can hit: ${poy.ops.toFixed(3)} OPS`);
   assert.equal(Object.keys(a.conf).length, 6);
   for (const [c, g] of Object.entries(a.conf)) for (const w of [g.player, g.pitcher, g.freshman, ...g.teams.flat()]) if (w) assert.equal(s.teams[ix.get(w.id).school].conference, c);
+  // Every conference has an all-freshman team, led by its Freshman of the Year;
+  // awards from before those teams existed gain one and change nothing else.
+  for (const [c, g] of Object.entries(a.conf)) {
+    assert.ok(g.freshmen.length >= 4 && g.freshmen.length <= 12, `${c}: ${g.freshmen.length} freshmen`); assert.equal(g.freshmen[0].id, g.freshman.id); assert.ok(g.freshmen.filter(x => x.pos === 'P').length <= 4);
+    for (const w of g.freshmen) { assert.equal(ix.get(w.id).p.cls, 1); assert.equal(s.teams[ix.get(w.id).school].conference, c); }
+    assert.ok(playerAwards(s, g.freshman.id).some(x => x.text === `${c} All-Freshman team` && x.kind === 'freshteam' && x.conf === c));
+  }
+  { const old = structuredClone(s.awards), rest = o => JSON.stringify(o, (k, v) => (k === 'freshmen' ? undefined : v)), was = rest(old);
+    for (const g of Object.values(old.conf)) delete g.freshmen;
+    s.awards = old; const now = awardsOf(s); assert.equal(rest(now), was); assert.ok(Object.values(now.conf).every(g => g.freshmen.length >= 4)); }
   // Same line against better opponents is worth more.
   const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');
   assert.ok(playerAwards(s, a.nat.player.id).some(x => x.text === 'National Player of the Year' && x.big));
