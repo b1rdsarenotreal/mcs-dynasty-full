@@ -1,15 +1,15 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261222193458';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261222193458';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261222193458';
-import { ovr } from './sim.js?v=20261222193458';
-import { simGames, addGame, weekName } from './league.js?v=20261222193458';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261222193458';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261222193458';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261222193458';
-import { fmtPct, hashStr } from './util.js?v=20261222193458';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261222193458';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261222194718';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261222194718';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261222194718';
+import { ovr } from './sim.js?v=20261222194718';
+import { simGames, addGame, weekName } from './league.js?v=20261222194718';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261222194718';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261222194718';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261222194718';
+import { fmtPct, hashStr } from './util.js?v=20261222194718';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261222194718';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -299,12 +299,23 @@ export function renderStandings(arg = '') {
   for (const g of s.games) if (g.type === 'regular' && g.confGame && !isFinal(g)) for (const t of [g.home, g.away]) left[t] = (left[t] || 0) + 1;
   const lastN = (t, n) => (recs[t].results || []).slice(-n);
   const l10 = t => { const x = lastN(t, 10); return `${x.filter(v => v === 'W').length}-${x.filter(v => v === 'L').length}`; };
-// Last five as small diamonds: filled for a win, empty for a loss, newest on
-  // the right, with wins in a row joined.
-  const form = t => { const l = lastN(t, 5).map(v => v === 'W'), x = i => 6.5 + i * 12, info = teamInfo(t);
+// Last five as diamonds: filled for a win, empty for a loss, newest on the
+  // right, with wins in a row joined. Hovering shows the scores and opponents.
+  const byTeam = {};
+  for (const g of s.games.filter(isFinal).sort((a, b) => a.week - b.week || a.order - b.order || a.id - b.id)) for (const t of [g.home, g.away]) (byTeam[t] ||= []).push(g);
+  const last5 = t => (byTeam[t] || []).slice(-5);
+  // `step`: space per game; `d`: half a diamond's width.
+  const diamonds = (t, step, d) => { const l = last5(t).map(g => winnerOf(g) === t), x = i => step * (i + .5), h = d * 2 + 4, y = h / 2, info = teamInfo(t);
     const light = c => !/^#[0-9a-f]{6}$/i.test(c || '') || readableOn(c) !== '#ffffff';
     const color = !light(info?.color) ? info.color : !light(info?.altColor) ? info.altColor : null;
-    return `<svg class="st-form" width="61" height="13" viewBox="0 0 61 13" role="img" aria-label="Last five, oldest first: ${l.map(w => (w ? 'win' : 'loss')).join(', ')}"${color ? ` style="--tc:${esc(color)}"` : ''}>${l.map((w, i) => (w && l[i - 1] ? `<path class="run" d="M${x(i - 1)} 6.5H${x(i)}"/>` : '')).join('')}${l.map((w, i) => `<path class="${w ? 'w' : 'l'}" d="M${x(i)} 2.2l4.3 4.3-4.3 4.3-4.3-4.3z"/>`).join('')}</svg>`; };
+    return `<svg class="st-form" width="${step * 5}" height="${h}" viewBox="0 0 ${step * 5} ${h}" aria-hidden="true"${color ? ` style="--tc:${esc(color)}"` : ''}>${l.map((w, i) => (w && l[i - 1] ? `<path class="run" d="M${x(i - 1)} ${y}H${x(i)}"/>` : '')).join('')}${l.map((w, i) => `<path class="${w ? 'w' : 'l'}" d="M${x(i)} ${y - d}l${d} ${d}-${d} ${d}-${d}-${d}z"/>`).join('')}</svg>`; };
+  const l5Game = (t, g) => { const home = g.home === t, opp = home ? g.away : g.home;
+    return { won: winnerOf(g) === t, opp, score: home ? `${g.homeR}-${g.awayR}` : `${g.awayR}-${g.homeR}`, at: (g.site || (g.neutral ? null : g.home)) === opp ? 'at' : 'vs.' }; };
+  const form = t => { const l = last5(t).map(g => l5Game(t, g));
+    return l.length ? `<button type="button" class="st-l5" data-l5="${esc(t)}" aria-label="Last five, oldest first: ${esc(l.map(x => `${x.won ? 'won' : 'lost'} ${x.score} ${x.at} ${x.opp}`).join(', '))}">${diamonds(t, 21, 7)}</button>` : ''; };
+  const l5Popup = t => `<div class="wkp-head">${logoImg(teamInfo(t), 18)}<b>${esc(t)}</b><span class="muted">Last 5, newest on the right</span></div>
+    <div class="l5-pop">${diamonds(t, 62, 9)}<div class="l5-row">${last5(t).map(g => { const x = l5Game(t, g);
+      return `<div><b>${x.score}</b><span class="pt-logo wkp-logo">${logoImg(teamInfo(x.opp), 18)}</span><span class="muted">${x.at} ${esc(teamInfo(x.opp)?.abbr || x.opp)}</span></div>`; }).join('')}</div></div>`;
   const gbTxt = x => x.gb ? x.gb.toFixed(1).replace('.0', '') : '—';
   const info = c => {
     const st = confStandings(s, c, regRecs, r), n = st.length;
@@ -332,17 +343,17 @@ export function renderStandings(arg = '') {
       <div class="table-wrap"><table>
         <thead><tr><th></th><th>Team</th><th class="num">Conf</th><th class="num">GB</th><th class="num">Overall</th><th class="num">L10</th><th class="num">Strk</th></tr></thead>
         <tbody>${I.st.map((x, i) => `<tr class="${i === I.size - 1 && I.size < I.n ? 'cutline' : ''}"><td class="num muted">${i + 1}</td><td>${team(x.team)}</td>
-          <td class="num"><b>${x.cw}-${x.cl}</b></td><td class="num muted">${gbTxt(x)}</td><td class="num">${recs[x.team].w}-${recs[x.team].l}</td><td class="num">${l10(x.team)}</td><td class="num">${strk(x.streak)}</td></tr>${i === I.size - 1 ? cutRow(I, 7) : ''}`).join('')}</tbody></table></div>
+          <td class="num"><b>${x.cw}-${x.cl}</b></td><td class="num muted">${gbTxt(x)}</td><td class="num"><b>${recs[x.team].w}-${recs[x.team].l}</b></td><td class="num">${l10(x.team)}</td><td class="num">${strk(x.streak)}</td></tr>${i === I.size - 1 ? cutRow(I, 7) : ''}`).join('')}</tbody></table></div>
       <div class="row st-foot"><a class="btn sm" href="#/standings/${encodeURIComponent(c)}">Full standings</a><span class="spacer"></span>${commish(c, I)}</div></div>`; };
   const soloView = c => { const I = info(c), maxGb = Math.max(1, ...I.st.map(x => x.gb || 0)), lead = I.st[0];
     return `<div class="st-solo"><div class="card st-panel st-main">${band(c, I, true)}${unevenNote(I)}
       <div class="table-wrap"><table class="st-full">
-        <thead><tr><th></th><th>Team</th><th class="num">Conf</th><th>Pct</th><th class="num">GB</th><th class="num" title="Conference games left">Left</th><th class="num">Overall</th><th class="num">Home</th><th class="num">Away</th><th class="num">Neutral</th><th class="num" title="Runs scored and allowed">RS–RA</th><th>Last 5</th><th class="num">L10</th><th class="num">Strk</th><th class="num">${indexName(s)}</th></tr></thead>
-        <tbody>${I.st.map((x, i) => { const R = recs[x.team], p = (x.cw + x.cl) ? x.cw / (x.cw + x.cl) : 0, d = R.rs - R.ra;
+        <thead><tr><th></th><th>Team</th><th class="num">Conf</th><th>Pct</th><th class="num">GB</th><th class="num" title="Conference games left">Left</th><th class="num">Overall</th><th class="num">Home</th><th class="num">Away</th><th class="num">Neutral</th><th class="st-l5-cell">Last 5</th><th class="num">L10</th><th class="num">Strk</th><th class="num">${indexName(s)}</th></tr></thead>
+        <tbody>${I.st.map((x, i) => { const R = recs[x.team], p = (x.cw + x.cl) ? x.cw / (x.cw + x.cl) : 0;
           return `<tr class="${i === I.size - 1 && I.size < I.n ? 'cutline' : ''}"><td class="num muted">${i + 1}</td><td>${team(x.team)}</td><td class="num"><b>${x.cw}-${x.cl}</b></td>
             <td><span class="st-pct"><i style="width:${(p * 100).toFixed(0)}%"></i></span> <span class="muted small">${fmtPct(p)}</span></td><td class="num">${gbTxt(x)}</td><td class="num muted">${left[x.team] || 0}</td>
-            <td class="num">${R.w}-${R.l}</td><td class="num">${R.hw}-${R.hl}</td><td class="num">${R.aw}-${R.al}</td><td class="num">${R.nw || 0}-${R.nl || 0}</td>
-            <td class="num">${R.rs}–${R.ra} <span class="${d >= 0 ? 'good' : 'bad'}">${d >= 0 ? '+' : ''}${d}</span></td><td>${form(x.team)}</td><td class="num">${l10(x.team)}</td><td class="num">${strk(R.streak)}</td><td class="num">${r[x.team]?.rank ?? '—'}</td></tr>${i === I.size - 1 ? cutRow(I, 15) : ''}`; }).join('')}</tbody></table></div>
+            <td class="num"><b>${R.w}-${R.l}</b></td><td class="num">${R.hw}-${R.hl}</td><td class="num">${R.aw}-${R.al}</td><td class="num">${R.nw || 0}-${R.nl || 0}</td>
+            <td class="st-l5-cell">${form(x.team)}</td><td class="num">${l10(x.team)}</td><td class="num">${strk(R.streak)}</td><td class="num">${r[x.team]?.rank ?? '—'}</td></tr>${i === I.size - 1 ? cutRow(I, 14) : ''}`; }).join('')}</tbody></table></div>
       <div class="row st-foot"><span class="small muted">${I.size < I.n ? `The line marks the top ${I.size}, who make the conference tournament.` : I.size ? `All ${I.n} teams make the conference tournament.` : 'No conference tournament this season.'}</span><span class="spacer"></span>${commish(c, I)}</div></div>
       <aside class="st-side">
         <div class="card"><h3>The race</h3><div class="st-race">${I.st.slice(0, 10).map((x, i) => { const tc = teamInfo(x.team)?.color || '#555555';
@@ -358,6 +369,7 @@ export function renderStandings(arg = '') {
     ${solo ? soloView(solo) : `<details class="card small" style="margin-bottom:16px"><summary><b>Tiebreakers</b></summary><ol style="margin:8px 0 0 18px">${TIEBREAKERS.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
       <p class="muted" style="margin:6px 0 0">The same order seeds the conference tournaments.</p></details>
     <div class="grid wide st-grid">${confs.map(panel).join('')}${indepCard}</div>`}`;
+  bindPopups(app, 'l5', l5Popup);
   $$('[data-champ]').forEach(sel => (sel.onchange = () => {
     s.overrides.regChamps ||= {};
     if (sel.value) s.overrides.regChamps[sel.dataset.champ] = sel.value; else delete s.overrides.regChamps[sel.dataset.champ];
@@ -408,18 +420,20 @@ function weekPopupHtml(s, t, games, key) {
     }).join('')}`;
 }
 
-function bindWeekPopups(root, s, weekGames, key) {
+const bindWeekPopups = (root, s, weekGames, key) => bindPopups(root, 'wk', t => { const gs = weekGames(t); return gs.length ? weekPopupHtml(s, t, gs, key) : ''; });
+
+// Small panels that show while a [data-<attr>] element is hovered, focused or tapped.
+function bindPopups(root, attr, html) {
   document.querySelector('.wk-pop')?.remove();
   const pop = document.createElement('div');
   pop.className = 'wk-pop'; pop.setAttribute('role', 'tooltip'); pop.hidden = true;
   document.body.appendChild(pop);
-  let owner = null;
-  const hide = () => { pop.hidden = true; owner = null; };
+  let pinned = false; // tapped or clicked: stays open until the next tap elsewhere, or a scroll
+  const hide = () => { pop.hidden = true; pinned = false; };
   const show = el => {
-    const t = el.dataset.wk, gs = weekGames(t);
-    if (!gs.length) return;
-    owner = el;
-    pop.innerHTML = weekPopupHtml(s, t, gs, key);
+    const body = html(el.dataset[attr]);
+    if (!body) return;
+    pop.innerHTML = body;
     pop.hidden = false;
     // Below the record, or above it when there's no room; kept on screen.
     const r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
@@ -429,12 +443,12 @@ function bindWeekPopups(root, s, weekGames, key) {
     pop.style.top = `${(below ? r.bottom + 8 : r.top - h - 8) + window.scrollY}px`;
     pop.classList.toggle('above', !below);
   };
-  $$('[data-wk]', root).forEach(el => {
-    el.onmouseenter = () => show(el);
-    el.onmouseleave = hide;
+  $$(`[data-${attr}]`, root).forEach(el => {
+    el.onmouseenter = () => { pinned = false; show(el); };
+    el.onmouseleave = () => { if (!pinned) hide(); };
     el.onfocus = () => show(el);
     el.onblur = hide;
-    el.onclick = e => { e.stopPropagation(); show(el); };
+    el.onclick = e => { e.stopPropagation(); show(el); pinned = true; };
     el.onkeydown = e => { if (e.key === 'Escape') { hide(); el.blur(); } };
   });
   window.addEventListener('hashchange', () => pop.remove(), { once: true });

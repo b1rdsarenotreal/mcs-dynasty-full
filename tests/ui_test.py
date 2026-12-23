@@ -29,12 +29,20 @@ try:
         # Standings: every conference at once, or one with the full table and the race
         assert pg.locator(".st-panel").count() >= 6 and pg.locator(".st-pills a.on", has_text="All conferences").count() == 1
         pg.click(".st-pills a:has-text('Big Ten')"); pg.wait_for_selector(".st-full")
-        assert pg.locator(".st-full svg.st-form").count() >= 5 and pg.locator(".st-race .st-rr").count() >= 5 and pg.locator(".st-leaders a.on").count() == 1, "single conference: race and leaders"
-        assert "Neutral" in pg.locator(".st-full thead").inner_text()
+        assert pg.locator(".st-race .st-rr").count() >= 5 and pg.locator(".st-leaders a.on").count() == 1, "single conference: race and leaders"
+        head = pg.locator(".st-full thead").inner_text()
+        assert "Neutral" in head and "RS" not in head
         pg.screenshot(path=f"{OUT}/01b-standings-solo.png", full_page=True)
         pg.goto(url + "#/schedule"); pg.wait_for_selector(".game")
         pg.click("#w-sim"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/02-schedule.png", full_page=False)
+        # Last 5: the scores and opponents only show while it's hovered
+        pg.goto(url + "#/standings/Big%20Ten"); pg.wait_for_selector("[data-l5]")
+        assert not pg.locator(".wk-pop").is_visible()
+        l5 = pg.locator("[data-l5]").first; l5.hover(); assert pg.locator(".wk-pop .l5-row > div").count() == min(5, l5.locator("path:not(.run)").count())
+        pg.screenshot(path=f"{OUT}/01c-last5.png")
+        pg.mouse.move(5, 5); assert not pg.locator(".wk-pop").is_visible(), "closes when the mouse leaves"
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
         # open a game and simulate in the editor, then save
         # Conference games hang a tab with the conference's logo, clear of the diamond;
         # the rank is by the name and both records are on their own line.

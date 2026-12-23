@@ -119,7 +119,8 @@ postseason days whose matchups aren't set yet. One day's games show at a time
 (`ui.day`). `gameCard` in `js/ui.js` is the two-color card: conference games
 hang a tab with the conference logo that must not cover the diamond; the rank
 sits by the name, and the record line is overall (conference). Last 5 in the
-full standings is small diamonds, wins in a row joined; keep it about 60px wide.
+full standings is small diamonds, wins in a row joined, with the scores and
+opponents in a panel on hover (`bindPopups`, shared with the poll).
 
 ## Next
 
