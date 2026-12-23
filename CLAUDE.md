@@ -26,6 +26,8 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   seasons keep their winners even if `VERSION` or the formula changes. A
   conference's all-freshman team is its best freshmen at any position
   (`freshTeam`); awards from before it existed gain one (`addFreshTeams`).
+  **The owner's rule: no pitcher with a losing record wins any award**, bar his
+  conference's all-freshman team (`okArm`; `dropLosers` fixes older awards).
 - `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages.
 - `js/views-records.js` + `leagueBook` in `js/teambook.js`: the Players side of
   the Records page (`#/records/players`): single game, season and career.

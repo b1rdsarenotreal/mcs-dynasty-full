@@ -145,6 +145,22 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
   { const old = structuredClone(s.awards), rest = o => JSON.stringify(o, (k, v) => (k === 'freshmen' ? undefined : v)), was = rest(old);
     for (const g of Object.values(old.conf)) delete g.freshmen;
     s.awards = old; const now = awardsOf(s); assert.equal(rest(now), was); assert.ok(Object.values(now.conf).every(g => g.freshmen.length >= 4)); }
+  // No pitcher with a losing record wins anything but a conference all-freshman spot.
+  {
+    const { confGames } = await import('../js/awards.js'), reg = seasonStats(s, confGames);
+    const clean = aw => { for (const [g, S, nat] of [[aw.nat, st, true], ...Object.values(aw.conf).map(g => [g, reg, false])]) {
+      const ok = id => S.pit[id].w >= S.pit[id].l;
+      if (g.pitcher) assert.ok(ok(g.pitcher.id));
+      for (const w of [...g.teams.flat(), ...(nat ? g.freshmen : [])]) if (w.pos === 'P') assert.ok(ok(w.id), `${S.pit[w.id].w}-${S.pit[w.id].l}`);
+      if (g.freshman && ix.get(g.freshman.id).p.con === undefined) assert.ok(ok(g.freshman.id));
+    } };
+    clean(a);
+    // Awards from before the rule: the set that breaks it is picked again, the rest stay.
+    const loser = Object.values(reg.pit).filter(p => p.l > p.w && reg.teams[p.school] && p.outs >= 2 * reg.teams[p.school].g).sort((p, q) => q.outs - p.outs)[0], c = s.teams[loser.school].conference;
+    const was = s.awards, old = structuredClone(was); delete old.noLosers; old.conf[c].pitcher = { id: loser.id };
+    s.awards = old; const now = awardsOf(s); clean(now); assert.notEqual(now.conf[c].pitcher.id, loser.id); assert.deepEqual(now.nat, was.nat);
+    for (const k of Object.keys(a.conf)) if (k !== c) assert.deepEqual(now.conf[k], was.conf[k]);
+  }
   // Same line against better opponents is worth more.
   const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');
   assert.ok(playerAwards(s, a.nat.player.id).some(x => x.text === 'National Player of the Year' && x.big));
