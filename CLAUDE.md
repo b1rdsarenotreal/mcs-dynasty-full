@@ -86,6 +86,12 @@ re-check scoring and win rates against `js/sim.js` too.
 Box rows only ever gain columns at the end; read new ones with `|| 0`, since
 older saved boxes don't have them.
 
+## Polls
+
+`POLL_DIALS` in `js/polls.js` came from NCAA Softball Dynasty at the owner's
+request (December 2026; that repo has the fitting tools), except `memoryPre`.
+The original MCS Dynasty still has the older poll, on purpose.
+
 ## Next
 
 Changing an award winner by hand, if asked. Batter splits (left/right) if asked.

@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261222154227';
-import { logoFor, confLogoFor } from './logos.js?v=20261222154227';
-import { LOGO_ALIASES } from './data.js?v=20261222154227';
-import { ovr, winProbability } from './sim.js?v=20261222154227';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222154227';
-import { latestPoll, pollRankMap } from './polls.js?v=20261222154227';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222154227';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222154227';
-import { DAY_ORDER } from './schedule.js?v=20261222154227';
-import { playerBox } from './boxscore.js?v=20261222154227';
-import { esc } from './util.js?v=20261222154227';
+import { saveLeague } from './store.js?v=20261222155708';
+import { logoFor, confLogoFor } from './logos.js?v=20261222155708';
+import { LOGO_ALIASES } from './data.js?v=20261222155708';
+import { ovr, winProbability } from './sim.js?v=20261222155708';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261222155708';
+import { latestPoll, pollRankMap } from './polls.js?v=20261222155708';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261222155708';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261222155708';
+import { DAY_ORDER } from './schedule.js?v=20261222155708';
+import { playerBox } from './boxscore.js?v=20261222155708';
+import { esc } from './util.js?v=20261222155708';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
