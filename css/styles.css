@@ -1041,6 +1041,7 @@ input[type=text], input[type=number], input[type=password], select { border-radi
 .pb-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pb-who { display: flex; flex-direction: column; min-width: 0; }
 .pb-who > span:first-child { font-weight: 700; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-sub { display: flex; align-items: center; gap: 7px; min-height: 22px; }
 .pb-who .team-link { color: var(--ink); }
 .pb-pts { display: flex; flex-direction: column; gap: 4px; }
 .pb-bar { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }

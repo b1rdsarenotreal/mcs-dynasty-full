@@ -1,15 +1,15 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261222161551';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261222161551';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261222161551';
-import { ovr } from './sim.js?v=20261222161551';
-import { simGames, addGame, weekName } from './league.js?v=20261222161551';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261222161551';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261222161551';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261222161551';
-import { fmtPct, hashStr } from './util.js?v=20261222161551';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261222161551';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261222163457';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261222163457';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261222163457';
+import { ovr } from './sim.js?v=20261222163457';
+import { simGames, addGame, weekName } from './league.js?v=20261222163457';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261222163457';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261222163457';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261222163457';
+import { fmtPct, hashStr } from './util.js?v=20261222163457';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261222163457';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -418,7 +418,7 @@ function renderPollTab(root) {
       <div class="row pb-top"><h2 style="margin:0">${pollTitle}</h2>${poll.edited ? '<span class="badge manual">Commissioner edited</span>' : ''}<span class="spacer"></span><button class="btn" id="p-edit">Edit poll</button><button class="btn" id="p-regen">Regenerate</button></div>
       <div class="pb-head"><span>Rank</span><span>Team</span><span>Record</span><span>${key === 0 ? '' : key === 'final' ? 'NCAA' : 'This week'}</span><span>Points</span><span class="num">Move</span></div>
       ${rows.map((x, i) => `<div class="pb-row"><span class="pb-rank" style="${rankBlock(x.team)}">${i + 1}</span>
-        <span class="pb-team"><span class="pt-logo">${logoImg(teamInfo(x.team), 30)}</span><span class="pb-who"><span><a class="team-link" href="${teamHref(x.team)}">${esc(x.team)}</a>${x.fp ? ` <span class="muted small">(${x.fp})</span>` : ''}</span><span class="small muted">${esc(confInfo(teamInfo(x.team)?.conference).abbr || teamInfo(x.team)?.conference || '')}${range(x.team) ? ` · on ballots ${range(x.team)}` : ''}${prevKey !== undefined ? ` · prev ${prev[x.team] ?? 'NR'}` : ''}</span></span></span>
+        <span class="pb-team"><span class="pt-logo">${logoImg(teamInfo(x.team), 30)}</span><span class="pb-who"><span><a class="team-link" href="${teamHref(x.team)}">${esc(x.team)}</a>${x.fp ? ` <span class="muted small">(${x.fp})</span>` : ''}</span><span class="small muted pb-sub">${teamInfo(x.team)?.conference ? confLogo(teamInfo(x.team).conference, 22) : ''}<span>${[range(x.team) ? `on ballots ${range(x.team)}` : '', prevKey !== undefined ? `prev ${prev[x.team] ?? 'NR'}` : ''].filter(Boolean).join(' · ')}</span></span></span></span>
         <span class="pb-rec">${esc(x.record || '')}</span><span class="pb-wk">${wkCell(x.team)}</span>
         <span class="pb-pts"><span class="small muted">${x.pts ?? ''} pts</span><span class="pb-bar"><i style="width:${((x.pts || 0) / maxPts * 100).toFixed(1)}%"></i></span></span>
         <span class="pb-mv">${mv(x.team, i)}</span></div>`).join('')}
