@@ -1,17 +1,17 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261223203857';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261223203857';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261223203857';
-import { movesCard } from './views-offseason.js?v=20261223203857';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261223203857';
-import { BAT, PIT } from './game.js?v=20261223203857';
-import { playerHref, baseMark } from './boxscore.js?v=20261223203857';
-import { isFinal, winnerOf } from './standings.js?v=20261223203857';
-import { styleOf, formOf } from './lineups.js?v=20261223203857';
-import { weekName, coachName } from './league.js?v=20261223203857';
-import { clamp, fmtPct } from './util.js?v=20261223203857';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261223211210';
+import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261223211210';
+import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261223211210';
+import { movesCard } from './views-offseason.js?v=20261223211210';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261223211210';
+import { BAT, PIT } from './game.js?v=20261223211210';
+import { playerHref, baseMark } from './boxscore.js?v=20261223211210';
+import { isFinal, winnerOf } from './standings.js?v=20261223211210';
+import { styleOf, formOf } from './lineups.js?v=20261223211210';
+import { weekName, coachName } from './league.js?v=20261223211210';
+import { clamp, fmtPct } from './util.js?v=20261223211210';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -107,11 +107,11 @@ export function rosterTab(name) {
   const form = formOf(s, name).bat, lu = usualLineup(s, name, form), set = !!savedLineup(s, name), bats = now.filter(p => p.con !== undefined);
   const homes = now.some(p => p.home);
   const hand = p => `${p.bats}/${p.throws}`;
-  const from = p => (p.from ? ` <span class="badge" title="Transferred from ${esc(p.from)}">from ${esc(teamInfo(p.from)?.abbr || p.from)}</span>` : '');
-  const ratings = `<div class="card"><h2>Hitters</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th class="num">OVR</th>${['con', 'pow', 'eye', 'spd', 'fld'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>
-      ${hit.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}${from(p)}</td><td>${CLASS[p.cls]}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${rcell(overall(p))}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
-    <div class="card" style="margin-top:16px"><h2>Pitchers</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th class="num">OVR</th>${['stf', 'ctl', 'mov', 'sta'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}<th class="num" title="Two-way players only">Bat</th></tr></thead><tbody>
-      ${arm.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}${from(p)}</td><td>${CLASS[p.cls]}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${rcell(overall(p))}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
+  const prev = p => { const l = previousSchools(ctx.league, s.year, p.id); return `<td class="ros-prev">${l.map(x => `<a href="${teamHref(x)}">${logoImg(teamInfo(x), 16)}<span>${esc(x)}</span></a>`).join('') || '<span class="muted">–</span>'}</td>`; };
+  const ratings = `<div class="card"><h2>Hitters</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th title="Schools he transferred from">Prev. school</th><th class="num">OVR</th>${['con', 'pow', 'eye', 'spd', 'fld'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>
+      ${hit.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${CLASS[p.cls]}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
+    <div class="card" style="margin-top:16px"><h2>Pitchers</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th title="Schools he transferred from">Prev. school</th><th class="num">OVR</th>${['stf', 'ctl', 'mov', 'sta'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}<th class="num" title="Two-way players only">Bat</th></tr></thead><tbody>
+      ${arm.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${CLASS[p.cls]}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
   const lineup = `<div class="card"><h2>Lineup</h2><p class="small muted" style="margin-top:0">${set ? 'You set this lineup, so it starts every game.' : 'The coach picks the lineup, and this is the one he would use now. A player who is hitting well can win a job, and one who is struggling can lose it. Regulars also get a day off now and then, more often midweek.'}${t.coachId ? ` <b>${esc(coachName(ctx.league, t.coachId))}</b>: ${styleText(styleOf(s, name))}.` : ''}</p>${set ? '' : jobs(ros, lu)}
     <div class="lu" id="lu">${lu.map((x, i) => `<div class="lu-row"><span class="lu-n">${i + 1}</span><select data-lp="${i}" aria-label="Batter ${i + 1}">${[...bats].sort((a, b) => batOvr(b) - batOvr(a)).map(p => `<option value="${p.id}" ${p.id === x.id ? 'selected' : ''}>${esc(p.name)} (${posLabel(p)}, ${Math.round(batOvr(p))})</option>`).join('')}</select><select data-lpos="${i}" aria-label="Position ${i + 1}">${[...FIELD, 'DP'].map(q => `<option ${q === x.pos ? 'selected' : ''}>${q}</option>`).join('')}</select></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="lu-save">Save lineup</button>${set ? '<button class="btn" id="lu-auto">Let the coach pick</button>' : ''}</div></div>`;

@@ -23,11 +23,11 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261223203857';
-import { playerIndex } from './roster.js?v=20261223203857';
-import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261223203857';
-import { records, isFinal, isIndependent } from './standings.js?v=20261223203857';
-import { hashStr, wsShort } from './util.js?v=20261223203857';
+import { BAT, PIT } from './game.js?v=20261223211210';
+import { playerIndex } from './roster.js?v=20261223211210';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261223211210';
+import { records, isFinal, isIndependent } from './standings.js?v=20261223211210';
+import { hashStr, wsShort } from './util.js?v=20261223211210';
 
 // Raise this when the formula changes. Finished seasons keep their winners
 // unless they were picked before version REPICK: the owner asked for every award

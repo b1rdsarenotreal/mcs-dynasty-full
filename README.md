@@ -7,6 +7,7 @@ It is its own dynasty. It doesn't share a save with MCS Dynasty or change it.
 ## Players, lineups and box scores
 
 - **Rosters:** 25 players a team, 17 hitters and 8 pitchers, with up to two pitchers who also hit (P/DP). Hitters have contact, power, plate discipline, speed and fielding; pitchers have stuff, control, movement and stamina. Players are made to fit the team: the regular lineup averages the team's OFF, its gloves DEF, and the staff (weighted by innings) PIT. When a team's ratings move during the season, its players move with them. Names are made up (about 5.1 million combinations), and no name is given out twice in a dynasty.
+- **Prev. school** on a team's Roster tab: every school a player transferred from, latest first, for as long as he plays.
 - **Lineups:** the coach picks the best nine (eight fielders and a DP) and an order. Regulars get days off, more often midweek. Set your own on a team's **Roster** tab and it starts every game.
 - **Pitching:** starters are picked by who is best once recent work is counted, so an ace throws Friday and maybe Sunday. Midweek games go to someone else when they can.
 - **Substitutions and pitching changes** are tuned to 20 real college box scores (Divisions I to III, 2018 to 2026). Per team per game that's about one pinch hitter, 1.2 pinch runners, 2.2 pitchers, and a complete game one time in four:

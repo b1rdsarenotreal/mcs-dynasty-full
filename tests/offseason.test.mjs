@@ -117,6 +117,14 @@ assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recru
   assert.equal(b.seasons, 3); for (const k of ['game', 'season', 'career']) for (const s of ['bat', 'pit']) for (const [c, rows] of b[k][s]) assert.ok(rows.length <= 10 && (rows.length === 10 || k === 'career' || c[0] === 't'), `${k} ${c[1]} ${rows.length}`);
   const seasons = Object.values(M.seasons), hits = seasons.flatMap(s => s.games).filter(g => g.box).flatMap(g => [...g.box.home.bat, ...g.box.away.bat].map(x => x[BAT.H]));
   assert.equal(b.game.bat.find(x => x[0][0] === 'h')[1][0].v, Math.max(...hits), 'most hits in a game');
+  // Previous schools: this year's transfers, and earlier ones who are still around.
+  const { previousSchools } = await import('../js/roster.js'), y1 = M.currentYear, ys = Object.keys(M.seasons).map(Number); let fresh = 0, older = 0;
+  for (const [school, ros] of Object.entries(M.seasons[y1].rosters)) for (const p of ros.players) {
+    const l = previousSchools(M, y1, p.id), was = ys.map(y => playerIndex(M.seasons[y]).get(p.id)?.school).filter(Boolean);
+    assert.equal(l.length, was.filter((x, i) => i && x !== was[i - 1]).length); if (l.length) assert.ok(l[0] !== school);
+    if (p.from) { fresh++; assert.equal(l[0], p.from); } else if (l.length) older++;
+  }
+  assert.ok(fresh > 20 && older > 5, `${fresh} new transfers, ${older} from earlier years`); assert.ok([...playerIndex(M.seasons[ys[0]]).keys()].every(id => !previousSchools(M, ys[0], id).length));
   // Career totals add every season at every school.
   const top = b.career.bat.find(x => x[0][0] === 'hr')[1][0], hrs = seasons.flatMap(s => s.games).filter(g => g.box).flatMap(g => [...g.box.home.bat, ...g.box.away.bat].filter(x => g.box.ids[x[0]] === top.id)).reduce((t, x) => t + x[BAT.HR], 0);
   assert.equal(top.line.hr, hrs, 'career home runs'); assert.ok(b.career.bat.concat(b.career.pit).some(([, rows]) => rows.some(x => x.teams.length > 1)), 'some leaders played for two schools'); }

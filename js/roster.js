@@ -10,11 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261223203857';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261223203857';
-import { worldName, worldHome } from './names-world.js?v=20261223203857';
-import { cityPoint, miles } from './geo.js?v=20261223203857';
-import { playerName } from './names.js?v=20261223203857';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261223211210';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261223211210';
+import { worldName, worldHome } from './names-world.js?v=20261223211210';
+import { cityPoint, miles } from './geo.js?v=20261223211210';
+import { playerName } from './names.js?v=20261223211210';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -223,4 +223,16 @@ export function playerIndex(season) {
   for (const [school, ros] of Object.entries(season.rosters || {})) for (const p of ros.players) map.set(p.id, { p, school, ros });
   index.set(season, { rev, map });
   return map;
+}
+
+// The schools a player transferred from, latest first, going by the rosters of
+// the seasons before `year`. (`p.from` only lasts his first season at a school.)
+export function previousSchools(league, year, id) {
+  const now = playerIndex(league.seasons[year]).get(id); if (!now) return [];
+  const out = []; let at = now.school;
+  for (const y of Object.keys(league.seasons).map(Number).filter(y => y < year).sort((a, b) => b - a)) {
+    const e = playerIndex(league.seasons[y]).get(id); if (!e) break;
+    if (e.school !== at) out.push(at = e.school);
+  }
+  return out.length || !now.p.from ? out : [now.p.from];
 }

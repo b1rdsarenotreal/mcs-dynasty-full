@@ -388,9 +388,16 @@ try:
         pg.goto(url + "#/team/Oklahoma"); pg.wait_for_timeout(300)
         assert "Roman Foore" in pg.content()
         assert pg.locator(".team-pipeline").count() == 0; pg.click("[data-ttab='roster']")
+        assert pg.locator("th", has_text="Prev. school").count() == 2, "previous school column"
         assert pg.locator(".team-pipeline h2", has_text="Offseason moves").count() == 1, "offseason moves card"
         assert "Signing class" in pg.locator(".team-pipeline").inner_text()
         pg.screenshot(path=f"{OUT}/16c-team-2017.png", full_page=True)
+        # A transfer's old school is on his new team's roster.
+        mv = pg.evaluate("(async () => { const m = await import('./js/store.js'); const s = (await m.loadLeague()).seasons[2017]; const n = {}; for (const [k, r] of Object.entries(s.rosters)) n[k] = r.players.filter(p => p.from); const k = Object.keys(n).sort((a, b) => n[b].length - n[a].length)[0]; return [k, n[k].length, n[k][0].name, n[k][0].from]; })()")
+        pg.goto(url + "#/team/" + mv[0]); pg.wait_for_selector(".team-hero"); pg.click("[data-ttab='roster']"); pg.wait_for_selector(".ros-prev")
+        assert pg.locator(".ros-prev a").count() == mv[1] and mv[3] in pg.locator("tr", has_text=mv[2]).first.locator(".ros-prev").inner_text(), mv
+        assert pg.evaluate("Math.max(...[...document.querySelectorAll('.roster-grid .table-wrap')].map(w => w.scrollWidth - w.clientWidth))") <= 1, "the roster fits"
+        pg.screenshot(path=f"{OUT}/16g-prev-school.png", full_page=True)
         # Trophy case: the 2016 champion has a national-title badge in its header and on Program history
         champ = pg.evaluate("(async () => { const m = await import('./js/store.js'); const L = await m.loadLeague(); return L.seasons[2016].post.champion; })()")
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
