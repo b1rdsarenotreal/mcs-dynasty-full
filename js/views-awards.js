@@ -1,11 +1,11 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, $, esc, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261223195942';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames } from './awards.js?v=20261223195942';
-import { seasonStats, ipText } from './stats.js?v=20261223195942';
-import { playerIndex, CLASS } from './roster.js?v=20261223195942';
-import { playerHref } from './boxscore.js?v=20261223195942';
-import { fmtPct } from './util.js?v=20261223195942';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261223201827';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall } from './awards.js?v=20261223201827';
+import { seasonStats, ipText } from './stats.js?v=20261223201827';
+import { playerIndex, CLASS } from './roster.js?v=20261223201827';
+import { playerHref } from './boxscore.js?v=20261223201827';
+import { fmtPct } from './util.js?v=20261223201827';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 
@@ -61,7 +61,7 @@ function winnerCard(s, st, w, title, kind, badge = '') {
   const e = w && playerIndex(s).get(w.id);
   if (!e) return `<div class="aw-card empty-card"><div class="aw-title">${esc(title)}</div><p class="muted">Nobody has played enough yet.</p></div>`;
   const t = s.teams[e.school] || teamInfo(e.school);
-  return `<a class="aw-card" href="${playerHref(w.id)}" style="--tc:${esc(t.color)};--ta:${esc(t.altColor || t.color)}"><div class="aw-title">${esc(title)}</div><div class="aw-row"><span class="aw-logo">${logoImg(t, 48)}</span><div><div class="aw-name">${esc(e.p.name)}</div><div class="aw-sub">${esc(e.school)} · ${CLASS[e.p.cls]} ${e.p.pos}</div></div>${badge ? `<span class="aw-plate">${badge}</span>` : ''}</div><div class="aw-line">${lineOf(st, w.id, kind)}</div></a>`;
+  return `<a class="aw-card" href="${playerHref(w.id)}" style="--tc:${esc(t.color)};--ta:${esc(t.altColor || t.color)}"><div class="aw-title">${esc(title)}${w.call ? ' <span class="badge">Commissioner\'s pick</span>' : ''}</div><div class="aw-row"><span class="aw-logo">${logoImg(t, 48)}</span><div><div class="aw-name">${esc(e.p.name)}</div><div class="aw-sub">${esc(e.school)} · ${CLASS[e.p.cls]} ${e.p.pos}</div></div>${badge ? `<span class="aw-plate">${badge}</span>` : ''}</div><div class="aw-line">${lineOf(st, w.id, kind)}</div></a>`;
 }
 const POS = ['P', 'C', '1B', '2B', '3B', 'SS', 'OF'], byPos = l => { const at = x => (POS.indexOf(x.pos) + 1 || 9); return [...l].sort((a, b) => at(a) - at(b)); };
 function teamList(s, st, title, list) {
@@ -71,15 +71,38 @@ function teamList(s, st, title, list) {
 
 // The Most Outstanding Player and all-tournament team of the MCWS, or '' before
 // it starts. Stats are his NCAA tournament only.
-function wsAwards(s) {
+function wsAwards(s, edit = false) {
   const a = awardsOf(s)?.ws; if (!a) return '';
   const st = { ...seasonStats(s, ncaaGames), short: true }, ws = wsShort(s.settings.mcwsName), done = natFinal(s);
   const mop = winnerCard(s, st, a.mop, `${esc(ws)} Most Outstanding Player${done ? '' : ' frontrunner'}`, a.mop.arm ? 'P' : 'bat', done ? awardBadge({ kind: 'mop', ws, text: `${ws} Most Outstanding Player` }, s.year, 80) : '');
-  return `<div class="ws-aw">${mop}${teamList(s, st, `${esc(ws)} All-Tournament team${done ? '' : ', as of now'}`, byPos(a.team))}</div>
+  return `<div class="ws-aw">${edit && done ? changeable(mop, 'mop') : mop}${teamList(s, st, `${esc(ws)} All-Tournament team${done ? '' : ', as of now'}`, byPos(a.team))}</div>
     <p class="small muted">From the NCAA tournament only, for players on the teams that reached the ${esc(ws)}. Games at the ${esc(ws)} count twice. The stats shown are their tournament totals.</p>`;
 }
 // The same on the Postseason page, once there's a champion.
 export const wsAwardsSection = s => { const h = natFinal(s) ? wsAwards(s) : ''; return h ? `<div class="ps-sec"><h2>${esc(wsShort(s.settings.mcwsName))} awards</h2></div><div class="ws-wrap">${h}</div>` : ''; };
+
+// ---------- the commissioner's picks ----------
+const changeable = (card, kind) => `<div class="aw-slot">${card}<button type="button" class="btn sm" data-awc="${kind}">Change winner</button></div>`;
+const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function pickWinner(s, kind) {
+  const ws = wsShort(s.settings.mcwsName), name = kind === 'mop' ? `${ws} Most Outstanding Player` : `National ${kind[0].toUpperCase()}${kind.slice(1)} of the Year`;
+  const st = kind === 'mop' ? { ...seasonStats(s, ncaaGames), short: true } : seasonStats(s), ix = playerIndex(s), all = awardChoices(s, kind), nums = numbersPick(s, kind), a = awardsOf(s), now = kind === 'mop' ? a.ws.mop : a.nat[kind];
+  const row = x => { const e = ix.get(x.id), t = s.teams[e.school] || teamInfo(e.school), on = x.id === now?.id; return `<button type="button" class="awp-row${on ? ' on' : ''}" data-give="${esc(x.id)}" ${on ? 'aria-current="true"' : ''}>${logoImg(t, 30)}<span><b>${esc(e.p.name)}</b> <span class="small muted">${esc(e.school)} · ${CLASS[e.p.cls]} ${e.p.pos}</span>${x.id === nums?.id ? ' <span class="badge">Original pick</span>' : ''}${on ? ' <span class="badge gold">Winner</span>' : ''}<small>${lineOf(st, x.id, x.pos)}</small></span></button>`; };
+  modal.innerHTML = `<div class="modal-head"><h2>${s.year} ${esc(name)}</h2><button class="btn ghost" data-x aria-label="Close">✕</button></div>
+    <div class="modal-body"><div class="row"><label class="field awp-find">Find a player <input type="search" id="awp-q" placeholder="Name or school" autocomplete="off"></label>${now?.call ? '<button type="button" class="btn" id="awp-back">Go back to the original pick</button>' : ''}</div><div class="awp-list" id="awp-list"></div>
+    <p class="small muted">Everyone who can win it is here, strongest case first. He has to have played enough${kind === 'mop' ? ` at the ${esc(ws)}` : ''}, and a pitcher can't have a losing record. The winner also goes on the ${kind === 'mop' ? 'All-Tournament team' : kind === 'freshman' ? 'Freshman All-American team' : 'first All-America team'}.</p></div>`;
+  const give = id => { try { setAwardCall(s, kind, id); } catch (e) { return toast(e.message, true); } const e = ix.get(id || nums.id); modal.close(); changed({ progress: false }); toast(`${e.p.name} is the ${s.year} ${name}.`); };
+  const draw = () => {
+    const q = plain($('#awp-q', modal).value.trim()), hit = q ? all.filter(x => { const e = ix.get(x.id); return plain(`${e.p.name} ${e.school}`).includes(q); }) : all;
+    // For Player of the Year pitchers are listed after the hitters.
+    const split = kind === 'player' && !q, arms = split ? hit.filter(x => x.pos === 'P') : [], main = split ? hit.filter(x => x.pos !== 'P') : hit;
+    $('#awp-list', modal).innerHTML = hit.length ? `${split ? '<h3>Hitters</h3>' : ''}${main.slice(0, q ? 60 : 20).map(row).join('')}${arms.length ? `<h3>Pitchers</h3>${arms.slice(0, 10).map(row).join('')}` : ''}` : '<p class="muted">Nobody by that name can win this award.</p>';
+    $$('[data-give]', modal).forEach(b => (b.onclick = () => give(b.dataset.give)));
+  };
+  draw(); $('#awp-q', modal).oninput = draw; $('[data-x]', modal).onclick = () => modal.close();
+  if ($('#awp-back', modal)) $('#awp-back', modal).onclick = () => give(null);
+  modal.showModal();
+}
 
 export function renderAwards(arg = '', tabs = '') {
   const L = ctx.league, s = S(), a = awardsOf(s), names = [...new Set(Object.values(L.seasons).flatMap(se => Object.keys(awardsOf(se)?.conf || {})))].sort(), conf = names.includes(arg) ? arg : '', g = a && (conf ? a.conf[conf] : a.nat), done = conf ? confFinal(s) : natFinal(s);
@@ -98,13 +121,14 @@ export function renderAwards(arg = '', tabs = '') {
     <div class="row" style="margin-bottom:14px"><label class="field">Awards for <select id="aw-scope"><option value="">The whole country</option>${names.map(c => `<option ${c === conf ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
     ${!g ? `<div class="empty">${conf && a ? `The ${esc(conf)} has no awards in ${s.year}.` : `The ${s.year} awards fill in once games are played.`}</div>` : `
     ${done ? '' : `<div class="hint" style="margin-bottom:14px"><b>No awards have been given yet.</b> These are the frontrunners so far. ${conf ? 'Conference awards are decided when the conference tournaments end.' : 'National awards are decided at the end of the season, when a champion is crowned.'}</div>`}
-    <div class="aw-grid">${winnerCard(s, st, g.player, `${who} Player of the Year${lead}`, 'bat', plate('player'))}${winnerCard(s, st, g.pitcher, `${who} Pitcher of the Year${lead}`, 'P', plate('pitcher'))}${winnerCard(s, st, g.freshman, `${who} Freshman of the Year${lead}`, 'any', plate('freshman'))}</div>
+    <div class="aw-grid">${[['player', g.player?.arm ? 'P' : 'bat'], ['pitcher', 'P'], ['freshman', 'any']].map(([k, how]) => { const c = winnerCard(s, st, g[k], `${who} ${k[0].toUpperCase()}${k.slice(1)} of the Year${lead}`, how, plate(k)); return done && !conf ? changeable(c, k) : c; }).join('')}</div>
     <h2 style="margin:22px 0 10px">${conf ? `All-${esc(conf)}` : 'All-Americans'}${done ? '' : ', as of now'}</h2>
     <div class="aw-teams">${g.teams.map((t, i) => teamList(s, st, `${['First', 'Second', 'Third'][i]} team`, t)).join('')}${g.freshmen ? teamList(s, st, conf ? 'All-Freshman team' : 'Freshman All-Americans', byPos(g.freshmen)) : ''}</div>
     <p class="small muted">Picked from the numbers: how much a player hit or pitched above average, adjusted for the pitchers or hitters he faced, with a little credit for playing time and for winning. WAR (wins above replacement) counts for about a third. A pitcher with a losing record can't win an award or make ${conf ? 'the first or second team, only the All-Freshman team' : 'an All-America team'}. ${conf ? 'Conference awards count the regular season and conference tournament.' : 'National awards count every game, the postseason included.'}</p>
-    ${!conf && a.ws ? `<h2 style="margin:22px 0 10px">${esc(s.settings.mcwsName)}</h2>${wsAwards(s)}` : ''}`}
+    ${!conf && a.ws ? `<h2 style="margin:22px 0 10px">${esc(s.settings.mcwsName)}</h2>${wsAwards(s, true)}` : ''}`}
     ${past ? `<div class="card" style="margin-top:16px"><h2>${esc(who)} winners</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Player of the Year</th><th>Pitcher of the Year</th><th>Freshman of the Year</th>${conf ? '' : `<th>${esc(wsShort(s.settings.mcwsName))} Most Outstanding Player</th>`}</tr></thead><tbody>${past}</tbody></table></div></div>` : ''}`;
   $('#aw-scope').onchange = e => { location.hash = awardsHref(e.target.value); };
+  $$('[data-awc]', app).forEach(b => (b.onclick = () => pickWinner(s, b.dataset.awc)));
 }
 
 // ---------- on other pages ----------

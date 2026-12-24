@@ -23,11 +23,11 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261223195942';
-import { playerIndex } from './roster.js?v=20261223195942';
-import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261223195942';
-import { records, isFinal, isIndependent } from './standings.js?v=20261223195942';
-import { hashStr, wsShort } from './util.js?v=20261223195942';
+import { BAT, PIT } from './game.js?v=20261223201827';
+import { playerIndex } from './roster.js?v=20261223201827';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261223201827';
+import { records, isFinal, isIndependent } from './standings.js?v=20261223201827';
+import { hashStr, wsShort } from './util.js?v=20261223201827';
 
 // Raise this when the formula changes. Finished seasons keep their winners
 // unless they were picked before version REPICK: the owner asked for every award
@@ -154,20 +154,24 @@ const WS_TEAM = 12, WS_ARMS = [2, 4], WS_CREDIT = 0.15, CHAMP_EDGE = 0.25;
 // Takes back the credit a season's awards give for each time up, so a cold bat
 // doesn't make it by playing for a team that went far.
 const WS_VOLUME = 0.04;
-function worldSeries(season) {
-  if (!season.games.some(g => wsGames(g) && isFinal(g) && g.box)) return null;
+function wsCase(season) {
   const { players, stats } = playerValues(season, ncaaGames, WS_CREDIT), { players: there, stats: mcws } = playerValues(season, wsGames, WS_CREDIT), at = new Map(there.map(x => [x.id, x])), year = seasonStats(season).pit;
   const list = players.filter(x => at.has(x.id)).map(x => {
     const w = at.get(x.id), okPit = x.okPit && w.okPit;
     return { ...x, bat: x.bat + w.bat - WS_VOLUME * (stats.bat[x.id]?.pa + mcws.bat[x.id]?.pa || 0), pit: x.pit + w.pit, okBat: x.okBat && w.okBat, okPit, okArm: okPit && x.okArm && w.okArm && year[x.id].l <= year[x.id].w };
   });
   // Hitters and pitchers on one scale: the best eight bats and best five arms.
-  const scale = { bat: topAverage(list.filter(x => x.okBat), x => x.bat, 8), pit: topAverage(list.filter(x => x.okArm), x => x.pit, 5) }, mop = best(list.filter(x => x.okBat || x.okArm), x => share(x, scale, x.okArm) + (x.school === season.post?.champion ? CHAMP_EDGE : 0));
+  const scale = { bat: topAverage(list.filter(x => x.okBat), x => x.bat, 8), pit: topAverage(list.filter(x => x.okArm), x => x.pit, 5) };
+  return { list, scale, can: list.filter(x => x.okBat || x.okArm), worth: x => share(x, scale, x.okArm) + (x.school === season.post?.champion ? CHAMP_EDGE : 0), isArm: x => x.okArm && (!x.okBat || x.pit / scale.pit > x.bat / scale.bat) };
+}
+function worldSeries(season) {
+  if (!season.games.some(g => wsGames(g) && isFinal(g) && g.box)) return null;
+  const { list, scale, can, worth, isArm } = wsCase(season), mop = best(can, worth);
   if (!mop) return null;
   // The best twelve whatever they play, as the real ones do it: with four or
   // eight teams there, filling every position would put cold bats on it. He
   // leads it, and two to four of them are pitchers.
-  const isArm = x => x.okArm && (!x.okBat || x.pit / scale.pit > x.bat / scale.bat), order = l => l.sort((a, b) => (b.id === mop.id) - (a.id === mop.id) || share(b, scale, b.okArm) - share(a, scale, a.okArm) || (a.id < b.id ? -1 : 1));
+  const order = l => l.sort((a, b) => (b.id === mop.id) - (a.id === mop.id) || share(b, scale, b.okArm) - share(a, scale, a.okArm) || (a.id < b.id ? -1 : 1));
   const arms = order(list.filter(isArm)), rest = order(list.filter(x => x.okBat && !isArm(x)));
   const team = arms.slice(0, WS_ARMS[0]);
   for (const x of order([...arms.slice(WS_ARMS[0], WS_ARMS[1]), ...rest])) if (team.length < WS_TEAM) team.push(x);
@@ -180,7 +184,10 @@ function worldSeries(season) {
 export const confFinal = s => !['regular', 'conf'].includes(s.phase);
 export const natFinal = s => s.phase === 'complete';
 
-export function awardsOf(season) {
+// The awards as given: the ones worked out here, with the commissioner's
+// changes to the national ones on top.
+export const awardsOf = season => withCalls(season, workedOut(season));
+function workedOut(season) {
   let n = 0, all = 0, conf = 0;
   for (const g of season.games) if (g.box) {
     const x = g.box.v * (g.id % 997 + 1); n++; all = (all + x) % 9007199254740881; if (confGames(g)) conf = (conf + x) % 9007199254740881;
@@ -202,6 +209,74 @@ export function awardsOf(season) {
   if (confFinal(season)) season.awards.settled = confSig;
   return season.awards;
 }
+// ---------- the commissioner's picks ----------
+// `season.awardCalls[kind] = { id, pos }` replaces a national winner: player,
+// pitcher, freshman or mop. `season.awards` is left as it was worked out, so a
+// pick can be taken back and survives awards being worked out again. A pick only
+// counts while the season is over and he's still on a roster.
+export const CALLS = ['player', 'pitcher', 'freshman', 'mop'];
+const applied = new WeakMap();
+function withCalls(season, a) {
+  const calls = season.awardCalls;
+  if (!a || !calls || !natFinal(season)) return a;
+  const key = JSON.stringify([calls, !!a.ws]), had = applied.get(a);
+  if (had?.key === key) return had.out;
+  const ix = playerIndex(season), use = CALLS.filter(k => calls[k] && ix.has(calls[k].id) && (k !== 'mop' || a.ws)), out = { ...a, nat: { ...a.nat }, ws: a.ws && { ...a.ws } };
+  const won = k => ({ id: calls[k].id, arm: calls[k].pos === 'P', call: true });
+  for (const k of use) if (k === 'mop') out.ws.mop = won(k); else out.nat[k] = won(k);
+  // An award winner is always on the team that goes with it.
+  const keep = new Set(['player', 'pitcher'].map(k => out.nat[k]?.id));
+  for (const k of ['player', 'pitcher']) if (use.includes(k)) out.nat.teams = putFirst(out.nat.teams, calls[k], keep);
+  if (use.includes('freshman')) [out.nat.freshmen] = putFirst([out.nat.freshmen], calls.freshman, new Set());
+  if (use.includes('mop')) { const arm = x => (x.pos === 'P' ? 'P' : 'bat'), [t] = putFirst([out.ws.team], calls.mop, new Set(), arm); out.ws.team = t; }
+  applied.set(a, { key, out });
+  return out;
+}
+// Puts a player on the first of a set of teams at his position. Whoever he
+// replaces moves down a team, and so on, until the spot he left is filled or
+// the last man is off the bottom team.
+function putFirst(teams, { id, pos }, keep, type = x => x.pos) {
+  if (teams[0].some(x => x.id === id)) return teams;
+  const out = teams.map(t => [...t]), from = out.findIndex(t => t.some(x => x.id === id));
+  let man = from < 0 ? { id, pos } : out[from].find(x => x.id === id);
+  if (from >= 0) out[from] = out[from].filter(x => x.id !== id);
+  for (let i = 0; i < out.length; i++) {
+    if (i === from) { out[i].push(man); break; }
+    const same = out[i].map((x, j) => j).filter(j => type(out[i][j]) === type(man)), j = same.filter(j => !keep.has(out[i][j].id)).pop() ?? same.pop();
+    if (j === undefined) { out[i].push(man); break; }
+    const down = out[i][j]; out[i][j] = man; man = down;
+  }
+  // Back in the order teams are listed in.
+  const at = l => SLOTS(1).findIndex(([k]) => k === (l.pos === 'DP/UT' ? 'UT' : l.pos));
+  return out.map(t => t.map((x, i) => [x, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([x]) => x));
+}
+// Everyone who could be given a national award, best case first: [{ id, pos }].
+// He has to have played enough, and a pitcher needs a record that isn't a
+// losing one. For Player of the Year, hitters come first and then pitchers.
+export function awardChoices(season, kind) {
+  const spot = x => (x.pos === 'DP' || !x.pos ? 'DP/UT' : x.pos), line = (l, f) => [...l].sort((a, b) => f(b) - f(a) || (a.id < b.id ? -1 : 1));
+  if (kind === 'mop') { if (!workedOut(season)?.ws) return []; const w = wsCase(season); return line(w.can, w.worth).map(x => ({ id: x.id, pos: w.isArm(x) ? 'P' : spot(x) })); }
+  const l = playerValues(season).players, scale = scaleOf(l), arms = l.filter(x => x.okArm), P = x => ({ id: x.id, pos: 'P' });
+  if (kind === 'pitcher') return line(arms, x => x.pit).map(P);
+  if (kind === 'freshman') return line(l.filter(x => x.cls === 1 && (x.okBat || x.okArm)), x => share(x, scale, x.okArm)).map(x => ({ id: x.id, pos: x.okArm && (!x.okBat || x.pit / scale.pit > x.bat / scale.bat) ? 'P' : spot(x) }));
+  return [...line(l.filter(x => x.okBat), x => hitter(x, scale)).map(x => ({ id: x.id, pos: spot(x) })), ...line(arms.filter(x => !x.okBat), x => x.pit).map(P)];
+}
+// Who the numbers picked, whatever the commissioner did.
+export const numbersPick = (season, kind) => { const a = workedOut(season); return (kind === 'mop' ? a?.ws?.mop : a?.nat[kind]) || null; };
+// Gives a national award to a player, or (id = null) back to the numbers' pick.
+export function setAwardCall(season, kind, id) {
+  if (!CALLS.includes(kind)) throw new Error('That award can\'t be changed.');
+  if (!natFinal(season)) throw new Error('National awards can be changed once a champion is crowned.');
+  const calls = { ...season.awardCalls };
+  if (!id || id === numbersPick(season, kind)?.id) delete calls[kind];
+  else {
+    const c = awardChoices(season, kind).find(x => x.id === id);
+    if (!c) throw new Error('He can\'t win this award.');
+    calls[kind] = c;
+  }
+  if (Object.keys(calls).length) season.awardCalls = calls; else delete season.awardCalls;
+}
+
 // Called after every change to a season: votes the moment awards are due, so
 // they don't depend on when someone opens the page.
 export function settleAwards(season) {

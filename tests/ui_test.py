@@ -253,6 +253,18 @@ try:
         pg.locator("dialog [data-x]").first.click(); pg.wait_for_timeout(200); assert not pg.locator("dialog[open]").count(), "the pop-up closes"
         assert pg.locator(".nb-run").count() >= 16 and pg.locator(".nb-r.win").count() == 5 and pg.locator(".nb-lines .lit").count() == 4, "winners in color, with a line to the MCWS"
         pg.screenshot(path=f"{OUT}/10c-bracket.png", full_page=True)
+        # The commissioner gives Player of the Year to someone else, and it survives a reload.
+        pg.goto(url + "#/awards"); pg.wait_for_selector("[data-awc]"); assert pg.locator("[data-awc]").count() == 4
+        name0 = pg.locator(".aw-name").first.inner_text(); pg.click("[data-awc=player]"); pg.wait_for_selector("dialog[open] .awp-row")
+        assert name0 in pg.locator(".awp-row.on").inner_text() and pg.locator("#awp-back").count() == 0; pg.wait_for_timeout(150); pg.screenshot(path=f"{OUT}/12-pick.png")
+        name1 = pg.locator(".awp-row b").nth(3).inner_text(); pg.fill("#awp-q", name1.split()[-1].lower()); pg.locator(".awp-row", has_text=name1).first.click(); pg.wait_for_timeout(700)
+        assert pg.locator("dialog[open]").count() == 0 and pg.locator(".aw-name").first.inner_text() == name1 and "Commissioner's pick" in pg.locator(".aw-title").first.inner_text()
+        pg.screenshot(path=f"{OUT}/12-awards.png", full_page=True)
+        pg.reload(); pg.wait_for_selector("[data-awc]"); assert pg.locator(".aw-name").first.inner_text() == name1, "saved"
+        pg.set_viewport_size({"width": 390, "height": 850}); pg.click("[data-awc=player]"); pg.wait_for_timeout(200); pg.screenshot(path=f"{OUT}/12-pick-390.png")
+        assert pg.evaluate("(d => d.scrollWidth <= d.clientWidth + 1)(document.querySelector('dialog'))") and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        pg.click("#awp-back"); pg.wait_for_timeout(300); assert pg.locator(".aw-name").first.inner_text() == name0, "back to the original pick"
+        pg.set_viewport_size({"width": 1400, "height": 1000})
         pg.goto(url + "#/team/" + champ); pg.wait_for_timeout(400)
         pg.screenshot(path=f"{OUT}/11-team.png", full_page=True)
         pg.click("[data-ttab=history]"); pg.wait_for_timeout(250)

@@ -189,6 +189,29 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
     // A season finished before these existed gains them and keeps its winners.
     const old = structuredClone(a); delete old.ws; s.awards = old; assert.deepEqual(awardsOf(s), a); s.awards = a;
   }
+  // The commissioner can give a national award to someone else, and take it back.
+  {
+    const { setAwardCall, awardChoices, numbersPick, CALLS } = await import('../js/awards.js'), raw = JSON.stringify(a), nat = id => playerAwards(s, id).filter(x => !x.conf).map(x => x.text);
+    const text = { player: 'National Player of the Year', pitcher: 'National Pitcher of the Year', freshman: 'National Freshman of the Year', mop: 'MCWS Most Outstanding Player' };
+    for (const k of CALLS) {
+      const list = awardChoices(s, k), was = numbersPick(s, k); assert.equal(list[0].id, was.id, `${k}: the original pick is the strongest case`);
+      for (const c of [list[1], list[Math.min(25, list.length - 1)], list[list.length - 1]]) {
+        setAwardCall(s, k, c.id); const now = awardsOf(s), won = k === 'mop' ? now.ws.mop : now.nat[k];
+        assert.equal(won.id, c.id); assert.ok(won.call && nat(c.id).includes(text[k]) && !nat(was.id).includes(text[k]));
+        // On the team that goes with it, and the teams keep their shape.
+        assert.ok(nat(c.id).includes({ player: 'First-team All-American', pitcher: 'First-team All-American', freshman: 'Freshman All-American', mop: 'MCWS All-Tournament team' }[k]));
+        assert.deepEqual(now.nat.teams.map(t => t.map(x => x.pos)), a.nat.teams.map(t => t.map(x => x.pos))); assert.equal(new Set(now.nat.teams.flat().map(x => x.id)).size, 36);
+        assert.equal(now.nat.freshmen.length, a.nat.freshmen.length); assert.equal(new Set(now.ws.team.map(x => x.id)).size, 12); assert.ok(now.nat.teams[0].some(x => x.id === now.nat.pitcher.id));
+      }
+      if (k !== 'mop') for (const c of list) if (c.pos === 'P') assert.ok(st.pit[c.id].w >= st.pit[c.id].l, 'no losing records to choose from');
+      const loser = Object.values(st.pit).find(p => p.l > p.w && !list.some(x => x.id === p.id)); if (loser) assert.throws(() => setAwardCall(s, k, loser.id), /can't win/);
+      // Kept with the save and when the awards are worked out again.
+      { const z = structuredClone(s); z.awards = null; const x = awardsOf(z), y = awardsOf(s); assert.deepEqual([x.nat, x.ws], [y.nat, y.ws]); }
+      setAwardCall(s, k, null); assert.equal(s.awardCalls, undefined); assert.equal(awardsOf(s), a);
+    }
+    assert.equal(JSON.stringify(s.awards), raw, 'what the numbers said is untouched');
+    s.phase = 'mcws'; assert.throws(() => setAwardCall(s, 'player', a.nat.teams[1][3].id), /champion/); s.phase = 'complete';
+  }
   // Same line against better opponents is worth more.
   const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');
   assert.ok(playerAwards(s, a.nat.player.id).some(x => x.text === 'National Player of the Year' && x.big));

@@ -1063,6 +1063,11 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .aw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .aw-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); border-top: 6px solid var(--tc, var(--line)); color: var(--ink); text-decoration: none; }
 .aw-card:hover .aw-name { text-decoration: underline; }
+.aw-slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .aw-slot .aw-card { flex: 1; } .aw-slot > .btn { align-self: flex-start; }
+.awp-find { flex: 1 1 240px; } .awp-find input { box-sizing: border-box; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--ink); padding: 9px 12px; font-size: 16px; }
+.awp-list { max-height: 52vh; overflow-y: auto; margin: 12px 0; } .awp-list h3 { margin: 12px 0 4px; }
+.awp-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 9px 8px; cursor: pointer; } .awp-row > span { min-width: 0; } .awp-row small { display: block; font-size: 13px; font-variant-numeric: tabular-nums; }
+.awp-row:hover, .awp-row:focus-visible { background: var(--chip); } .awp-row.on { background: color-mix(in srgb, var(--gold) 14%, transparent); }
 .aw-logo { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; flex: none; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
 .aw-card.empty-card { border: 1px solid var(--line); }
 .aw-title { font: 700 13.5px var(--body); color: var(--muted); }

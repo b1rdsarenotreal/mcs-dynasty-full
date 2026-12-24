@@ -36,6 +36,9 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   the MCWS counting twice; `CHAMP_EDGE` makes about 85% of the winners champions.
   About half are pitchers.
   Finished seasons without it gain it (`had.ws === undefined`).
+- `season.awardCalls` (`setAwardCall`): the commissioner's own national winners, laid over
+  `season.awards` by `awardsOf`; `season.awards` itself always stays the numbers' picks.
+  Losing-record pitchers aren't offered.
 - WAR: `addWar` in `js/stats.js` sets `war` on every bat and pit line and team
   total. The league's total is fixed at (0.5 - `REPLACEMENT`) wins per team game,
   so team WAR lines up with wins above a .294 team (correlation about 0.9).
@@ -199,7 +202,7 @@ changed the field, so a new index in Settings doesn't redo it.
 
 ## Next
 
-Changing an award winner by hand, if asked. Batter splits (left/right) if asked.
+Changing a conference award winner by hand, if asked (national ones can be). Batter splits (left/right) if asked.
 
 ## Before every commit
 
