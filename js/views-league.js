@@ -1,24 +1,24 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261223211210';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261223211210';
-import { ovr } from './sim.js?v=20261223211210';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261223211210';
-import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261223211210';
-import { coachDevelopment } from './offseason.js?v=20261223211210';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261223211210';
-import { hotSeat, HEAT } from './hotseat.js?v=20261223211210';
-import { setRating } from './ratings.js?v=20261223211210';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261223211210';
-import { MIDWEEK, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261223211210';
-import { coachStyle } from './game.js?v=20261223211210';
-import { confAwardsCard } from './views-awards.js?v=20261223211210';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261223211210';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261223211210';
-import { libraryTeams, readLibrary } from './library.js?v=20261223211210';
-import { exportLeague, clearLeague } from './store.js?v=20261223211210';
-import { clamp, fmtPct } from './util.js?v=20261223211210';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261223211210';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261224153240';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261224153240';
+import { ovr } from './sim.js?v=20261224153240';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261224153240';
+import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261224153240';
+import { coachDevelopment } from './offseason.js?v=20261224153240';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261224153240';
+import { hotSeat, HEAT } from './hotseat.js?v=20261224153240';
+import { setRating } from './ratings.js?v=20261224153240';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261224153240';
+import { MIDWEEK, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261224153240';
+import { coachStyle } from './game.js?v=20261224153240';
+import { confAwardsCard } from './views-awards.js?v=20261224153240';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261224153240';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261224153240';
+import { libraryTeams, readLibrary } from './library.js?v=20261224153240';
+import { exportLeague, clearLeague } from './store.js?v=20261224153240';
+import { clamp, fmtPct } from './util.js?v=20261224153240';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261224153240';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -1021,7 +1021,7 @@ function gamesEstimate(cs) {
 export function renderSettings() {
   const L = ctx.league, s = S(), st = s.settings;
   const isCurrent = L.viewYear === L.currentYear;
-  const cur = L.seasons[L.currentYear], cs = cur.settings;
+  const cur = L.seasons[L.currentYear], cs = cur.settings, shows = showcasesOf(cs);
   const saved = { ...DEFAULT_NCAA, ...(cs.ncaa || {}) };
   const nc = ui.ncaaDraft || saved;
   const ncDirty = ['regionals', 'perRegional', 'wsSize'].some(k => nc[k] !== saved[k]);
@@ -1062,10 +1062,18 @@ export function renderSettings() {
         <label class="field">Midweek games <select id="s-mid">${Object.entries(MIDWEEK).map(([k, l]) => `<option value="${k}" ${(cs.midweek ?? 'mixed') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field">Midweek games start in <select id="s-midstart">${Array.from({ length: 6 }, (_, i) => i + 1).map(w => `<option value="${w}" ${(cs.midweekStart ?? 4) === w ? 'selected' : ''}>Week ${w}</option>`).join('')}</select></label>
         <label class="field">Midweek sets <select id="s-midfreq">${Object.entries(MIDWEEK_FREQ).map(([k, l]) => `<option value="${k}" ${(cs.midweekFreq ?? 'half') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="field">Early-season tournaments <select id="s-tw">${[[0, 'None: weekend series only'], [1, 'Week 1'], [2, 'Weeks 1–2'], [3, 'Weeks 1–3'], [4, 'Weeks 1–4']].map(([v, l]) => `<option value="${v}" ${(cs.tourneyWeeks ?? DEFAULT_TOURNEY_WEEKS) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field">Campus tournaments <select id="s-tw">${[[0, 'None: weekend series only'], [1, 'Week 1'], [2, 'Weeks 1–2'], [3, 'Weeks 1–3'], [4, 'Weeks 1–4']].map(([v, l]) => `<option value="${v}" ${(cs.tourneyWeeks ?? DEFAULT_TOURNEY_WEEKS) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="check"><input type="checkbox" id="s-midskip" ${(cs.midweekSkipLast ?? true) ? 'checked' : ''}> No midweek games in the last regular-season week</label>
         <p class="small">About <b>${gamesEstimate(cs)}</b> games per team.</p>
-        <p class="small muted">Used for every new schedule: the next season, or "Rebuild schedule" before any games are played. ${cur.year} runs ${regWeeksOf(cur)} weeks. In the early-season tournament weeks, most teams play a Thursday-to-Sunday round robin (5 or 6 teams, no two from the same conference, 4 or 5 games each) at one of the teams' fields; every team plays one or two of them, and the rest play series. Other weekends are three-game series. Midweek sets are two games against one opponent (a Tuesday doubleheader or Tuesday and Wednesday games), about every other week unless you pick every week; teams that played fewer weekend games get a few more. Conference play fills the last weeks. A conference's size sets when it starts (one week per round of its round robin, at most 9 weeks; bigger conferences play 9 of their members), and everyone finishes on the final weekend and nobody plays a non-conference weekend series once their conference season starts. A team with a conference bye plays a non-conference series (or, if nobody's free, a single Thursday game).</p>
+        <p class="small muted">Used for every new schedule: the next season, or "Rebuild schedule" before any games are played. ${cur.year} runs ${regWeeksOf(cur)} weeks. In the campus tournament weeks, teams that aren't at a neutral-site event play a Thursday-to-Sunday round robin (5 or 6 teams, no two from the same conference, 4 or 5 games each) at one of the teams' fields; every team plays one or two early tournaments of either kind, and the rest play series. Other weekends are three-game series. Midweek sets are two games against one opponent (a Tuesday doubleheader or Tuesday and Wednesday games), about every other week unless you pick every week; teams that played fewer weekend games get a few more. Conference play fills the last weeks. A conference's size sets when it starts (one week per round of its round robin, at most 9 weeks; bigger conferences play 9 of their members), and everyone finishes on the final weekend and nobody plays a non-conference weekend series once their conference season starts. A team with a conference bye plays a non-conference series (or, if nobody's free, a single Thursday game).</p>
+      </div>
+      <div class="card stack" id="showcases"><h2>Neutral-site tournaments</h2>
+        <p class="small muted" style="margin:0">Big early-season events at one ballpark, away from any campus. Better teams are more likely to be invited, and so are schools nearby. Nobody plays a team from his own conference.</p>
+        ${shows.map((x, i) => `<div class="show-set"><div class="row"><label class="field" style="flex:2;min-width:150px">Name <input type="text" data-sc="${i}" data-k="name" value="${esc(x.name)}"></label><button class="btn sm" data-scdel="${i}" aria-label="Remove ${esc(x.name)}" style="align-self:flex-end">Remove</button></div>
+          <div class="row"><label class="field" style="flex:1;min-width:130px">Ballpark <input type="text" data-sc="${i}" data-k="stadium" value="${esc(x.stadium)}"></label><label class="field" style="flex:1;min-width:130px">City <input type="text" data-sc="${i}" data-k="city" placeholder="City, State" value="${esc(x.city)}"></label></div>
+          <div class="row">${[['week', 'Week', Array.from({ length: SHOWCASE_LIMITS.weeks }, (_, j) => j + 1)], ['teams', 'Teams', SHOWCASE_LIMITS.teams], ['games', 'Games each', SHOWCASE_LIMITS.games]].map(([k, l, o]) => `<label class="field">${l} <select data-sc="${i}" data-k="${k}">${o.map(v => `<option ${v === x[k] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}</div></div>`).join('') || '<p class="muted">None. Add one to have it on the next schedule.</p>'}
+        <div class="row"><button class="btn" id="sc-add">+ Add tournament</button>${cs.showcases ? '<button class="btn" id="sc-reset">Use the original three</button>' : ''}</div>
+        <p class="small muted">Used for every new schedule, like the format. If there aren't enough free teams that week, the event is smaller.</p>
       </div>
       <div class="card stack ncaa-card"><h2>NCAA tournament</h2>
         <label class="field">Men's College World Series <select id="n-ws">${[[4, '4 teams: double elimination to two, then a best-of-three final'], [8, '8 teams: Bracket A and Bracket B, then a best-of-three final']].map(([v, l]) => `<option value="${v}" ${nc.wsSize === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -1092,6 +1100,12 @@ export function renderSettings() {
   $('#s-midstart').onchange = e => { cs.midweekStart = +e.target.value; changed({ progress: false }); };
   $('#s-midfreq').onchange = e => { cs.midweekFreq = e.target.value; changed({ progress: false }); };
   $('#s-tw').onchange = e => { cs.tourneyWeeks = +e.target.value; changed({ progress: false }); };
+  // The list is copied into the settings the first time it's edited.
+  const editShows = f => { const l = shows.map(x => ({ ...x })); f(l); cs.showcases = l; changed({ progress: false }); };
+  $$('[data-sc]').forEach(el => (el.onchange = () => { const v = el.value.trim(), k = el.dataset.k, num = el.tagName === 'SELECT'; if (k === 'name' && !v) { el.value = shows[el.dataset.sc].name; return toast('A tournament needs a name.', true); } editShows(l => { l[el.dataset.sc][k] = num ? +v : v; }); }));
+  $$('[data-scdel]').forEach(b => (b.onclick = () => editShows(l => l.splice(+b.dataset.scdel, 1))));
+  $('#sc-add').onclick = () => editShows(l => l.push({ name: `Neutral Site Classic${l.length ? ` ${l.length + 1}` : ''}`, stadium: '', city: '', week: 1, teams: 12, games: 5 }));
+  if ($('#sc-reset')) $('#sc-reset').onclick = () => { delete cs.showcases; changed({ progress: false }); };
   $('#s-midskip').onchange = e => { cs.midweekSkipLast = e.target.checked; changed({ progress: false }); };
   const draft = () => (ui.ncaaDraft ||= { ...nc });
   $('#n-ws').onchange = e => { const d = draft(); d.wsSize = +e.target.value; if (d.regionals !== d.wsSize && d.regionals !== d.wsSize * 2) d.regionals = d.wsSize === 8 ? 8 : 4; renderSettings(); };

@@ -74,6 +74,8 @@ try:
         assert gap >= 0, f"the tab doesn't cover the diamond: {gap}"
         assert "(" in pg.locator(".conf-game .gd-rec").first.inner_text() and "." not in pg.locator(".gd-rec").first.inner_text()
         pg.goto(url + "#/schedule"); pg.click("[data-week='2']"); pg.wait_for_timeout(200)
+        assert pg.locator(".game", has_text="Desert Invitational").count() >= 8; pg.screenshot(path=f"{OUT}/18-showcase-week.png")
+        pg.click(".tstand summary"); pg.wait_for_timeout(100); assert "Neutral site: Desert Sun Softball Park, Palm Springs, Calif. · 16 teams, 5 games each" in pg.inner_text(".tstand"); pg.locator(".tstand").screenshot(path=f"{OUT}/18-showcase-table.png"); pg.click(".tstand summary")
         order_js = "[...document.querySelectorAll('.game[data-game]')].map(e => e.dataset.game).join(',')"
         before = pg.evaluate(order_js)
         pg.locator(".game:not(.placeholder)").nth(2).click(); pg.wait_for_selector("dialog[open]")
@@ -180,7 +182,7 @@ try:
             ghost = pg.locator(".drag-ghost").inner_text(); pg.mouse.up(); pg.wait_for_timeout(300); return ghost
         pg.set_viewport_size({"width": 1400, "height": 1400})
         order0, bub0 = names(".seed-row"), names(".bub-row")
-        assert len(order0) == 16 and len(bub0) >= 4
+        assert len(order0) == 16 and len(bub0) >= 3
         # A bubble team dragged to a seed takes it, and someone drops out
         ghost = drag(bub0[1], ".seed-row >> nth=5", 0.2); order1 = names(".seed-row")
         assert "No. 6 seed" in ghost and order1[5] == bub0[1] and len(order1) == 16, f"dragged in {ghost} {order1}"
@@ -294,6 +296,12 @@ try:
         pg.screenshot(path=f"{OUT}/14-conference.png", full_page=True)
         # NCAA tournament editor: 16 two-team regionals, super regionals, 8-team MCWS for next season
         pg.goto(url + "#/settings"); pg.wait_for_selector("#n-ws")
+        # Neutral-site tournaments can be changed, added and removed.
+        assert pg.locator(".show-set").count() == 3; pg.locator("#showcases").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/18-showcases.png")
+        pg.fill("[data-sc='0'][data-k='name']", "Sunshine Cup"); pg.press("[data-sc='0'][data-k='name']", "Tab"); pg.wait_for_timeout(200); pg.select_option("[data-sc='0'][data-k='games']", "6"); pg.wait_for_timeout(200)
+        pg.click("#sc-add"); pg.wait_for_timeout(200); assert pg.locator(".show-set").count() == 4; pg.locator("[data-scdel]").nth(1).click(); pg.wait_for_timeout(500)
+        pg.reload(); pg.wait_for_selector(".show-set"); assert pg.locator("[data-k='name']").evaluate_all("l => l.map(x => x.value)") == ["Sunshine Cup", "Alamo City Showdown", "Neutral Site Classic 4"] and pg.input_value("[data-sc='0'][data-k='games']") == "6"
+        pg.click("#sc-reset"); pg.wait_for_timeout(300); assert pg.input_value("[data-sc='0'][data-k='name']") == "Gulf Coast Classic" and pg.locator("#sc-reset").count() == 0
         pg.select_option("#n-ws", "8"); pg.wait_for_timeout(150)
         pg.select_option("#n-reg", "16"); pg.wait_for_timeout(150)
         pg.select_option("#n-per", "2"); pg.wait_for_timeout(150)

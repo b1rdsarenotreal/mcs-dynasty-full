@@ -29,6 +29,7 @@ for (const [full, ap, code, lat, lng] of STATES) for (const k of [full, ap, code
 // Home cities, so distances inside a big state (Arcata to San Diego) are real.
 // [city, state code, lat, lng]; other cities fall back to their state's center.
 const CITIES = [
+  ['Clearwater', 'FL', 27.97, -82.76], ['Palm Springs', 'CA', 33.83, -116.55], ['San Antonio', 'TX', 29.42, -98.49],
   ['Ann Arbor', 'MI', 42.28, -83.74], ['Auburn', 'AL', 32.61, -85.48], ['Austin', 'TX', 30.27, -97.74], ['Baton Rouge', 'LA', 30.45, -91.19],
   ['Bemidji', 'MN', 47.47, -94.88], ['Bloomington', 'IN', 39.17, -86.53], ['Boston', 'MA', 42.36, -71.06], ['Bowling Green', 'OH', 41.37, -83.65],
   ['Champaign', 'IL', 40.12, -88.24], ['Clemson', 'SC', 34.68, -82.84], ['College Station', 'TX', 30.63, -96.33], ['Columbia', 'MO', 38.95, -92.33],

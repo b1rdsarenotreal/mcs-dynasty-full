@@ -12,11 +12,11 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261223211210';
-import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261223211210';
-import { generatePoll } from './polls.js?v=20261223211210';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261223211210';
-import { hashStr } from './util.js?v=20261223211210';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261224153240';
+import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261224153240';
+import { generatePoll } from './polls.js?v=20261224153240';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261224153240';
+import { hashStr } from './util.js?v=20261224153240';
 
 // ---------- tournament format ----------
 
@@ -620,11 +620,13 @@ export function mcwsVenue(season) {
 }
 
 // Where a game is played: { host, stadium, city }. The host is the school whose
-// field it is (null for the MCWS, or a neutral game with no host). A
+// field it is (null for the MCWS, a big
+// neutral-site tournament, or a neutral game with no host). A
 // conference tournament, regional or super regional game is at the event
 // host's field, even when the host isn't playing in it.
 export function gameVenue(season, g) {
   if (g.type === 'mcws') { const v = mcwsVenue(season); return { host: null, stadium: v.stadium, city: v.city }; }
+  if (g.venue && g.neutral) return { host: null, stadium: g.venue.stadium, city: g.venue.city };
   const host = g.site || (g.neutral ? (['conf', 'regional', 'super'].includes(g.type) ? allEvents(season).find(ev => ev.id === g.event)?.host : null) : g.home) || null;
   const t = host ? season.teams[host] : null;
   return { host, stadium: t?.stadium || '', city: t?.city || '' };

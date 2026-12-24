@@ -151,6 +151,16 @@ sits by the name, and the record line is overall (conference). Last 5 in the
 full standings is small diamonds, wins in a row joined, with the scores and
 opponents in a panel on hover (`bindPopups`, shared with the poll).
 
+## Neutral-site tournaments (December 2026)
+
+The owner's idea, after the big early events in NCAA softball. `showcasesOf`
+(defaults, or `settings.showcases` once edited), `showcaseWeek` and
+`showcaseRounds` in `js/schedule.js`. Their games have `showcase`, `tourney`,
+`neutral` and `venue` (stadium, city), no host. Event names are made up; don't use
+real events' names as defaults. Invitations go by last season's ratings (`prev`),
+not the draft's, so the offseason preview matches the real schedule. Every team
+still plays one or two early tournaments and 42-49 games.
+
 ## Entering scores and the box score (December 2026)
 
 The owner's picks: entry is a dark ballpark scoreboard with a diamond per

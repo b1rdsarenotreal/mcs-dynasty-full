@@ -15,18 +15,30 @@
 // some teams play a Thursday-to-Sunday round robin instead of a weekend
 // series: 5 or 6 teams, never two from the same conference, 4 or 5 games
 // each, hosted by one of them. Every team plays one or two of them.
+// Before those are drawn, the big neutral-site tournaments (showcases, a
+// setting) invite their teams: see `showcasesOf` and `showcaseWeek`.
 // Midweek sets come about every other week (a setting; or every week), with
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261223211210';
-import { cityPoint, miles } from './geo.js?v=20261223211210';
-import { rng, shuffle, hashStr } from './util.js?v=20261223211210';
+import { isIndependent } from './standings.js?v=20261224153240';
+import { cityPoint, miles } from './geo.js?v=20261224153240';
+import { rng, shuffle, hashStr } from './util.js?v=20261224153240';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
 export const DEFAULT_TOURNEY_WEEKS = 3;
 export const MIDWEEK_FREQ = { half: 'About every other week', every: 'Every week' };
+// Big neutral-site tournaments: name, ballpark, city, week, how many teams go
+// and how many games each one plays. Kept in settings.showcases once edited.
+export const DEFAULT_SHOWCASES = [
+  { name: 'Gulf Coast Classic', stadium: 'Gulf Coast Softball Complex', city: 'Clearwater, Fla.', week: 1, teams: 12, games: 5 },
+  { name: 'Desert Invitational', stadium: 'Desert Sun Softball Park', city: 'Palm Springs, Calif.', week: 2, teams: 16, games: 5 },
+  { name: 'Alamo City Showdown', stadium: 'Mission Fields', city: 'San Antonio, Texas', week: 3, teams: 10, games: 4 },
+];
+export const SHOWCASE_LIMITS = { weeks: 4, teams: [8, 10, 12, 14, 16, 18, 20, 24], games: [4, 5, 6] };
+export const showcasesOf = settings => settings?.showcases ?? DEFAULT_SHOWCASES;
+const SHOWCASE_DAYS = { 4: [['Thu', 0], ['Fri', 0], ['Sat', 0], ['Sun', 0]], 5: [['Thu', 0], ['Fri', 0], ['Sat', 0], ['Sat', 0.5], ['Sun', 0]], 6: [['Thu', 0], ['Fri', 0], ['Fri', 0.5], ['Sat', 0], ['Sat', 0.5], ['Sun', 0]] };
 const TOURNEY_NAMES = ['Classic', 'Invitational', 'Challenge', 'Showcase', 'Kickoff', 'Tournament'];
 export const MIDWEEK = { single: 'One game on Tuesday', doubleheader: 'Tuesday doubleheader', split: 'Tuesday and Wednesday', mixed: 'Mix of both' };
 
@@ -232,6 +244,36 @@ const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // Conference rivals; independents are nobody's rivals.
 const rival = (teams, a, b) => teams[a].conference === teams[b].conference && !isIndependent(teams[a].conference);
 
+// `k` rounds in which every team plays once, never a conference rival or the
+// same team twice. Teams of about the same strength are paired when they can be.
+function showcaseRounds(teams, list, k, met, strong, r) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const seen = new Set(), rounds = [];
+    while (rounds.length < k) {
+      const cost = new Map(), c = (a, b) => { const q = key(a, b); if (!cost.has(q)) cost.set(q, Math.abs(strong(a) - strong(b)) + r() * 14 + (met.has(q) ? 40 : 0)); return cost.get(q); };
+      const pairs = [], left = new Set(shuffle(list, r)); let steps = 0;
+      const solve = () => {
+        if (!left.size) return true;
+        if (++steps > 400) return false;
+        const open = a => [...left].filter(b => b !== a && !rival(teams, a, b) && !seen.has(key(a, b)));
+        let a = null, opts = null;
+        for (const x of left) { const o = open(x); if (!opts || o.length < opts.length) { a = x; opts = o; } }
+        for (const b of opts.sort((x, y) => c(a, x) - c(a, y))) {
+          left.delete(a); left.delete(b); pairs.push([a, b]);
+          if (solve()) return true;
+          left.add(a); left.add(b); pairs.pop();
+        }
+        return false;
+      };
+      if (!solve()) break;
+      for (const [a, b] of pairs) seen.add(key(a, b));
+      rounds.push(pairs);
+    }
+    if (rounds.length === k) return rounds;
+  }
+  return null;
+}
+
 export function generateSchedule(season, seed = hashStr(String(season.year)), prev = null) {
   const r = rng(seed);
   const teams = season.teams;
@@ -293,6 +335,47 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const second = new Set(shuffle(names, r).slice(0, Math.round(names.length / 2))); // about half play two
   const eligibleWeeks = n => Array.from({ length: TW }, (_, i) => i + 1).filter(w => !confBusy(w).has(n));
   let tNo = 1;
+  // The big neutral-site events of a week. Invitations go by last season's
+  // ratings (this season's in year one), how close a school is and some luck;
+  // going to a second one is less likely, and
+  // a school with no other chance at a tournament goes first. No conference sends more than about a
+  // quarter of the field, unless the field can't be filled any other way.
+  const lvl = Object.fromEntries(names.map(n => { const t = prev ? prev.teams?.[n] : teams[n]; return [n, t ? (t.off + t.pit + t.def) / 3 : 62]; }));
+  const shows = {}, venueAt = {};
+  const showcaseWeek = (week, free) => {
+    const gone = new Set();
+    for (const sc of showcasesOf(season.settings)) {
+      if (Math.min(sc.week, REG) !== week) continue;
+      const at = cityPoint(sc.city), pts = {};
+      const pool = free.filter(n => !gone.has(n) && tCount[n] < (week > TW ? 3 : 2));
+      for (const n of pool) { const from = cityPoint(teams[n].city); pts[n] = lvl[n] / 7 - (at && from ? miles(from, at) / 1600 : 0.6) - (shows[n] || 0) * 1.6 + (tCount[n] ? 0 : eligibleWeeks(n).some(w => w > week) ? 0.7 : 5) + r() * 2.2; }
+      pool.sort((a, b) => pts[b] - pts[a]);
+      let field = [], rounds = null, k = Math.max(4, Math.min(6, sc.games));
+      for (let size = Math.min(24, sc.teams - (sc.teams % 2), pool.length - (pool.length % 2)); size >= 8 && !rounds; size -= 2) {
+        for (let cap = Math.ceil(size / 4); cap <= size / 2 && !rounds; cap++) {
+          const n = {}; field = [];
+          for (const t of pool) { const c = teams[t].conference; if (field.length < size && (isIndependent(c) || (n[c] || 0) < cap)) { field.push(t); n[c] = (n[c] || 0) + 1; } }
+          if (field.length < size) continue;
+          for (let g = k; g >= 4 && !rounds; g--) rounds = showcaseRounds(teams, field, g, metSeries, t => lvl[t], r);
+        }
+      }
+      if (!rounds) continue;
+      const id = `${season.year}-s${tNo++}`, side = Object.fromEntries(field.map(t => [t, 0]));
+      venueAt[id] = at;
+      rounds.forEach((pairs, i) => {
+        const [day, half] = SHOWCASE_DAYS[rounds.length][i];
+        pairs.forEach(([a, b], j) => {
+          // Home here only means batting last, so it's kept even too.
+          const [home, away] = side[a] < side[b] || (side[a] === side[b] && r() < 0.5) ? [a, b] : [b, a];
+          side[home]++; side[away]--;
+          games.push(blankGame(season, { week, day, order: DAY_ORDER[day] + half + j * 0.01, home, away, neutral: true, tourney: id, showcase: true, label: sc.name, venue: { stadium: sc.stadium || '', city: sc.city || '' } }));
+          played[a]++; played[b]++; metSeries.add(key(a, b));
+        });
+      });
+      for (const t of field) { gone.add(t); tCount[t]++; shows[t] = (shows[t] || 0) + 1; }
+    }
+    return gone;
+  };
   const tourneyWeek = (week, free) => {
     if (week > TW) return [];
     const left = TW - week + 1;
@@ -307,7 +390,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const byC = {};
     for (const n of wanting.filter(n => tCount[n] === 0)) (byC[teams[n].conference] ||= []).push(n);
     const perConf = Math.max(0, ...Object.values(byC).map(l => Math.ceil(l.length / left)));
-    const target = Math.round((names.length * 1.5) / Math.max(1, TW));
+    const target = Math.max(0, Math.round((names.length * 1.5) / Math.max(1, TW)) - (names.filter(n => !confBusy(week).has(n)).length - free.length));
     let E = Math.max(Math.round(target / 5.5), Math.ceil(must.length / 6), perConf);
     E = Math.min(E, Math.floor(cands.length / 5));
     if (!wanting.length) E = 0;
@@ -364,7 +447,8 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       const [h, aw] = orientConf(a, b);
       addSeries(week, h, aw, true); busy.add(a); busy.add(b);
     }
-    const inTourney = new Set(tourneyWeek(week, names.filter(n => !busy.has(n))));
+    const away = showcaseWeek(week, names.filter(n => !busy.has(n)));
+    const inTourney = new Set([...away, ...tourneyWeek(week, names.filter(n => !busy.has(n) && !away.has(n)))]);
     const free = names.filter(n => !busy.has(n) && !inTourney.has(n));
     const { pairs, idle } = crossPairs(free, teams, metSeries, r, played, satWeekend);
     for (const [a, b] of pairs) { const [h, aw] = orient(a, b); addSeries(week, h, aw, false); }
@@ -404,12 +488,12 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const weekendAt = {}, weekendVs = new Set();
   for (const g of games) {
     if (g.day === 'Tue' || g.day === 'Wed') continue;
-    const at = g.site || g.home;
+    const at = g.showcase ? venueAt[g.tourney] : home[g.site || g.home];
     for (const t of [g.home, g.away]) ((weekendAt[t] ||= {})[g.week] ||= at);
     weekendVs.add(`${g.week}|${key(g.home, g.away)}`);
   }
   const near = week => {
-    const spots = t => [home[t], home[weekendAt[t]?.[week - 1]], home[weekendAt[t]?.[week]]].filter(Boolean);
+    const spots = t => [home[t], weekendAt[t]?.[week - 1], weekendAt[t]?.[week]].filter(Boolean);
     const trip = (from, to) => (to ? Math.min(...spots(from).map(p => miles(p, to))) : Infinity);
     const cost = (a, b) => {
       const d = Math.min(trip(a, home[b]), trip(b, home[a]));

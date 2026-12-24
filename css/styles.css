@@ -1417,3 +1417,6 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
 .ch-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 20px; margin-top: 8px; } .ch-teams h4 { margin: 0 0 4px; } .ch-teams li { display: flex; align-items: center; gap: 6px; }
 .ch-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; } .ch-cols > .card + .card { margin-top: 0; }
 @media (max-width: 900px) { .ch-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Settings: neutral-site tournaments */
+.show-set { display: grid; gap: 8px; padding: 10px 0 14px; border-bottom: 1px solid var(--line); }

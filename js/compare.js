@@ -1,9 +1,9 @@
 // Team résumés side by side: head to head, common opponents, the numbers the
 // committee weighs, key wins and losses. Used on the Selection tab.
 
-import { ctx, S, modal, $, $$, esc, teamInfo, teamHref, logoImg, readableOn, openGame } from './ui.js?v=20261223211210';
-import { isFinal, winnerOf, rating, quadrants, records, indexName } from './standings.js?v=20261223211210';
-import { COMMITTEE_TIERS, committeeSheet, compareTeams } from './postseason.js?v=20261223211210';
+import { ctx, S, modal, $, $$, esc, teamInfo, teamHref, logoImg, readableOn, openGame } from './ui.js?v=20261224153240';
+import { isFinal, winnerOf, rating, quadrants, records, indexName } from './standings.js?v=20261224153240';
+import { COMMITTEE_TIERS, committeeSheet, compareTeams } from './postseason.js?v=20261224153240';
 
 export const MAX_TEAMS = 4;
 // Below this width there's no room beside the list, so it opens in a pop-up.

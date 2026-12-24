@@ -68,7 +68,7 @@ assert.ok(Math.max(...counts) - Math.min(...counts) <= 4, 'season totals stay cl
 // or 6 teams with no two from the same conference; every team plays one or
 // two; a team in a tournament plays nothing else that week.
 const tg = reg.filter(g => g.tourney);
-const tids = [...new Set(tg.map(g => g.tourney))];
+const tids = [...new Set(tg.filter(g => !g.showcase).map(g => g.tourney))];
 assert.ok(tids.length >= 6, 'tournaments are scheduled');
 for (const id of tids) {
   const gs = tg.filter(g => g.tourney === id), ts = [...new Set(gs.flatMap(g => [g.home, g.away]))];
@@ -77,6 +77,24 @@ for (const id of tids) {
   assert.equal(gs.length, ts.length * (ts.length - 1) / 2, `${id}: full round robin`);
   assert.ok(gs.every(g => g.week <= 3 && ['Thu', 'Fri', 'Sat', 'Sun'].includes(g.day) && g.label === gs[0].label), `${id}: Thursday-Sunday in weeks 1-3`);
   for (const t of ts) assert.equal(reg.filter(g => g.week === gs[0].week && !g.tourney && (g.home === t || g.away === t)).length, 0, `${t} plays only the tournament that week`);
+}
+// Big neutral-site tournaments: the size and number of games asked for, one
+// ballpark, nobody at home, no conference opponents and no rematches.
+{
+  const { DEFAULT_SHOWCASES, generateSchedule } = await import('../js/schedule.js'), { gameVenue } = await import('../js/postseason.js');
+  const check = (games, list) => { for (const sc of list) {
+    const gs = games.filter(g => g.showcase && g.label === sc.name), n = {}, met = new Set();
+    for (const g of gs) { assert.ok(g.neutral && !g.confGame && g.week === sc.week && ['Thu', 'Fri', 'Sat', 'Sun'].includes(g.day)); assert.notEqual(s.teams[g.home].conference, s.teams[g.away].conference); for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1; met.add([g.home, g.away].sort().join('|')); assert.deepEqual(gameVenue(s, g), { host: null, stadium: sc.stadium, city: sc.city }); }
+    assert.equal(Object.keys(n).length, sc.teams, sc.name); assert.ok(Object.values(n).every(x => x === sc.games)); assert.equal(met.size, gs.length, 'no rematches');
+    for (const t in n) { assert.equal(games.filter(g => g.type === 'regular' && g.week === sc.week && !g.showcase && (g.home === t || g.away === t)).length, 0, `${t} plays nothing else`); for (const d of ['Thu', 'Fri', 'Sat', 'Sun']) { const o = gs.filter(g => g.day === d && (g.home === t || g.away === t)).map(g => Math.floor((g.order % 1) * 2 + 1e-6)); assert.ok(o.length <= 2 && new Set(o).size === o.length, 'never two games at once'); } }
+  } };
+  check(reg, DEFAULT_SHOWCASES);
+  const make = (showcases, seed) => generateSchedule({ year: 2016, teams: s.teams, settings: { ...s.settings, showcases }, games: [], nextId: 1 }, seed);
+  const mine = [{ name: 'Big One', stadium: 'A', city: 'Las Vegas, Nev.', week: 1, teams: 24, games: 6 }, { name: 'Late One', stadium: 'B', city: 'Tampa, Fla.', week: 3, teams: 8, games: 4 }];
+  for (let i = 1; i <= 12; i++) {
+    check(make(mine, i), mine); assert.ok(!make([], i).some(g => g.showcase));
+    const g = make(undefined, i * 31); for (const t of Object.keys(s.teams)) { const k = new Set(g.filter(x => x.tourney && (x.home === t || x.away === t)).map(x => x.tourney)).size; assert.ok(k >= 1 && k <= 2, `${t}: ${k} tournaments`); }
+  }
 }
 for (const t of Object.keys(s.teams)) { const k = new Set(tg.filter(g => g.home === t || g.away === t).map(g => g.tourney)).size; assert.ok(k >= 1 && k <= 2, `${t} plays ${k} tournaments`); }
 console.log(`tournaments: ${tids.length}, e.g. ${tg[0].label}`);
