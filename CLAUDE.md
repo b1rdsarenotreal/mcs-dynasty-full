@@ -117,11 +117,10 @@ tournament hasn't started; a new season picks up the latest version.
 
 ## Polls
 
-`POLL_DIALS` in `js/polls.js` came from NCAA Softball Dynasty at the owner's
-request (December 2026; that repo has the fitting tools), except
-`memoryPre`, `memory` (0.6, was 0.75) and `badWeek`: the owner asked for a happy
-medium after a 3-2 team stayed No. 1.
-The original MCS Dynasty still has the older poll, on purpose.
+`js/polls.js` is the original MCS Dynasty poll, line for line. For a while
+(December 2026) it used dials fitted to the real NFCA poll, from NCAA Softball
+Dynasty; the owner had them taken out because teams moved too little. Don't
+bring them back. Ranked teams move about 1.6 spots a week (2.0 early, 1.3 late).
 
 ## Schedule page (December 2026)
 

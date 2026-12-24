@@ -1,11 +1,11 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, $, esc, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261222233054';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames } from './awards.js?v=20261222233054';
-import { seasonStats, ipText } from './stats.js?v=20261222233054';
-import { playerIndex, CLASS } from './roster.js?v=20261222233054';
-import { playerHref } from './boxscore.js?v=20261222233054';
-import { fmtPct } from './util.js?v=20261222233054';
+import { ctx, S, app, $, esc, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261223173400';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames } from './awards.js?v=20261223173400';
+import { seasonStats, ipText } from './stats.js?v=20261223173400';
+import { playerIndex, CLASS } from './roster.js?v=20261223173400';
+import { playerHref } from './boxscore.js?v=20261223173400';
+import { fmtPct } from './util.js?v=20261223173400';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 

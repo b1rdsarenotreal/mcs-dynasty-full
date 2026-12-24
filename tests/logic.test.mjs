@@ -304,10 +304,10 @@ assert.ok(Math.max(...spread) < 4 && Math.max(...spread) > 0, 'voters disagree a
   const rr = rpi(s, g => g.week <= lastW);
   assert.ok(s.polls[lastW].ranks.slice(0, 5).every(x => rr[x.team].rank <= 12), 'late-season poll follows results');
 }
-// Voters are sticky: ranked teams move about a spot a week on average.
+// The original MCS poll: ranked teams move about a spot and a half a week.
 { const ws = Object.keys(s.polls).filter(k => k !== 'final').map(Number).sort((x, y) => x - y), mv = [];
   for (let i = 1; i < ws.length; i++) { const was = Object.fromEntries(s.polls[ws[i - 1]].ranks.map((x, k) => [x.team, k])); s.polls[ws[i]].ranks.forEach((x, k) => mv.push(Math.abs((was[x.team] ?? 15) - k))); }
-  const m = mv.reduce((x, y) => x + y, 0) / mv.length; assert.ok(m > 0.3 && m < 1.6, `ranked teams move ${m.toFixed(2)} spots a week`); console.log('poll moves', m.toFixed(2), 'spots a week'); }
+  const m = mv.reduce((x, y) => x + y, 0) / mv.length; assert.ok(m > 1 && m < 2.3, `ranked teams move ${m.toFixed(2)} spots a week`); console.log('poll moves', m.toFixed(2), 'spots a week'); }
 assert.ok(s.polls.final);
 assert.equal(s.polls.final.ranks[0].team, s.post.champion);
 assert.equal(s.post.field.length, 16);
