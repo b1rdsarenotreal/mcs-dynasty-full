@@ -186,6 +186,17 @@ whole NCAA tournament with the same color lines, measured from the page;
 clicking an event opens its bracket in a pop-up (`podPopup`), and a game opened
 from there goes back to it when closed (`ui.pod`).
 
+## Selection page (December 2026)
+
+The owner's pick: a mix of two mockups. One draggable list of teams (seeds, cut
+line, bubble) with the comparison **fixed on the page**, not a pop-up, beside it
+(`renderField`, `dragTeams` in `js/views-season.js`; `js/compare.js`). Below
+1100 px there's no room, so it opens in a pop-up. `placeTeam` in
+`js/postseason.js` is the only way to change the field: it's always full,
+automatic bids can't leave, and losing records can't come in. There's no
+separate confirm step; `post.fieldConfirmed` now means the commissioner has
+changed the field, so a new index in Settings doesn't redo it.
+
 ## Next
 
 Changing an award winner by hand, if asked. Batter splits (left/right) if asked.

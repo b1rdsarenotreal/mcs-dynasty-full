@@ -3,11 +3,11 @@
 // each team's roster and next season's schedule. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261223192855';
-import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261223192855';
-import { starsLabel } from './offseason.js?v=20261223192855';
-import { OFF_STEPS, draftSchedule } from './league.js?v=20261223192855';
-import { playerHref } from './boxscore.js?v=20261223192855';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261223195942';
+import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261223195942';
+import { starsLabel } from './offseason.js?v=20261223195942';
+import { OFF_STEPS, draftSchedule } from './league.js?v=20261223195942';
+import { playerHref } from './boxscore.js?v=20261223195942';
 
 // `step` is the one being looked at; draft.step is the furthest one reached.
 export const offUi = { year: 0, step: 1, tab: '', sched: '', team: '', recruits: 40, portal: 60 };

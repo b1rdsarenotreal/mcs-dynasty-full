@@ -166,42 +166,67 @@ try:
         pg.screenshot(path=f"{OUT}/07b-conf-brackets.png", full_page=True)
         pg.goto(url + "#/postseason"); pg.click("[data-pt=field]"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/08a-field-pick.png", full_page=True)
-        assert pg.locator("#f-lock").count() == 0, "can't announce before confirming"
-        # swap an at-large team: uncheck the last one in, check the first one out
-        boxes = pg.locator("input[data-al]")
-        checked = [i for i in range(boxes.count()) if boxes.nth(i).is_checked()]
-        unchecked = [i for i in range(boxes.count()) if not boxes.nth(i).is_checked()]
-        out_team = boxes.nth(checked[-1]).get_attribute("data-al"); in_team = boxes.nth(unchecked[0]).get_attribute("data-al")
-        boxes.nth(checked[-1]).uncheck(); pg.wait_for_timeout(200)
-        assert pg.locator("#f-confirm").is_disabled(), "confirm needs every spot filled"
-        pg.locator(f'input[data-al="{in_team}"]').check(); pg.wait_for_timeout(200)
-        pg.click("#f-confirm"); pg.wait_for_timeout(300)
-        seeds = pg.evaluate("[...document.querySelectorAll('.seed-row .team-link')].map(a => a.title)")
-        assert len(seeds) == 16 and in_team in seeds and out_team not in seeds, f"field follows the picks {in_team} {out_team} {seeds}"
+        names = lambda sel: pg.evaluate("q => [...document.querySelectorAll(q)].map(x => x.dataset.t)", sel)
         heads = pg.locator(".seed-table thead").inner_text().split()
         assert heads[:9] == ["Seed", "Team", "Rec", "NPI", "Q1", "Q2", "Q3", "Q4", "SOS"], f"seed table columns {heads}"
-        board_heads = pg.evaluate("[...document.querySelector('.sel-board .sel-table thead').querySelectorAll('th')].map(th => th.textContent.trim())")
-        assert board_heads.index("NPI") < board_heads.index("Q1") < board_heads.index("SOS") < board_heads.index("Poll"), f"board puts NPI, quadrants, then SOS {board_heads}"
-        # Drag seed 1 down below seed 3 with the mouse
-        order0 = pg.evaluate("[...document.querySelectorAll('.seed-row .team-link')].map(a => a.title)")
-        pg.locator("[data-drag='0']").scroll_into_view_if_needed(); pg.wait_for_timeout(100)
-        h = pg.locator("[data-drag='0']").bounding_box(); target = pg.locator(".seed-row").nth(2).bounding_box()
-        pg.mouse.move(h["x"] + h["width"] / 2, h["y"] + h["height"] / 2); pg.mouse.down()
-        pg.mouse.move(h["x"] + 5, target["y"] + target["height"] * 0.6, steps=8); pg.wait_for_timeout(100)
-        assert pg.locator(".seed-row.dragging").count() == 1 and pg.locator(".seed-row.drop-after").count() == 1, "drag shows where the team lands"
-        pg.mouse.up(); pg.wait_for_timeout(300)
-        order1 = pg.evaluate("[...document.querySelectorAll('.seed-row .team-link')].map(a => a.title)")
-        assert order1[:3] == [order0[1], order0[2], order0[0]] and order1[3:] == order0[3:], f"drag moved seed 1 to seed 3 {order0[:4]} -> {order1[:4]}"
+        # The comparison is on the page: last team in against first team out.
+        assert pg.locator(".cp-panel .cp-card").count() == 2 and pg.locator("dialog[open]").count() == 0
+        def drag(src, dst, frac, check=True):
+            pg.locator(f'tr[data-t="{src}"]').scroll_into_view_if_needed(); pg.wait_for_timeout(80)
+            pg.evaluate("t => { const a = document.querySelector('.seed-list').getBoundingClientRect(); scrollBy(0, a.top + a.height / 2 - innerHeight / 2) }", src); pg.wait_for_timeout(80)
+            a = pg.locator(f'tr[data-t="{src}"] .seed-n').bounding_box(); b = pg.locator(dst).bounding_box()
+            pg.mouse.move(a["x"] + 8, a["y"] + a["height"] / 2); pg.mouse.down(); pg.mouse.move(a["x"] + 12, b["y"] + b["height"] * frac, steps=8); pg.wait_for_timeout(60)
+            if check: assert pg.locator("tr.dragging").count() == 1 and pg.locator(".drop-before, .drop-after").count() == 1, "drag shows where the team lands"
+            ghost = pg.locator(".drag-ghost").inner_text(); pg.mouse.up(); pg.wait_for_timeout(300); return ghost
+        pg.set_viewport_size({"width": 1400, "height": 1400})
+        order0, bub0 = names(".seed-row"), names(".bub-row")
+        assert len(order0) == 16 and len(bub0) >= 4
+        # A bubble team dragged to a seed takes it, and someone drops out
+        ghost = drag(bub0[1], ".seed-row >> nth=5", 0.2); order1 = names(".seed-row")
+        assert "No. 6 seed" in ghost and order1[5] == bub0[1] and len(order1) == 16, f"dragged in {ghost} {order1}"
+        assert len(set(order0) - set(order1)) == 1, "one team drops out"
+        # Dragged below the line, he's out again
+        assert "out" in drag(bub0[1], ".bub-row >> nth=2", 0.8); order2 = names(".seed-row")
+        assert bub0[1] not in order2 and len(order2) == 16, "dragged out"
+        # An automatic bid can't leave
+        auto = pg.evaluate("[...document.querySelectorAll('.seed-row')].find(r => r.querySelector('.badge.auto')).dataset.t")
+        assert "automatic bid" in drag(auto, ".bub-row >> nth=2", 0.8) and names(".seed-row") == order2, "automatic bids stay"
+        pg.click("#f-undo"); pg.wait_for_timeout(200); pg.click("#f-undo"); pg.wait_for_timeout(200)
+        assert names(".seed-row") == order0 and pg.locator("#f-undo").is_disabled(), "undo"
+        drag(order0[0], ".seed-row >> nth=2", 0.8); order1 = names(".seed-row")
+        assert order1[:3] == [order0[1], order0[2], order0[0]] and order1[3:] == order0[3:], f"drag moved seed 1 to seed 3 {order1[:4]}"
+        assert pg.locator(".cp-held").count() == 0, "a drag is not a click"
         # Keyboard: arrow up on the handle moves it back up one spot and keeps focus
-        pg.locator("[data-drag='2']").focus(); pg.keyboard.press("ArrowUp"); pg.wait_for_timeout(300)
-        order2 = pg.evaluate("[...document.querySelectorAll('.seed-row .team-link')].map(a => a.title)")
+        pg.locator("[data-drag='2']").focus(); pg.keyboard.press("ArrowUp"); pg.wait_for_timeout(300); order2 = names(".seed-row")
         assert order2[1] == order0[0] and order2[2] == order0[2], "arrow key moves a seed"
         assert pg.evaluate("document.activeElement.dataset.drag") == "1", "focus follows the moved team"
+        pg.locator(".bub-row [data-move]").first.click(); pg.wait_for_timeout(200); assert bub0[0] in names(".seed-row"), "Put in"
+        # Comparing: point, click to hold, add up to four, remove
+        cards = lambda: pg.evaluate("[...document.querySelectorAll('.cp-panel .cp-card header a')].map(a => a.textContent)")
+        now = names(".seed-row"); pg.locator(".seed-row .sel-name").nth(6).hover(); pg.wait_for_timeout(100); assert cards() == [now[6], now[7]], f"hover {cards()}"
+        pg.locator(".seed-row .seed-n").nth(6).click(); pg.locator(".seed-row .sel-name").nth(9).hover(); pg.wait_for_timeout(100); assert cards() == [now[6], now[9]], "held against the one he points at"
+        pg.locator("[data-cadd]").click(); pg.locator("[data-cadd]").click(); assert len(cards()) == 4 and pg.locator("[data-cadd]").count() == 0, "up to four"
+        pg.locator(".seed-row .sel-name").nth(1).hover(); assert len(cards()) == 4, "held teams stay put"
+        pg.screenshot(path=f"{OUT}/08c-compare4.png")
+        pg.locator("[data-cdrop]").first.click(); assert len(cards()) == 3
+        pg.locator(".cp-panel .cp-game").first.click(); pg.wait_for_selector("dialog.bx-modal[open]"); pg.click("dialog [data-x]"); pg.wait_for_timeout(200)
+        pg.click("[data-cclear]"); assert len(cards()) == 2
+        rows = names(".seed-row"); assert cards()[1] == names(".bub-row")[0], "back to last in against first out"
+        pg.set_viewport_size({"width": 1400, "height": 1000}); pg.evaluate("scrollTo(0,0)")
+        pg.screenshot(path=f"{OUT}/08a-field-top.png")
         pg.screenshot(path=f"{OUT}/08-field.png", full_page=True)
         assert pg.locator(".reg-preview .reg-prev").count() == 4, "regional preview shows every regional"
+        for w in (1400, 1280, 1120):
+            pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(150)
+            assert pg.evaluate("(() => { const e = document.querySelector('.sel-list .table-wrap'); return e.scrollWidth <= e.clientWidth + 1 })()"), f"the whole list shows at {w}"
+        pg.evaluate("scrollTo(0, 0)"); pg.screenshot(path=f"{OUT}/08-field-1120.png")
         for w in (1024, 390):
             pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(150)
+            assert pg.evaluate("(() => { const e = document.querySelector('.sel-list .table-wrap'); return e.scrollWidth <= e.clientWidth + 1 })()"), f"the whole list shows at {w}"
             pg.screenshot(path=f"{OUT}/08-field-{w}.png", full_page=True)
+            assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"no sideways page scroll at {w}"
+            pg.locator(".seed-row [data-cmp]").nth(4).click(); pg.wait_for_selector("dialog.cp-modal[open]"); assert pg.locator("dialog .cp-card").count() == 2, "opens in a pop-up on a small screen"
+            pg.locator("dialog [data-cadd]").click(); pg.screenshot(path=f"{OUT}/08-compare-{w}.png"); pg.locator("dialog [data-x]").click(); pg.wait_for_timeout(100)
         pg.set_viewport_size({"width": 1400, "height": 1000})
         pg.click("#f-lock"); pg.wait_for_timeout(500)
         pg.screenshot(path=f"{OUT}/09-regionals.png", full_page=True)

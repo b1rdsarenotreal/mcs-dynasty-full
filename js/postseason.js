@@ -12,11 +12,11 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261223192855';
-import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261223192855';
-import { generatePoll } from './polls.js?v=20261223192855';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261223192855';
-import { hashStr } from './util.js?v=20261223192855';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261223195942';
+import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261223195942';
+import { generatePoll } from './polls.js?v=20261223195942';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261223195942';
+import { hashStr } from './util.js?v=20261223195942';
 
 // ---------- tournament format ----------
 
@@ -795,8 +795,8 @@ export function bracketology(season) {
   return { cfg, field, autos, fill, regionals: pods(field, cfg.regionals), lastIn: atLarge.slice(-4), firstOut: out.slice(0, 4), nextOut: out.slice(4, 8) };
 }
 
-// Selection, step 1: the commissioner settles which teams are in. Automatic
-// qualifiers are fixed; at-large spots go to any non-automatic team.
+// Selection: the teams that can be in. Automatic qualifiers are fixed; at-large
+// spots go to any eligible team.
 export function selectionBoard(season, extra = 10) {
   const order = committeeOrder(season);
   const autoSet = new Set(Object.values(autoBids(season)).filter(Boolean));
@@ -808,35 +808,53 @@ export function selectionBoard(season, extra = 10) {
   for (const t of pool) if (inField.has(t) && !board.includes(t)) board.push(t);
   return { size, autos, spots, board, order, pool, ineligible: ineligible.filter(t => !fill.includes(t)), fill, chosen: pool.filter(t => inField.has(t)) };
 }
-function reseedByCommittee(season, teams) {
-  const order = committeeOrder(season);
-  const autoSet = new Set(Object.values(autoBids(season)).filter(Boolean));
-  const field = committeeSeeds(season, teams);
-  season.post.field = field.map((t, i) => ({ team: t, seed: i + 1, bid: autoSet.has(t) ? 'auto' : 'at-large', conf: season.teams[t].conference }));
-  season.post.lastIn = order.filter(t => field.includes(t) && !autoSet.has(t)).slice(-4);
-  const recs = records(season);
-  season.post.firstOut = order.filter(t => !field.includes(t) && !autoSet.has(t) && atLargeEligible(season, t, recs)).slice(0, 4);
+// The commissioner's list, top seed first, becomes the field. `fieldConfirmed`
+// marks it as his own, so changing the index in Settings won't redo it.
+function setSeeds(season, teams, order = committeeOrder(season)) {
+  const p = season.post, autoSet = new Set(Object.values(autoBids(season)).filter(Boolean)), recs = records(season);
+  p.field = teams.map((t, i) => ({ team: t, seed: i + 1, bid: autoSet.has(t) ? 'auto' : 'at-large', conf: season.teams[t].conference }));
+  p.lastIn = order.filter(t => teams.includes(t) && !autoSet.has(t)).slice(-4);
+  p.firstOut = order.filter(t => !teams.includes(t) && !autoSet.has(t) && atLargeEligible(season, t, recs)).slice(0, 4);
+  p.fieldConfirmed = true;
 }
-export function setAtLarge(season, team, on) {
-  const p = season.post;
-  if (p.fieldConfirmed) throw new Error('Unlock the field to change teams.');
-  const b = selectionBoard(season);
-  if (b.autos.includes(team)) throw new Error(`${team} is an automatic qualifier.`);
-  if (on && !b.pool.includes(team)) throw new Error(`${team} has a losing record and can only get in as an automatic qualifier.`);
-  let teams = p.field.map(f => f.team);
-  if (on && !teams.includes(team)) {
-    if (b.chosen.length >= b.spots) throw new Error(`All ${b.spots} at-large spots are taken. Take a team out first.`);
-    teams.push(team);
-  } else if (!on) teams = teams.filter(t => t !== team);
-  reseedByCommittee(season, teams);
+// Puts a team in the field at a seed (0 = the No. 1 seed), moves it there if
+// it's already in, or takes it out (`at` = null). The field always stays full:
+// when a team comes in, the lowest-seeded at-large team drops out, and when one
+// goes out, the best team left on the board takes the last at-large seed. `at` =
+// 'swap' brings a team in at the seed of the one it replaces.
+// Returns { in, out }: who came in and who dropped out, if anyone.
+export function placeTeam(season, team, at) {
+  if (season.phase !== 'selection') throw new Error('The field has been announced.');
+  const b = selectionBoard(season), list = [...season.post.field].sort((x, y) => x.seed - y.seed).map(f => f.team), from = list.indexOf(team);
+  const last = () => { for (let i = list.length - 1; i >= 0; i--) if (!b.autos.includes(list[i]) && list[i] !== team) return i; return -1; };
+  const done = { in: null, out: null };
+  if (at === null) {
+    if (from < 0) return done;
+    if (b.autos.includes(team)) throw new Error(`${team} is an automatic qualifier and can't be taken out.`);
+    const next = b.pool.find(t => !list.includes(t));
+    if (!next) throw new Error('There is nobody eligible to take the spot.');
+    list.splice(from, 1); list.splice(last() + 1 || list.length, 0, next);
+    done.out = team; done.in = next;
+  } else if (from >= 0) {
+    list.splice(from, 1); list.splice(at === 'swap' ? from : Math.max(0, Math.min(list.length, at)), 0, team);
+  } else {
+    if (!b.pool.includes(team)) throw new Error(`${team} has a losing record and can only get in as an automatic qualifier.`);
+    const gone = list.length >= b.size ? last() : -1;
+    if (list.length >= b.size && gone < 0) throw new Error('Every spot belongs to an automatic qualifier.');
+    if (gone >= 0) [done.out] = list.splice(gone, 1);
+    list.splice(at === 'swap' ? (gone < 0 ? list.length : gone) : Math.max(0, Math.min(list.length, at)), 0, team);
+    done.in = team;
+  }
+  setSeeds(season, list, b.order);
+  return done;
 }
-// Step 2: confirm the teams, then order the seeds.
-export function confirmField(season) {
-  const b = selectionBoard(season);
-  if (season.post.field.length !== b.size) throw new Error(`Pick ${b.spots} at-large teams (${b.chosen.length} picked).`);
-  season.post.fieldConfirmed = true;
+// A save from when teams were picked and then confirmed can be a few short.
+export function fillField(season) {
+  const b = selectionBoard(season), list = [...season.post.field].sort((x, y) => x.seed - y.seed).map(f => f.team);
+  if (list.length >= b.size) return false;
+  for (const t of b.pool) if (list.length < b.size && !list.includes(t)) list.push(t);
+  setSeeds(season, list, b.order); return true;
 }
-export function unconfirmField(season) { season.post.fieldConfirmed = false; }
 
 // What an NCAA site is called: the host's city ("East Lansing" for Michigan
 // State), or the school when it has no city set.

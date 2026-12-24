@@ -5,7 +5,7 @@ import { estimateHE, backfillHitsErrors, applyResult, afterChange, newSeason } f
 import { migrateLeague } from '../js/league.js';
 import { gameVenue, citySiteNames } from '../js/postseason.js';
 import { deleteConference, newLeague, currentSeason, simGames, startNextSeason, addTeam, addConference, renameTeam, beginOffseason, draftRemoveTeam, draftWarnings, coachName, weekName, hireCoach, newCoach, availableCoaches } from '../js/league.js';
-import { bracketology, selectionBoard, setAtLarge, confirmField, mcwsPlaces, mcwsHistory, setConfHost, shownSeed, setConfFormat, postWeeks, wsTeams, ncaaProblems, fieldSize } from '../js/postseason.js';
+import { bracketology, selectionBoard, placeTeam, fillField, mcwsPlaces, mcwsHistory, setConfHost, shownSeed, setConfFormat, postWeeks, wsTeams, ncaaProblems, fieldSize } from '../js/postseason.js';
 import { records, rpi, confStandings, isFinal, regSeasonChamps, regSeasonChamp, quadrants } from '../js/standings.js';
 
 const t0 = Date.now();
@@ -186,16 +186,22 @@ assert.throws(() => setConfFormat(s, 'Big 12', 'double'), /already started/);
   assert.equal(B.autos.length + B.spots, 16); assert.equal(B.board.length, Math.min(B.spots + 10, B.order.length - B.autos.length - B.ineligible.length));
   for (const t of B.board) { const rr = records(s)[t]; assert.ok(rr.w >= rr.l || B.fill.includes(t), `${t} below .500 on the at-large board`); }
   assert.equal(s.post.fieldConfirmed, false);
-  const out = B.chosen[B.chosen.length - 1], inn = B.board.find(t => !B.chosen.includes(t));
-  assert.throws(() => setAtLarge(s, inn, true), /spots are taken/);
-  assert.throws(() => setAtLarge(s, B.autos[0], false), /automatic qualifier/);
-  setAtLarge(s, out, false);
-  assert.throws(() => confirmField(s), /Pick/);
-  setAtLarge(s, inn, true);
-  assert.ok(s.post.field.some(f => f.team === inn) && !s.post.field.some(f => f.team === out));
-  assert.deepEqual(s.post.field.map(f => f.seed), Array.from({ length: 16 }, (_, i) => i + 1));
-  confirmField(s); assert.ok(s.post.fieldConfirmed);
-  assert.throws(() => setAtLarge(s, out, true), /Unlock/);
+  // One list: moving a team in or out always leaves a full field.
+  const list = () => s.post.field.map(f => f.team), full = () => { assert.equal(new Set(list()).size, 16); assert.deepEqual(s.post.field.map(f => f.seed), Array.from({ length: 16 }, (_, i) => i + 1)); for (const a of B.autos) assert.ok(list().includes(a), `${a} keeps his automatic bid`); };
+  const lastAL = () => [...s.post.field].reverse().find(f => f.bid === 'at-large').team;
+  const inn = B.board.find(t => !B.chosen.includes(t)), start = JSON.stringify(s.post.field);
+  assert.throws(() => placeTeam(s, B.autos[0], null), /automatic qualifier/);
+  if (B.ineligible.length) assert.throws(() => placeTeam(s, B.ineligible[0], 3), /losing record/);
+  for (const at of [0, 5, 15]) {
+    const gone = lastAL(), d = placeTeam(s, inn, at);
+    assert.deepEqual(d, { in: inn, out: gone }); assert.equal(list()[at], inn, `lands on seed ${at + 1}`); assert.ok(!list().includes(gone)); full();
+    const back = placeTeam(s, inn, null); assert.equal(back.out, inn); assert.equal(back.in, B.pool.find(t => t !== inn && !JSON.parse(start).some(f => f.team === t && t !== gone))); full();
+    s.post.field = JSON.parse(start);
+  }
+  { const gone = lastAL(), i = list().indexOf(gone); placeTeam(s, inn, 'swap'); assert.equal(list()[i], inn); full(); s.post.field = JSON.parse(start); }
+  { const l = list(); placeTeam(s, l[0], 2); assert.deepEqual(list().slice(0, 3), [l[1], l[2], l[0]]); full(); assert.ok(s.post.fieldConfirmed, "the commissioner's own field"); }
+  s.post.field = JSON.parse(start); s.post.field.splice(s.post.field.findIndex(f => f.team === lastAL()), 1); assert.ok(fillField(s)); full();
+  s.post.field = JSON.parse(start); s.post.fieldConfirmed = false;
   const Q = quadrants(s);
   const { quadCuts: quadCutsN } = await import('../js/standings.js');
   assert.deepEqual(quadCutsN(300).home, [30, 75, 160], 'NCAA cut-offs at 300 teams');

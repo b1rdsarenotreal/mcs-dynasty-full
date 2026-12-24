@@ -1,23 +1,24 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261223192855';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261223192855';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261223192855';
-import { ovr } from './sim.js?v=20261223192855';
-import { simGames, addGame, weekName } from './league.js?v=20261223192855';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261223192855';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261223192855';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261223192855';
-import { fmtPct, hashStr } from './util.js?v=20261223192855';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261223192855';
-import { baseMark } from './boxscore.js?v=20261223192855';
-import { wsAwardsSection } from './views-awards.js?v=20261223192855';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261223195942';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261223195942';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261223195942';
+import { ovr } from './sim.js?v=20261223195942';
+import { simGames, addGame, weekName } from './league.js?v=20261223195942';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261223195942';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261223195942';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261223195942';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261223195942';
+import { fmtPct, hashStr } from './util.js?v=20261223195942';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261223195942';
+import { baseMark } from './boxscore.js?v=20261223195942';
+import { wsAwardsSection } from './views-awards.js?v=20261223195942';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
 
-const ui = { week: null, day: null, schedFilter: 'all', pollWeek: null, rankTab: 'poll', postTab: null, editPoll: null, voter: null, pod: null };
-export function resetSeasonUi() { ui.week = null; ui.day = null; ui.pollWeek = null; ui.postTab = null; ui.editPoll = null; }
+const ui = { week: null, day: null, schedFilter: 'all', pollWeek: null, rankTab: 'poll', postTab: null, editPoll: null, voter: null, pod: null, cmp: { held: [], hover: null }, fieldUndo: [] };
+export function resetSeasonUi() { ui.week = null; ui.day = null; ui.pollWeek = null; ui.postTab = null; ui.editPoll = null; ui.cmp = { held: [], hover: null }; ui.fieldUndo = []; }
 
 const PHASE_TEXT = { regular: 'Regular season', conf: 'Conference tournaments', selection: 'Selection', regionals: 'NCAA Regionals', supers: 'Super Regionals', mcws: "Men's College World Series", complete: 'Season complete' };
 
@@ -1218,50 +1219,41 @@ const QHEAD = ['Q1', 'Q2', 'Q3', 'Q4'].map((q, i) => `<th class="num q${i + 1}" 
 const quadText = n => { const C = quadCuts(n), r = (loc, k) => `${k ? C[loc][k - 1] + 1 : 1}-${C[loc][k]}`;
   return `Quadrants follow the NCAA team sheet: a game's quadrant depends on the opponent's ${IX()} rank and where it was played. Q1 is home vs. ${IX()} ${r('home', 0)}, neutral ${r('neutral', 0)}, away ${r('away', 0)}; Q2 home ${r('home', 1)}, neutral ${r('neutral', 1)}, away ${r('away', 1)}; Q3 home ${r('home', 2)}, neutral ${r('neutral', 2)}, away ${r('away', 2)}; Q4 is everything else. For the committee, Q1 and Q2 wins count most and Q3 and Q4 losses hurt most.`; };
 
-// Drag-to-reorder for table rows. Works with a mouse, pen or finger: press
-// a row's handle (⠿), drag, and let go where the team should land. The page
-// scrolls when the pointer nears the top or bottom of the window.
-function dragSort(tbody, onMove) {
+// Dragging teams around the Selection list. With a mouse, press anywhere on a
+// row; with a finger, its handle (⠿). `onDrop(team, slot)`: slot is the row the
+// team lands in front of, counting the cut line as a row. The page scrolls when
+// the pointer nears the top or bottom of the window.
+function dragTeams(tbody, label, onDrop) {
   tbody.addEventListener('pointerdown', e => {
-    const handle = e.target.closest('[data-drag]');
-    if (!handle || e.button > 0) return;
-    e.preventDefault();
-    const rows = [...tbody.querySelectorAll('tr')];
-    const from = +handle.dataset.drag, row = rows[from];
-    let to = from, lastY = e.clientY, raf = 0;
-    row.classList.add('dragging');
-    document.body.classList.add('is-dragging');
-    handle.setPointerCapture?.(e.pointerId);
+    const row = e.target.closest('tr[data-t]'), handle = e.target.closest('[data-drag]');
+    if (!row || e.button > 0 || (!handle && (e.pointerType !== 'mouse' || e.target.closest('button, a')))) return;
+    e.preventDefault(); if (handle) handle.focus();
+    const rows = [...tbody.querySelectorAll('tr')], from = rows.indexOf(row), x0 = e.clientX, y0 = e.clientY;
+    let slot = from, x = x0, y = y0, raf = 0, ghost = null;
     const place = () => {
-      const y = lastY;
-      to = rows.length - 1;
-      for (let i = 0; i < rows.length; i++) {
-        const b = rows[i].getBoundingClientRect();
-        if (y < b.top + b.height / 2) { to = i > from ? i - 1 : i; break; }
-      }
-      rows.forEach((rw, i) => rw.classList.toggle('drop-before', to < from && i === to));
-      rows.forEach((rw, i) => rw.classList.toggle('drop-after', to > from && i === to));
+      slot = rows.length;
+      for (let i = 0; i < rows.length; i++) { const b = rows[i].getBoundingClientRect(); if (y < b.top + b.height / 2) { slot = i; break; } }
+      const still = slot === from || slot === from + 1;
+      rows.forEach((rw, i) => { rw.classList.toggle('drop-before', !still && i === slot); rw.classList.toggle('drop-after', !still && slot === rows.length && i === slot - 1); });
+      ghost.style.transform = `translate(${x + 14}px, ${y - 18}px)`; ghost.textContent = still ? row.dataset.t : label(row.dataset.t, slot);
     };
-    const scroll = () => {
-      const edge = 60, h = window.innerHeight;
-      const dy = lastY < edge ? -(edge - lastY) / 3 : lastY > h - edge ? (lastY - (h - edge)) / 3 : 0;
-      if (dy) { window.scrollBy(0, dy); place(); }
+    const start = () => {
+      ghost = document.createElement('div'); ghost.className = 'drag-ghost'; document.body.append(ghost);
+      row.classList.add('dragging'); document.body.classList.add('is-dragging');
+      const scroll = () => { const edge = 70, h = window.innerHeight, dy = y < edge + 50 ? -(edge + 50 - y) / 4 : y > h - edge ? (y - (h - edge)) / 3 : 0; if (dy) { window.scrollBy(0, dy); place(); } raf = requestAnimationFrame(scroll); };
       raf = requestAnimationFrame(scroll);
     };
-    raf = requestAnimationFrame(scroll);
-    const move = ev => { lastY = ev.clientY; place(); };
-    const up = () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      document.body.classList.remove('is-dragging');
-      rows.forEach(rw => rw.classList.remove('dragging', 'drop-before', 'drop-after'));
-      onMove(from, to);
+    const move = ev => { x = ev.clientX; y = ev.clientY; if (!ghost && Math.hypot(x - x0, y - y0) > 5) start(); if (ghost) place(); };
+    const up = ev => {
+      cancelAnimationFrame(raf); for (const k of ['pointermove', 'pointerup', 'pointercancel']) window.removeEventListener(k, k === 'pointermove' ? move : up);
+      if (!ghost) return;
+      ghost.remove(); document.body.classList.remove('is-dragging'); rows.forEach(rw => rw.classList.remove('dragging', 'drop-before', 'drop-after'));
+      // The click that ends a drag isn't a click on the row.
+      const eat = c => { c.stopPropagation(); c.preventDefault(); };
+      window.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 60); 
+      if (ev.type === 'pointerup' && slot !== from && slot !== from + 1) onDrop(row.dataset.t, slot);
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   });
 }
 
@@ -1272,94 +1264,79 @@ function renderField(root) {
     root.innerHTML = `<div class="empty">The ${fieldSize(cfg)}-team NCAA field is chosen once every conference tournament is finished. It has ${Object.keys(ctx.league.conferences).length ? 'one automatic bid per conference (the tournament champion, or the regular-season champion where there is no tournament)' : 'automatic bids'}, and the rest are at-large picks. ${straightIndex() ? `The committee goes straight down the ${IX()}` : `The committee compares teams two at a time (Tier 1: ${IX()}, Q1 wins, Q4 losses; Tier 2: strength of schedule, head-to-head, Q2 wins, overall W-L; Tier 3: automatic bid, regular-season title, Q3 losses, Q1 and Q2 win percentages) `} as a starting point; you pick the at-large teams and set the seeds.<br><br>${formatSummary(cfg)} <a href="#/settings">Change the format in Settings.</a></div>`;
     return;
   }
-  const r = rating(s), pr = cache.ranks(), recs = cache.recs(), Q = quadrants(s, r), sheet = committeeSheet(s);
   const editable = s.phase === 'selection';
-  const confirmed = !editable || !!p.fieldConfirmed;
-  const cfg = ncaaConfig(s);
-  const B = selectionBoard(s);
-  const field = [...p.field].sort((a, b) => a.seed - b.seed);
-  const inField = new Set(field.map(f => f.team));
-  const crank = Object.fromEntries(B.order.map((t, i) => [t, i + 1]));
-  const autos = autoBids(s);
-  const via = t => {
-    const c = s.teams[t].conference;
-    if (s.overrides?.autoBids?.[c]) return 'Commissioner';
-    return s.post?.confT?.[c]?.champion === t ? 'Tournament' : 'Reg. season';
+  if (editable && fillField(s)) persist();
+  const cfg = ncaaConfig(s), B = selectionBoard(s), field = [...p.field].sort((a, b) => a.seed - b.seed), seeds = field.map(f => f.team), inField = new Set(seeds);
+  const r = rating(s), recs = cache.recs(), Q = quadrants(s, r), R = resumes(s, inField), autoSet = new Set(field.filter(f => f.bid === 'auto').map(f => f.team));
+  const bubble = B.board.filter(t => !inField.has(t)), lastIn = new Set(p.lastIn || []), firstOut = new Set(p.firstOut || []);
+  const via = t => { const c = s.teams[t].conference; return s.overrides?.autoBids?.[c] ? 'picked by the commissioner' : s.post?.confT?.[c]?.champion === t ? `won the ${c} tournament` : `won the ${c} regular season`; };
+  // A seed the committee would have the other way around gets a red mark.
+  const flip = i => { if (i >= seeds.length - 1) return ''; const c = committeeSays(R, seeds[i], seeds[i + 1]); return c.better === seeds[i] ? '' : ` <span class="edge-flip" title="The committee would put ${esc(c.better)} ahead (${esc(c.why)})">▼</span>`; };
+  const row = (t, i) => {
+    const seed = i < seeds.length, x = Q[t].rec, tags = seed
+      ? `${i < cfg.regionals ? ' <span class="badge gold">Host</span>' : ''}${autoSet.has(t) ? ` <span class="badge auto" title="Automatic bid: ${esc(via(t))}">AQ</span>` : lastIn.has(t) ? ' <span class="badge">Last 4 in</span>' : ''}${flip(i)}`
+      : `${firstOut.has(t) ? ' <span class="badge">First 4 out</span>' : ''}`;
+    return `<tr data-t="${esc(t)}" class="${seed ? 'seed-row' : 'bub-row'}${seed && i < cfg.regionals ? ' host' : ''}${i === cfg.regionals - 1 ? ' host-cut' : ''}">
+      ${editable ? `<td class="drag-cell"><span class="drag-handle" tabindex="0" role="button" data-drag="${i}" aria-label="Move ${esc(t)} (${seed ? `seed ${i + 1}` : 'on the bubble'}). Drag, or use the up and down arrow keys" title="Drag to move">⠿</span></td>` : ''}
+      <td class="num seed-n">${seed ? i + 1 : ''}</td><td class="sel-name"><button type="button" data-cmp="${esc(t)}" title="Click to hold ${esc(t)} in the comparison">${logoImg(s.teams[t], 20)}<span>${esc(t)}</span></button>${tags}${B.fill.includes(t) ? ' <span class="badge manual" title="Not enough teams at .500 or better to fill the field">Below .500</span>' : ''}</td>
+      <td class="num">${recs[t].w}-${recs[t].l}</td><td class="num key">${r[t]?.rank ?? ''}</td>${[0, 1, 2, 3].map(k => `<td class="num q${k + 1}${x[k].w + x[k].l ? '' : ' muted'}">${x[k].w}-${x[k].l}</td>`).join('')}<td class="num sel-sos">${r[t]?.sosRank ?? ''}</td>
+      ${editable ? `<td class="sel-act">${seed && autoSet.has(t) ? '' : `<button type="button" class="btn sm ghost" data-move="${esc(t)}" aria-label="${seed ? 'Take' : 'Put'} ${esc(t)} ${seed ? 'out' : 'in'}" title="${seed ? 'Take out' : 'Put in'}">${seed ? '✕' : '+'}</button>`}</td>` : ''}</tr>`;
   };
-  const qcell = (t, i) => { const x = Q[t].rec[i]; return `<td class="num q${i + 1}${x.w + x.l ? '' : ' muted'}">${x.w}-${x.l}</td>`; };
-  const stats = t => `<td class="num">${recs[t].w}-${recs[t].l}</td><td class="num key">${r[t]?.rank ?? ''}</td>${[0, 1, 2, 3].map(i => qcell(t, i)).join('')}<td class="num">${r[t]?.sosRank ?? ''}</td><td class="num muted">${pr[t] ?? ''}</td>`;
-  const head = first => `<thead><tr>${first}<th>Team</th><th class="num">Rec</th><th class="num key" title="${IX()} rank">${IX()}</th>${QHEAD}<th class="num" title="Strength-of-schedule rank">SOS</th><th class="num" title="Poll rank (not used by the committee)">Poll</th></tr></thead>`;
-  const teamCell = t => `<td><span class="sel-team">${confLogo(s.teams[t].conference, 16)}${team(t, { rank: false, size: 16 })}</span></td>`;
-  const lastIn = new Set(p.lastIn || []), firstOut = new Set(p.firstOut || []);
-  const autoRows = B.autos.map(t => `<tr><td class="num muted">${crank[t]}</td>${teamCell(t)}${stats(t)}<td class="small muted">${via(t)}</td></tr>`).join('');
-  const boardRows = B.board.map((t, i) => {
-    const on = inField.has(t);
-    const tag = B.fill.includes(t) ? '<span class="badge manual" title="Not enough teams at .500 or better to fill the field">Below .500 · fills short field</span>' : lastIn.has(t) ? '<span class="badge">Last 4 in</span>' : firstOut.has(t) ? '<span class="badge">First 4 out</span>' : '';
-    return `<tr class="${on ? 'sel-in' : ''}${i === B.spots - 1 ? ' cutline' : ''}"><td class="num"><input type="checkbox" data-al="${esc(t)}" ${on ? 'checked' : ''} ${confirmed ? 'disabled' : ''} aria-label="${esc(t)} in the field"></td>${teamCell(t)}${stats(t)}<td class="small">${tag}</td></tr>`;
-  }).join('');
-  const board = `<div class="card sel-board">
-    <div class="row" style="margin-bottom:6px"><h2 style="margin:0">Automatic qualifiers · ${B.autos.length}</h2><span class="spacer"></span>${editable ? '<button class="btn sm" id="f-redo">Re-run selection</button>' : ''}</div>
-    <div class="table-wrap"><table class="sel-table">${head('<th class="num" title="Committee order">#</th>')}<tbody>${autoRows}</tbody></table></div>
-    <div class="row" style="margin:16px 0 6px"><h2 style="margin:0">At-large · ${B.chosen.length} of ${B.spots}</h2><span class="spacer"></span>
-      ${editable && !confirmed ? `<button class="btn primary sm" id="f-confirm" ${B.chosen.length === B.spots ? '' : 'disabled'}>Confirm the ${B.size} teams</button>` : ''}</div>
-    <div class="small muted" style="margin-bottom:6px">The ${B.spots} at-large spots plus the next 10 teams, in committee order (${COMMITTEE_TEXT()}). The line marks the committee's cut. Teams with a losing record can't take an at-large spot.${editable && !confirmed ? ' Check or uncheck teams to set the field.' : ''}</div>
-    <div class="table-wrap"><table class="sel-table">${head('<th class="num">In</th>')}<tbody>${boardRows}</tbody></table></div>
-    ${(() => { const cut = B.order.indexOf(B.board[B.board.length - 1]); const skipped = B.ineligible.filter(t => B.order.indexOf(t) < cut); return skipped.length ? `<p class="small muted" style="margin:8px 0 0"><b>Not eligible (losing record):</b> ${skipped.map(t => `${esc(t)} ${recs[t].w}-${recs[t].l}`).join(', ')}</p>` : ''; })()}
-    <p class="small muted" style="margin:8px 0 0">${quadText(Object.keys(s.teams).length)}</p>
-  </div>`;
-  // Why each seed sits above the next one: the deciding tier and criteria.
-  // If the commissioner has moved a team above one the committee prefers, say so.
-  const edge = i => {
-    if (i >= field.length - 1) return '';
-    const a = field[i].team, b = field[i + 1].team, c = compareTeams(sheet, a, b);
-    const list = c.won.map(k => (k === 'rpi' ? IX() : COMMITTEE_SHORT[k])).join(', ');
-    const full = c.won.map(k => (k === 'rpi' ? IX() : COMMITTEE_TIERS.flatMap(x => x.items).find(([kk]) => kk === k)[1])).join(', ');
-    if (c.better !== a) return `<span class="edge-flip" title="The committee would put ${esc(b)} ahead (${c.tier ? `Tier ${c.tier}: ${esc(full)}` : IX()})">▼ ${c.tier ? `T${c.tier}` : 'RPI'} favors #${field[i + 1].seed}</span>`;
-    return `<span title="${esc(a)} over ${esc(b)}: ${c.tier ? `Tier ${c.tier}, ${esc(full)}` : straightIndex() ? `higher ${IX()}` : `every tier even, higher ${IX()}`}">${c.tier ? `T${c.tier} · ${esc(list)}` : IX()}</span>`;
-  };
-  const seedRows = field.map((f, i) => { const t = f.team, x = Q[t].rec; return `<tr class="seed-row${i < cfg.regionals ? ' host' : ''}${i === cfg.regionals - 1 ? ' host-cut' : ''}" data-seed-i="${i}">
-    ${editable ? `<td class="drag-cell"><span class="drag-handle" tabindex="0" role="button" data-drag="${i}" aria-label="Move ${esc(t)} (seed ${f.seed}). Drag, or use the up and down arrow keys" title="Drag to move">⠿</span></td>` : ''}
-    <td class="num seed-n">${f.seed}</td><td class="seed-team">${team(t, { rank: false, size: 16 })}${i < cfg.regionals ? ' <span class="badge gold">Host</span>' : ''}${f.bid === 'auto' ? ' <span class="badge auto" title="Automatic qualifier">AQ</span>' : ''}</td>
-    <td class="num">${recs[t].w}-${recs[t].l}</td><td class="num key">${r[t]?.rank ?? ''}</td>${[0, 1, 2, 3].map(k => `<td class="num q${k + 1}${x[k].w + x[k].l ? '' : ' muted'}">${x[k].w}-${x[k].l}</td>`).join('')}<td class="num">${r[t]?.sosRank ?? ''}</td><td class="edge">${edge(i)}</td></tr>`; }).join('');
-  const seeding = `<div class="card sel-seeds"><h2 style="margin:0 0 4px">Seeds 1–${field.length}</h2>
-    ${confirmed ? `<div class="small muted" style="margin-bottom:8px">${editable ? 'Drag a team by its handle (⠿) to move it; on a keyboard, focus the handle and use the arrow keys. ' : ''}The top ${cfg.regionals} host. Regionals are built serpentine (seed 1 with seed ${cfg.regionals * 2}${cfg.perRegional > 2 ? `, ${cfg.regionals * 2 + 1}` : ''}…).</div>
-      <div class="table-wrap"><table class="sel-table seed-table"><thead><tr>${editable ? '<th aria-label="Move"></th>' : ''}<th class="num">Seed</th><th>Team</th><th class="num">Rec</th><th class="num key" title="${IX()} rank">${IX()}</th>${QHEAD}<th class="num" title="Strength-of-schedule rank">SOS</th><th title="Why this team is ahead of the next seed: the deciding tier and the criteria it won there">Over next</th></tr></thead><tbody class="seed-list">${seedRows}</tbody></table></div>
-      ${editable ? '<div class="row" style="margin-top:12px;gap:8px"><button class="btn primary" id="f-lock">Announce field & start regionals</button><button class="btn" id="f-unconfirm">Change teams</button></div>' : ''}`
-      : `<p class="muted small">Pick the at-large teams and confirm them, then set the seeds here.</p>`}
-  </div>`;
-  const podList = pods(field, cfg.regionals);
+  const cols = editable ? 11 : 9, cut = B.order.indexOf(B.board[B.board.length - 1]), skipped = B.ineligible.filter(t => B.order.indexOf(t) < cut);
   root.innerHTML = `
-    ${editable ? `<div class="hint">1. Pick the at-large teams (automatic qualifiers are in). 2. Confirm the ${B.size} teams. 3. Order seeds 1–${B.size}; the regional preview updates as you go. 4. Announce the field.<br>${formatSummary(cfg)}</div>` : ''}
-    ${confirmed
-      ? `<div class="sel-layout seeding">${seeding}${regionalPreview(s, field, podList, r)}</div><details class="card sel-board-wrap" style="margin-top:16px"><summary><b>Selection board</b> <span class="muted small">(automatic qualifiers and the at-large board)</span></summary>${board}</details>`
-      : `<div class="sel-layout picking">${board}${seeding}</div>`}
-    <div style="margin-top:16px">${committeeBox()}</div>`;
+    <div class="sel-top"><div><h2>${editable ? 'Pick the field and set the seeds' : `The ${s.year} field`}</h2><p>${editable ? `Drag a team to any seed. Drag it below the line to take it out, or bring one up from the bubble. The field stays at ${field.length}. ` : ''}${sideBySide() ? 'Point at a team to compare it, and click to hold it.' : 'Tap a team to compare it.'}</p></div>
+      ${editable ? `<div class="off-acts"><button class="btn" id="f-undo" ${ui.fieldUndo.length ? '' : 'disabled'}>Undo</button><button class="btn" id="f-redo">Start over</button><button class="btn primary" id="f-lock">Announce the field</button></div>` : ''}</div>
+    <div class="sel-two"><div class="card sel-list"><div class="table-wrap"><table class="sel-table seed-table"><thead><tr>${editable ? '<th aria-label="Move"></th>' : ''}<th class="num">Seed</th><th>Team</th><th class="num">Rec</th><th class="num key" title="${IX()} rank">${IX()}</th>${QHEAD}<th class="num sel-sos" title="Strength-of-schedule rank">SOS</th>${editable ? '<th aria-label="In or out"></th>' : ''}</tr></thead>
+      <tbody class="seed-list">${seeds.map(row).join('')}<tr class="sel-cut"><td colspan="${cols}"><span>${editable ? 'The bubble' : 'Left out'}</span></td></tr>${bubble.map((t, i) => row(t, seeds.length + i)).join('')}</tbody></table></div>
+      ${skipped.length ? `<p class="small muted" style="margin:8px 0 0"><b>Not eligible (losing record):</b> ${skipped.map(t => `${esc(t)} ${recs[t].w}-${recs[t].l}`).join(', ')}</p>` : ''}</div>
+      <aside class="cp-panel" aria-label="Compare teams"></aside></div>
+    ${regionalPreview(s, field, pods(field, cfg.regionals), r)}
+    <div style="margin-top:16px">${committeeBox()}</div><p class="small muted">${quadText(Object.keys(s.teams).length)} ${editable ? formatSummary(cfg) : ''}</p>`;
+
+  // ---- the comparison ----
+  const list = [...seeds, ...bubble], rows = new Map($$('tr[data-t]', root).map(x => [x.dataset.t, x]));
+  // Until he points at something: the last at-large team in against the first one out.
+  const lastTeam = [...seeds].reverse().find(t => !autoSet.has(t));
+  const state = ui.cmp; state.mate = bubble[0];
+  state.onshow = (teams, held) => { for (const [t, x] of rows) { x.classList.toggle('cp-on', teams.includes(t)); x.classList.toggle('cp-held', held.includes(t)); } };
+  const cmp = comparePanel({ el: $('.cp-panel', root), state, R, order: () => (state.hover || state.held.length || !lastTeam || !bubble.length ? list : [lastTeam, ...list.filter(t => t !== lastTeam)]), status: t => (inField.has(t) ? `No. ${seeds.indexOf(t) + 1} seed${autoSet.has(t) ? ', automatic bid' : ''}` : editable ? 'On the bubble' : 'Left out') });
+  cmp.draw();
+  for (const [t, x] of rows) {
+    x.onpointerenter = e => { if (e.pointerType === 'mouse' && !document.body.classList.contains('is-dragging')) cmp.hover(t); };
+    x.onclick = e => { if (!e.target.closest('[data-move], [data-drag]')) cmp.click(t); };
+  }
   if (!editable) return;
-  const setField = list => { p.field = list.map((f, i) => ({ ...f, seed: i + 1 })); changed({ progress: false }); };
-  $$('[data-al]', root).forEach(cb => (cb.onchange = () => {
-    try { setAtLarge(s, cb.dataset.al, cb.checked); } catch (e) { cb.checked = !cb.checked; return toast(e.message, true); }
+
+  // ---- moving teams ----
+  const put = (t, at) => {
+    const was = JSON.stringify([p.field, p.fieldConfirmed]);
+    let d; try { d = placeTeam(s, t, at); } catch (e) { return toast(e.message, true); }
+    ui.fieldUndo.push(was); if (ui.fieldUndo.length > 40) ui.fieldUndo.shift();
+    if (d.in || d.out) toast(at === null ? `${d.out} is out. ${d.in} takes the spot.` : `${d.in} is in${d.out ? `, and ${d.out} drops out` : ''}.`);
     changed({ progress: false });
-  }));
-  const moveSeed = (from, to) => {
-    if (to < 0 || to >= field.length || to === from) return;
-    const [f] = field.splice(from, 1); field.splice(to, 0, f);
-    ui.seedFocus = to; setField(field);
   };
-  const tbody = $('.seed-list', root);
-  if (tbody) dragSort(tbody, moveSeed);
+  const N = seeds.length; // the cut line's row
+  dragTeams($('.seed-list', root), (t, slot) => {
+    const i = seeds.indexOf(t);
+    return slot > N ? (i < 0 ? t : autoSet.has(t) ? `${t}: automatic bid` : `${t}: out`) : `${t}: No. ${Math.min(N, i >= 0 && i < slot ? slot : slot + 1)} seed`;
+  }, (t, slot) => {
+    const i = seeds.indexOf(t);
+    if (slot > N) { if (i >= 0) put(t, null); return; }
+    put(t, i >= 0 && i < slot ? slot - 1 : Math.min(slot, N - (i >= 0 ? 1 : 0)));
+  });
+  $$('[data-move]', root).forEach(b => (b.onclick = () => put(b.dataset.move, inField.has(b.dataset.move) ? null : 'swap')));
   $$('[data-drag]', root).forEach(h => (h.onkeydown = e => {
-    const i = +h.dataset.drag;
-    if (e.key === 'ArrowUp') { e.preventDefault(); moveSeed(i, i - 1); }
-    if (e.key === 'ArrowDown') { e.preventDefault(); moveSeed(i, i + 1); }
+    const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0, t = h.closest('tr').dataset.t, i = seeds.indexOf(t); if (!d) return;
+    e.preventDefault(); if ((i === 0 && d < 0) || (i < 0 && d > 0)) return;
+    ui.seedFocus = t; put(t, i < 0 ? N - 1 : i === N - 1 && d > 0 ? null : i + d);
   }));
-  if (ui.seedFocus != null) { $(`[data-drag="${ui.seedFocus}"]`, root)?.focus(); ui.seedFocus = null; }
-  $('#f-redo', root).onclick = () => { if (confirm('Throw out your changes and re-run the committee selection?')) { proposeField(s); changed({ progress: false }); } };
-  if ($('#f-confirm', root)) $('#f-confirm', root).onclick = () => { try { confirmField(s); } catch (e) { return toast(e.message, true); } changed({ progress: false }); toast('Teams confirmed. Now set the seeds.'); setTimeout(() => document.querySelector('.sel-seeds')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0); };
-  if ($('#f-unconfirm', root)) $('#f-unconfirm', root).onclick = () => { unconfirmField(s); changed({ progress: false }); };
-  if ($('#f-lock', root)) $('#f-lock', root).onclick = () => { lockField(s); ui.postTab = 'regionals'; changed(); toast('Field announced. Regionals are set.'); };
+  if (ui.seedFocus) { rows.get(ui.seedFocus)?.querySelector('[data-drag]')?.focus(); ui.seedFocus = null; }
+  $('#f-undo', root).onclick = () => { const was = ui.fieldUndo.pop(); if (!was) return; [p.field, p.fieldConfirmed] = JSON.parse(was); changed({ progress: false }); };
+  $('#f-redo', root).onclick = () => { if (confirm('Throw out your changes and go back to the committee\'s field and seeds?')) { proposeField(s); ui.fieldUndo = []; changed({ progress: false }); } };
+  $('#f-lock', root).onclick = () => { if (!confirm(`Announce this ${field.length}-team field? The teams and seeds can't be changed after that.`)) return; lockField(s); ui.fieldUndo = []; ui.cmp = { held: [], hover: null }; ui.postTab = 'regionals'; changed(); toast('Field announced. Regionals are set.'); };
 }
 
-// Side panel on the Selection tab: each regional as it stands, with every
+// Under the Selection list: each regional as it stands, with every
 // team's conference, so the commissioner can keep regionals even. Teams from
 // the same conference in one regional are flagged, and each regional's
 // average OVR is compared with the field's.
@@ -1384,9 +1361,9 @@ function regionalPreview(s, field, podList, r) {
     </div>`;
   }).join('');
   const clashes = podList.filter(teams => new Set(teams.map(t => s.teams[t].conference)).size < teams.length).length;
-  return `<aside class="card reg-preview"><h2 style="margin:0 0 4px">Regional preview</h2>
+  return `<section class="card reg-preview"><h2 style="margin:0 0 4px">Regional preview</h2>
     <div class="small muted" style="margin-bottom:10px">Seed in the regional, national seed · ${IX()} rank. ${clashes ? `<b class="warn-text">${clashes} regional${clashes > 1 ? 's have' : ' has'} conference rivals together.</b>` : 'No conference rivals share a regional.'} Strongest to weakest regional: ${spread.toFixed(1)} OVR.</div>
-    <div class="reg-prev-list">${boxes}</div></aside>`;
+    <div class="reg-prev-list">${boxes}</div></section>`;
 }
 
 function renderRegionals(root) {
