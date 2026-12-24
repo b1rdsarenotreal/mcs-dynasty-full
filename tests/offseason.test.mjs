@@ -1,6 +1,6 @@
 // The player-driven offseason. Run with `node tests/offseason.test.mjs`
 import assert from 'node:assert/strict';
-import { newLeague, currentSeason, simGames, beginOffseason, syncOffseason, startNextSeason, addTeam, draftRemoveTeam, hireCoach, migrateLeague, afterChange } from '../js/league.js';
+import { newLeague, currentSeason, simGames, beginOffseason, syncOffseason, startNextSeason, addTeam, draftRemoveTeam, hireCoach, migrateLeague, afterChange, draftSchedule } from '../js/league.js';
 import { overall, current, rosterLevels, isPitcher, playerIndex, refreshTeam } from '../js/roster.js';
 import { slim } from '../js/store.js';
 
@@ -12,7 +12,7 @@ const snap = p => JSON.stringify([p.rosters, p.levels, p.entries.map(e => [e.id,
 assert.equal(snap(syncOffseason(L)), snap(plan), 'working it out again changes nothing');
 
 // Ratings come only from the players.
-const check = (rosters, teams) => { for (const [k, ros] of Object.entries(rosters)) { const lv = rosterLevels(ros); for (const x of K) assert.equal(teams[k][x], Math.min(99, Math.max(40, Math.round(lv[x]))), `${k} ${x} is its roster's level`); assert.ok(ros.players.length >= 25 && ros.players.length <= 27, `${k} has ${ros.players.length}`); assert.ok(ros.players.filter(isPitcher).length >= 8); } };
+const check = (rosters, teams) => { for (const [k, ros] of Object.entries(rosters)) { const lv = rosterLevels(ros); for (const x of K) assert.equal(teams[k][x], Math.min(99, Math.max(40, Math.round(lv[x]))), `${k} ${x} is its roster's level`); assert.ok(ros.players.length >= 25 && ros.players.length <= 28, `${k} has ${ros.players.length}`); assert.ok(ros.players.filter(isPitcher).length >= 8); } };
 check(plan.rosters, d.teams);
 const all = Object.values(plan.rosters).flatMap(r => r.players);
 assert.equal(new Set(all.map(p => p.id)).size, all.length, 'nobody is on two teams');
@@ -22,6 +22,9 @@ assert.equal(new Set(all.map(p => p.name)).size, all.length, 'every name is diff
 const was = new Map(Object.entries(s.rosters).flatMap(([k, r]) => r.players.map(p => [p.id, { k, p }])));
 for (const { p } of was.values()) if (p.cls === 4) assert.ok(!all.some(q => q.id === p.id), 'a senior graduated');
 const moved = plan.entries.filter(e => e.to);
+// Signing Day comes before the portal: nobody who just signed transfers, and
+// late signees only take what the portal left.
+{ const early = Object.values(plan.signees).flat().filter(x => !x.late), late = Object.values(plan.signees).flat().filter(x => x.late); assert.ok(early.length > 200 && late.length > 5 && late.length < 80, `${early.length} on Signing Day, ${late.length} late`); const ids = new Set(d.pool.map(p => p.id)); assert.ok(plan.entries.every(e => !ids.has(e.id))); }
 assert.ok(moved.length > 40 && moved.length < 140, `${moved.length} transfers`);
 for (const e of moved) { const q = plan.rosters[e.to].players.find(p => p.id === e.id); assert.ok(q && q.name === was.get(e.id).p.name && q.cls === was.get(e.id).p.cls + 1 && q.from === e.from); assert.ok(!plan.rosters[e.from].players.some(p => p.id === e.id)); }
 const into = {}; for (const e of moved) into[e.to] = (into[e.to] || 0) + 1;
@@ -61,21 +64,30 @@ assert.ok(K.some(k => d.teams[weak][k] >= before[k]));
   const a = dev(); t.dev.coach0 = null; hireCoach(d.teams, weak, null); plan = syncOffseason(L); const b = dev();
   assert.ok(d.teams[weak].dev.coach < 0); hireCoach(d.teams, weak, id); t.dev.coach0 = id; plan = syncOffseason(L); assert.equal(dev(), a); assert.notEqual(a, b); }
 
-// A new school brings its own roster at the ratings it was given; a school
-// that leaves sends its players to the portal.
+// A new school brings upperclassmen for the ratings it was given and recruits
+// its freshmen like everybody else; a school that leaves sends its players to
+// the portal. Either one scouts a new class and starts Signing Day over.
+d.step = 3; const oldPool = d.pool.length;
 addTeam(L, d.teams, { school: 'Auburn', conference: 'Sun Belt', coachName: 'New Guy', off: 74, pit: 61, def: 68 }); const sent = plan.rosters.UCLA.players.find(p => plan.changes[p.id] && !p.from && p.id !== e0.id); d.calls.portal[sent.id] = 'Bemidji State';
 draftRemoveTeam(L, 'Bemidji State');
 plan = syncOffseason(L); syncOffseason(L);
 assert.ok(!plan.entries.find(e => e.id === sent.id)?.override, 'a call to a school that left no longer counts'); delete d.calls.portal[sent.id]; plan = syncOffseason(L);
-assert.ok(Math.abs(d.teams.Auburn.off - 74) <= 2 && Math.abs(d.teams.Auburn.pit - 61) <= 2 && plan.rosters.Auburn.players.length === 25);
+assert.ok(d.step === 1 && !Object.keys(d.calls.sign).length && d.pool.length !== oldPool, 'Signing Day starts over');
+assert.ok(Math.abs(d.teams.Auburn.off - 74) <= 3 && Math.abs(d.teams.Auburn.pit - 61) <= 4, `Auburn ${d.teams.Auburn.off} / ${d.teams.Auburn.pit}`); check(plan.rosters, d.teams);
+assert.ok(plan.signees.Auburn.filter(x => x.p.stars > 1).length >= 3 && plan.classes.Auburn && plan.rosters.Auburn.players.filter(p => p.cls === 1).every(p => plan.signees.Auburn.some(x => x.id === p.id)), 'Auburn recruits');
+// A conference move changes nothing about who signs.
+{ const pool = d.pool, was = snap(plan); d.step = 5; d.teams.Houston.conference = 'Big 12'; plan = syncOffseason(L); assert.ok(d.pool === pool && d.step === 5 && snap(plan) === was); d.step = 1; }
+d.calls.sign[d.pool[0].id] = weak; plan = syncOffseason(L); const star2 = d.pool[0];
 assert.ok(plan.entries.filter(e => e.from === 'Bemidji State').length > 10 && !plan.rosters['Bemidji State']);
 
 // Saving mid-offseason and starting the season give the same rosters.
-const back = JSON.parse(slim(L)); assert.ok(back.draft.pool.length && back.draft.calls.sign[star.id] === weak);
+const back = JSON.parse(slim(L)); assert.ok(back.draft.pool.length && back.draft.calls.sign[star2.id] === weak && back.draft.scoutedFor);
+const games = l => JSON.stringify(l.filter(g => g.type === 'regular').map(g => [g.week, g.day, g.home, g.away, g.series, g.label]));
+const plain = games(draftSchedule(L)); d.scheduleSeed = 12345; const preview = games(draftSchedule(L)); assert.notEqual(plain, preview, 'shuffling draws a new schedule');
 const want = JSON.stringify(plan.rosters), s2 = startNextSeason(L);
-assert.equal(JSON.stringify(s2.rosters), want); check(s2.rosters, s2.teams);
+assert.equal(games(s2.games), preview, 'the schedule is the one previewed'); assert.equal(JSON.stringify(s2.rosters), want); check(s2.rosters, s2.teams);
 assert.ok(!L.draft && Object.values(s2.teams).every(t => !t.dev && !t.units && !t.given));
-assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recruiting.signees[weak].includes(star.id));
+assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recruiting.signees[weak].includes(star2.id));
 
 // Editing a player moves his team's ratings.
 { const ros = s2.rosters.Texas, b4 = rosterLevels(ros), off = s2.teams.Texas.off, best = ros.players.filter(p => !isPitcher(p)).sort((a, b) => b.con + b.pow + b.eye - a.con - a.pow - a.eye).slice(0, 3);

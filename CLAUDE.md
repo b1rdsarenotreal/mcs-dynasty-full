@@ -39,7 +39,9 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 - WAR: `addWar` in `js/stats.js` sets `war` on every bat and pit line and team
   total. The league's total is fixed at (0.5 - `REPLACEMENT`) wins per team game,
   so team WAR lines up with wins above a .294 team (correlation about 0.9).
-- `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages.
+- `js/teambook.js`, `js/views-teambook.js`: the Record book tab on team pages, and
+  the Records and awards tab on conference pages (`confBookTab`, with `confHonors`
+  in `js/views-awards.js`). A conference's records count only seasons in it.
 - `js/views-records.js` + `leagueBook` in `js/teambook.js`: the Players side of
   the Records page (`#/records/players`): single game, season and career.
 - `js/hotbeds.js`: how many recruits each state turns out, their towns, and the
@@ -57,11 +59,21 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 
 **The owner's rule: team ratings between seasons come only from the players on
 the roster.** No rating points on top. `planOffseason` in `js/offseason.js`
-works everything out from `league.draft` (graduation, `developPlayer`, the
-portal, recruits, then `rosterLevels`), and is deterministic, so it's rerun
+works everything out from `league.draft` (graduation, `developPlayer`, Signing
+Day, the portal, late signees, then `rosterLevels`), and is deterministic, so it's rerun
 after every change (`syncOffseason`). The draft only stores what can't be
 worked out: `teams`, `pool` (the national class) and the commissioner's
 `calls`. `js/views-offseason.js` has the page's player tabs.
+
+**Five steps, the owner's design (December 2026):** teams and conferences,
+coaching carousel, Signing Day, transfer portal, schedule. `draft.step` is the furthest reached,
+`offUi.step` the one on screen; the engine always works out all of it, and the
+page shows only what has happened by that step. The path (`offPath`) is the
+on-deck circle, three bases and home plate. When teams come or go (`draft.scoutedFor`), `syncOffseason`
+scouts a new class, clears the signing calls and goes back to step 1. New schools
+recruit their freshmen and are fitted to the ratings they were given. The
+schedule preview (`draftSchedule`) has to stay the one `startNextSeason` builds;
+`draft.scheduleSeed` is the shuffle.
 
 Balance to keep, checked over 18 seasons: league average OVR 70-73, spread
 (SD) 5.5-7.5, 90+ players 7-27, about 80 transfers for 45 teams, player change

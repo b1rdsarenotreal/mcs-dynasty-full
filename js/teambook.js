@@ -1,11 +1,11 @@
 // Record books: the best games, seasons and careers in every statistical
 // category, from the box scores of every season played, for one program
-// (teamBook) or the whole dynasty (leagueBook).
+// (teamBook), a conference or the whole dynasty (leagueBook).
 
-import { seasonStats, rates, pitchRates } from './stats.js?v=20261223173400';
-import { BAT, PIT } from './game.js?v=20261223173400';
-import { isFinal } from './standings.js?v=20261223173400';
-import { playerIndex } from './roster.js?v=20261223173400';
+import { seasonStats, rates, pitchRates } from './stats.js?v=20261223192855';
+import { BAT, PIT } from './game.js?v=20261223192855';
+import { isFinal } from './standings.js?v=20261223192855';
+import { playerIndex } from './roster.js?v=20261223192855';
 
 // Season stats kept until one of the season's games changes.
 const kept = new WeakMap();
@@ -32,23 +32,26 @@ const ADD = (a, b) => { for (const k of Object.keys(b)) if (typeof b[k] === 'num
 
 // { season: { bat: [[category, rows]], pit }, career: {...}, seasons }
 // A row is { id, name, line, from, to, active }. Careers count only what a
-// player did for this school.
+// player did for this school. `school` can also be a test (season, school) for a
+// group of schools, such as a conference's members that season; rows then have
+// `teams`, the schools he played for in it.
 export function teamBook(league, school) {
+  const mine = typeof school === 'function' ? school : (se, t) => t === school;
   const years = Object.keys(league.seasons).map(Number).sort((a, b) => a - b);
   const one = { bat: [], pit: [] }, sum = { bat: new Map(), pit: new Map() };
   let seasons = 0;
-  const cur = league.seasons[league.currentYear], now = (cur.rosters?.[school]?.players || []).filter(p => cur.phase !== 'complete' || p.cls < 4), active = new Set(now.map(p => p.id));
+  const cur = league.seasons[league.currentYear], now = Object.entries(cur.rosters || {}).flatMap(([t, r]) => (mine(cur, t) ? r.players : [])).filter(p => cur.phase !== 'complete' || p.cls < 4), active = new Set(now.map(p => p.id));
   for (const y of years) {
     const se = league.seasons[y];
-    if (!se.games.some(g => g.box && (g.home === school || g.away === school))) continue;
+    if (!se.games.some(g => g.box && (mine(se, g.home) || mine(se, g.away)))) continue;
     seasons++;
     const st = savedStats(se), ix = playerIndex(se);
     for (const kind of ['bat', 'pit']) for (const x of Object.values(st[kind])) {
-      if (x.school !== school || !ix.has(x.id)) continue;
+      if (!mine(se, x.school) || !ix.has(x.id)) continue;
       const name = ix.get(x.id).p.name;
-      one[kind].push({ id: x.id, name, line: x, from: y, to: y, active: y === league.currentYear && se.phase !== 'complete' });
+      one[kind].push({ id: x.id, name, line: x, from: y, to: y, teams: [x.school], active: y === league.currentYear && se.phase !== 'complete' });
       const c = sum[kind].get(x.id);
-      if (c) { ADD(c.line, x); c.to = y; c.name = name; } else sum[kind].set(x.id, { id: x.id, name, line: ADD({}, x), from: y, to: y, active: active.has(x.id) });
+      if (c) { ADD(c.line, x); c.to = y; c.name = name; if (!c.teams.includes(x.school)) c.teams.push(x.school); } else sum[kind].set(x.id, { id: x.id, name, line: ADD({}, x), from: y, to: y, teams: [x.school], active: active.has(x.id) });
     }
   }
   for (const c of sum.bat.values()) rates(c.line); for (const c of sum.pit.values()) pitchRates(c.line);

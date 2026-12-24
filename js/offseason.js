@@ -1,19 +1,19 @@
 // The offseason, player by player. Seniors graduate, everyone else gets
-// better or worse, players enter the transfer portal and pick a new school,
-// and a national class of recruits (named players with hometowns, stars and
-// ratings) signs. A team's OFF, PIT and DEF for the new season are worked out
+// better or worse, a national class of recruits (named players with hometowns,
+// stars and ratings) signs on Signing Day, players enter the transfer portal
+// and pick a new school, and recruits still looking fill what's left. A team's OFF, PIT and DEF for the new season are worked out
 // from the roster it ends up with; nothing is added on top.
 //
 // `planOffseason` works it all out from the draft as it stands, and gives the
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261223173400';
-import { usHome, INTL_SHARE, pickCountry, countryEdge } from './hotbeds.js?v=20261223173400';
-import { cityPoint, miles } from './geo.js?v=20261223173400';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261223173400';
-import { seasonStats } from './stats.js?v=20261223173400';
-import { records } from './standings.js?v=20261223173400';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261223192855';
+import { usHome, INTL_SHARE, pickCountry, countryEdge } from './hotbeds.js?v=20261223192855';
+import { cityPoint, miles } from './geo.js?v=20261223192855';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261223192855';
+import { seasonStats } from './stats.js?v=20261223192855';
+import { records } from './standings.js?v=20261223192855';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -137,6 +137,14 @@ function incumbent(list, pos) {
   return (pos === 'P' ? l[1] ?? (l[0] ?? 50) - 6 : l[0]) ?? 45;
 }
 
+// The roster a school new to the dynasty starts with: players built for the
+// ratings it was given, minus this year's freshmen. It signs those like
+// everybody else.
+export function newSchoolRoster(year, t, names) {
+  const g = t.dev ? t.dev.prev : t.given || t;
+  return buildRoster({ year, nextPid: 1, tag: `${yy(year)}n${hashStr(t.school).toString(36)}-` }, { school: t.school, city: t.city, off: g.off, pit: g.pit, def: g.def }, names).players.filter(p => p.cls > 1);
+}
+
 // ctx: { year, last, teams, prestige {school}, coachP {coachId}, size,
 //        frozen (ratings stay the same between seasons), pool, names,
 //        overrides: { portal: {playerId: school|''}, sign: {recruitId: school} } }
@@ -170,19 +178,48 @@ export function planOffseason(ctx) {
     R[school] = back;
     note[school] = { last: { off: lt.off, pit: lt.pit, def: lt.def }, base, grads: grads.map(p => p.id), start: rosterLevels({ players: ros.players.map(p => current(p, ros, lt)) }), stay: rosterLevels({ players: ros.players.filter(p => p.cls < 4).map(p => current(p, ros, lt)) }), dev: rosterLevels({ players: back }) };
   }
-  // Schools new to the dynasty bring a roster built for the ratings they were given.
   for (const s of schools) if (!R[s]) {
-    const t = teams[s], g = t.dev ? t.dev.prev : t.given || t;
-    R[s] = buildRoster({ year, nextPid: 1, tag: `${yy(year)}n${hashStr(s).toString(36)}-` }, { school: s, city: t.city, off: g.off, pit: g.pit, def: g.def }, names).players;
-    note[s] = { isNew: true };
+    R[s] = newSchoolRoster(year, teams[s], names);
+    const g = teams[s].dev ? teams[s].dev.prev : teams[s].given || teams[s];
+    note[s] = { isNew: true, cap: { pit: g.pit + 3, off: g.off + 3 }, own: new Set(R[s].map(p => p.id)), dev: rosterLevels({ players: R[s] }) };
   }
 
-  // 2. Who enters the portal.
+  // Nobody much better than a brand-new school picks it in its first year.
+  const wary = (p, s) => note[s].isNew && overall(p) > note[s].cap[isPitcher(p) ? 'pit' : 'off'];
+
+  // 2. Signing Day: recruits sign, the best first, at schools with a spot at
+  // their position.
+  const signees = {}, byId = new Map(pool.map(p => [p.id, p])), signed = new Set();
+  const sign = (p, s, more = {}) => { const q = { ...p, alt: [...(p.alt || [])] }; R[s].push(q); signed.add(p.id); (signees[s] ||= []).push({ id: p.id, p: q, ...more }); };
+  for (const [id, s] of Object.entries(forceR)) if (byId.has(id) && R[s]) sign(byId.get(id), s, { forced: true });
+  const recruit = late => {
+    const spots = Object.fromEntries(schools.map(s => [s, openSpots(R[s])]));
+    for (const p of pool) {
+      if (signed.has(p.id)) continue;
+      const r = rng(hashStr(`sign|${p.id}`)), ovr = overall(p);
+      let best = null, bv = -Infinity;
+      for (const s of schools) {
+        const taste = normal(r);
+        if (!spots[s].includes(p.pos) || wary(p, s)) continue;
+        const v = appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
+        if (v > bv) { bv = v; best = s; }
+      }
+      if (!best) continue;
+      spots[best].splice(spots[best].indexOf(p.pos), 1); sign(p, best, late ? { late: true } : {});
+    }
+    return spots;
+  };
+  recruit(false);
+  for (const s of schools) note[s].signed = rosterLevels({ players: R[s] });
+  const classes = rankClasses(signees, schools);
+
+  // 3. Who enters the portal. This year's recruits don't.
   for (const s of schools) {
     if (note[s].isNew) continue;
     const t = teams[s], lost = [], lv = OVR(note[s].dev), T = st.teams[s];
     const changed = (t.coachId || null) !== (t.dev.coach0 ?? null);
     for (const p of R[s]) {
+      if (signed.has(p.id)) continue;
       const forced = forceP[p.id];
       const u = rng(hashStr(`portal|${year}|${p.id}`))(), b = st.bat[p.id], a = st.pit[p.id], ovr = overall(p);
       const plays = !T || (isPitcher(p) ? (a?.outs || 0) > T.pit.outs * 0.17 : (b?.gs || 0) > T.g * 0.45);
@@ -200,7 +237,7 @@ export function planOffseason(ctx) {
   }
   for (const [p, from] of homeless) entries.push({ id: p.id, p, from, reason: 'program left', u: 0 });
 
-  // 3. Where they go. The best players choose first: a program's standing, a
+  // Where they go. The best players choose first: a program's standing, a
   // chance to play, the coach and the trip home, with plenty of personal taste.
   entries.sort((a, b) => overall(b.p) - overall(a.p) || a.id.localeCompare(b.id));
   for (const e of entries) if (R[e.from]) R[e.from] = R[e.from].filter(p => p.id !== e.id);
@@ -208,51 +245,56 @@ export function planOffseason(ctx) {
   const stay = e => { e.to = null; if (R[e.from]) R[e.from].push(e.p); };
   const join = (e, s) => { e.to = s; R[s].push({ ...e.p, from: e.from }); took[s] = (took[s] || 0) + 1; };
   for (const e of entries) if (forceP[e.id] !== undefined) { e.override = true; if (forceP[e.id] && R[forceP[e.id]]) join(e, forceP[e.id]); else stay(e); }
-  // Players still looking hold no roster spot anywhere until they choose.
+  // Players still looking hold no roster spot until they choose.
+  const undecided = {};
+  for (const e of entries) if (!e.override) undecided[e.from] = (undecided[e.from] || 0) + 1;
   for (const e of entries) {
     if (e.override) continue;
+    undecided[e.from]--;
     const r = rng(hashStr(`dest|${year}|${e.id}`)), ovr = overall(e.p), wantUp = e.reason === 'moving up';
     let best = null, bv = -Infinity;
     for (const s of schools) {
       const taste = normal(r); // drawn for every school, so one change doesn't reshuffle the rest
-      if (s === e.from || (took[s] || 0) >= 3 || note[s].isNew) continue;
+      if (s === e.from || (took[s] || 0) >= 3 || wary(e.p, s)) continue;
+      // Signing Day filled the rosters, so a team can run two over, counting its
+      // own players in the portal who may still come back and the positions it
+      // will have to fill if they don't.
       const list = R[s], n = posCount(list)[e.p.pos] || 0;
-      if (isPitcher(e.p) ? n >= PITCHERS - 1 : n >= 3 || hittersOf(list).length >= HITTERS - 1) continue;
+      if (list.length + 1 + Math.max(undecided[s] || 0, openSpots([...list, e.p]).length) > HITTERS + PITCHERS + 2) continue;
+      if (isPitcher(e.p) ? n > PITCHERS : n >= 3 || hittersOf(list).length > HITTERS) continue;
       const edge = ovr - incumbent(list, e.p.pos);
-      if (edge < -14) continue; // they aren't interested in him
+      if (edge < -17) continue; // they aren't interested in him
       const v = appeal[s] * (wantUp ? 1.7 : 1) + clamp(edge / 5, -1.6, 1.2) * (e.reason === 'more playing time' ? 1.5 : 1) + zCoach[s] * 0.35 - far(teams[e.from]?.city || '', s) / 1500 - (took[s] || 0) * 0.5 + taste * 1.05;
       if (v > bv) { bv = v; best = s; }
     }
-    if (best && bv > -0.6) join(e, best); else if (R[e.from]) { stay(e); e.withdrew = true; } else e.to = null;
+    if (best && bv > -1.3) join(e, best); else if (R[e.from]) { stay(e); e.withdrew = true; } else e.to = null;
   }
   for (const s of schools) note[s].portal = rosterLevels({ players: R[s] });
 
-  // 4. Recruits sign, the best first.
-  const signees = {}, byId = new Map(pool.map(p => [p.id, p]));
-  const sign = (p, s, forced = false) => { const q = { ...p, alt: [...(p.alt || [])] }; R[s].push(q); (signees[s] ||= []).push({ id: p.id, p: q, forced }); };
-  for (const [id, s] of Object.entries(forceR)) if (byId.has(id) && R[s]) sign(byId.get(id), s, true);
-  const spots = Object.fromEntries(schools.map(s => [s, note[s].isNew ? [] : openSpots(R[s])]));
-  for (const p of pool) {
-    if (forceR[p.id] && R[forceR[p.id]]) continue;
-    const r = rng(hashStr(`sign|${p.id}`)), ovr = overall(p);
-    let best = null, bv = -Infinity;
-    for (const s of schools) {
-      const taste = normal(r);
-      if (!spots[s].includes(p.pos)) continue;
-      const v = appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
-      if (v > bv) { bv = v; best = s; }
-    }
-    if (!best) continue;
-    spots[best].splice(spots[best].indexOf(p.pos), 1); sign(p, best);
-  }
+  // 4. Recruits still looking take the spots the portal opened up.
+  const spots = recruit(true);
   // Walk-ons for any holes left.
   for (const s of schools) if (spots[s].length) {
-    const r = rng(hashStr(`walkon|${year}|${s}`)), src = { year, nextPid: 1, tag: `${yy(year)}w${hashStr(s).toString(36)}-` }, lv = note[s].portal;
+    const r = rng(hashStr(`walkon|${year}|${s}`)), src = { year, nextPid: 1, tag: `${yy(year)}w${hashStr(s).toString(36)}-` }, lv = note[s].dev;
     for (const pos of spots[s]) {
       const p = makePlayer(src, r, { pos, cls: 1, talent: pos === 'P' ? null : lv.off - 14 + normal(r) * 4, arm: lv.pit - 14 + normal(r) * 4, glove: lv.def - 8, names, nums: new Set() });
       p.home = teams[s].city || usHome(r); p.stars = 1; p.pot = cl(overall(p) + 5 + normal(r) * 3);
-      sign(p, s);
+      sign(p, s, { late: true });
     }
+  }
+
+  // A new school should be as good as it was said to be, whoever it signed, so
+  // the players it came with (nobody has seen them yet) are fitted to that.
+  for (const s of schools) if (note[s].isNew) {
+    const t = teams[s], want = t.dev ? t.dev.prev : t.given || t, own = R[s].filter(p => note[s].own.has(p.id)), moved = { off: 0, pit: 0, def: 0 };
+    for (let i = 0; i < 8; i++) {
+      const lv = rosterLevels({ players: R[s] });
+      for (const [k, keys] of [['off', BAT_KEYS], ['pit', ARM_KEYS], ['def', ['fld']]]) {
+        const d = clamp(Math.round((want[k] - lv[k]) * 1.3), -10 - moved[k], 10 - moved[k]); moved[k] += d;
+        if (d) for (const p of own) for (const x of keys) if (p[x] !== undefined) p[x] = cl(p[x] + d);
+      }
+    }
+    delete note[s].own;
   }
 
   // 5. Uniform numbers, and each team's ratings from its players.
@@ -266,12 +308,12 @@ export function planOffseason(ctx) {
     // "Ratings stay the same between seasons": same players, held to last year's ratings.
     if (ctx.frozen && teams[s].dev) { rosters[s].base = { ...teams[s].dev.prev }; fitRoster(rosters[s]); levels[s] = { ...rosters[s].base }; }
     const n = note[s];
-    if (!n.isNew) n.parts = { seniors: OVR(n.stay) - OVR(n.start), development: OVR(n.dev) - OVR(n.stay), portal: OVR(n.portal) - OVR(n.dev), freshmen: OVR(lv) - OVR(n.portal) };
+    if (!n.isNew) n.parts = { seniors: OVR(n.stay) - OVR(n.start), development: OVR(n.dev) - OVR(n.stay), freshmen: OVR(n.signed) - OVR(n.dev) + OVR(lv) - OVR(n.portal), portal: OVR(n.portal) - OVR(n.signed) };
   }
-  return { rosters, levels, entries, signees, classes: rankClasses(signees, schools.filter(s => !note[s].isNew)), changes, note, unsigned: pool.filter(p => !Object.values(signees).some(l => l.some(x => x.id === p.id))).length };
+  return { rosters, levels, entries, signees, classes, changes, note, unsigned: pool.filter(p => !signed.has(p.id)).length, late: Object.values(signees).flat().filter(x => x.late && x.p.stars > 1).length };
 }
 
-// Class rankings: the sum of what each signee is worth, so a star counts far
+// Class rankings, as of Signing Day: the sum of what each signee is worth, so a star counts far
 // more than an extra body.
 export const recruitValue = p => Math.exp((overall(p) * 0.55 + (p.pot ?? overall(p)) * 0.45 - 60) / 9) * 3;
 function rankClasses(signees, schools) {

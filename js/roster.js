@@ -10,11 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261223173400';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261223173400';
-import { worldName, worldHome } from './names-world.js?v=20261223173400';
-import { cityPoint, miles } from './geo.js?v=20261223173400';
-import { playerName } from './names.js?v=20261223173400';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261223192855';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261223192855';
+import { worldName, worldHome } from './names-world.js?v=20261223192855';
+import { cityPoint, miles } from './geo.js?v=20261223192855';
+import { playerName } from './names.js?v=20261223192855';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];

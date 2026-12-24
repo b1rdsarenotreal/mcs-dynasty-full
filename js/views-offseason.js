@@ -1,13 +1,16 @@
-// The Offseason page's player tabs: the transfer portal, recruiting,
-// development, and each team's roster for next season. The page itself (with
+// The Offseason page's path of five steps, and what's in the ones about
+// players and the schedule: Signing Day, the transfer portal, development,
+// each team's roster and next season's schedule. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261223173400';
-import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261223173400';
-import { starsLabel } from './offseason.js?v=20261223173400';
-import { playerHref } from './boxscore.js?v=20261223173400';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261223192855';
+import { CLASS, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261223192855';
+import { starsLabel } from './offseason.js?v=20261223192855';
+import { OFF_STEPS, draftSchedule } from './league.js?v=20261223192855';
+import { playerHref } from './boxscore.js?v=20261223192855';
 
-export const offUi = { tab: 'teams', team: '', recruits: 40, portal: 60 };
+// `step` is the one being looked at; draft.step is the furthest one reached.
+export const offUi = { year: 0, step: 1, tab: '', sched: '', team: '', recruits: 40, portal: 60 };
 const sg = x => `${x > 0 ? '+' : ''}${x}`;
 const posOf = p => (isTwoWay(p) ? 'P/DP' : p.pos);
 const plus = x => { const n = Math.round(x * 10) / 10; return `<b class="${n > 0 ? 'good' : n < 0 ? 'bad' : 'muted'}">${n > 0 ? '+' : ''}${n.toFixed(1)}</b>`; };
@@ -31,7 +34,7 @@ function findPlayer(plan, id) {
 }
 function playerCard(plan, id) {
   const f = findPlayer(plan, id); if (!f) return;
-  const { p, school } = f, ch = plan.changes[id], seen = playerIndex(ctx.league.seasons[ctx.league.currentYear]).has(id);
+  const { p } = f, late = (plan.signees[f.school] || []).some(x => x.id === id && x.late), school = late && ctx.league.draft.step < 4 ? null : f.school, ch = plan.changes[id], seen = playerIndex(ctx.league.seasons[ctx.league.currentYear]).has(id);
   const keys = Object.keys(LABEL).filter(k => p[k] !== undefined);
   modal.innerHTML = `<div class="modal-head"><h2>${esc(p.name)}</h2><button class="btn ghost" data-x>✕</button></div><div class="modal-body stack">
     <div>${p.stars ? `<span class="stars">${starsLabel(p.stars)}</span> ` : ''}${posOf(p)}${p.alt?.length ? ` <span class="muted">(also ${p.alt.join(', ')})</span>` : ''} · ${CLASS[p.cls]} · Bats ${p.bats}, throws ${p.throws}${p.home ? ` · ${esc(p.home)}` : ''}</div>
@@ -47,33 +50,38 @@ function playerCard(plan, id) {
 export function portalTab(plan) {
   const L = ctx.league, d = L.draft, f = offUi.team;
   const list = plan.entries.filter(e => !f || e.from === f || e.to === f), moved = plan.entries.filter(e => e.to).length, withdrew = plan.entries.filter(e => e.withdrew).length;
+  const after = Object.entries(plan.signees).flatMap(([s, l]) => l.filter(x => x.late && (!f || s === f)).map(x => ({ ...x, s }))), late = after.filter(x => x.p.stars > 1), walk = after.length - late.length;
   const row = e => { const p = e.p, call = d.calls.portal[e.id];
     return `<tr><td><button class="linkish" ${pbtn(e.id)}>${esc(p.name)}</button> <span class="muted small">${CLASS[p.cls]} · ${posOf(p)}</span></td><td class="num"><b>${overall(p)}</b></td><td>${teamTag(e.from)}<div class="small muted">${REASON[e.reason] || esc(e.reason)}</div></td>
       <td>${e.to ? `<b>${teamTag(e.to)}</b>` : e.override ? '<span class="muted">Stays (your call)</span>' : e.withdrew ? '<span class="muted">Withdrew, stays</span>' : '<span class="muted">Leaves the league</span>'}${e.override && e.to ? ' <span class="badge manual">Your call</span>' : ''}</td>
       <td><select data-portal="${esc(e.id)}" aria-label="Where ${esc(p.name)} goes"><option value="__auto" ${call === undefined ? 'selected' : ''}>His choice</option>${T()[e.from] ? `<option value="" ${call === '' ? 'selected' : ''}>Stays at ${esc(e.from)}</option>` : ''}${schoolOptions(call, e.from)}</select></td></tr>`; };
   return `<div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Transfer portal</h2><span class="muted small">${plan.entries.length} entered · ${moved} found a new school · ${withdrew} withdrew</span></div>
-    <p class="small muted" style="margin:0 0 12px">These are real players from last season's rosters. They leave to play more, after a coaching change or a losing season, or to move up from a small program. Each picks a school by its standing, his chance to play there, the coach and the distance, and the best players choose first. He keeps his stats and ratings wherever he goes.</p>
+    <p class="small muted" style="margin:0 0 12px">These are real players from last season's rosters. They leave to play more, after a coaching change or a losing season, or to move up from a small program. Each picks a school by its standing, his chance to play there, the coach and the distance, and the best players choose first. This year's recruits have signed, so spots are tighter, and a player who finds nothing better goes back. He keeps his stats and ratings wherever he goes.</p>
     ${filterBar('')}
     ${list.length ? `<div class="table-wrap"><table class="rec-table"><thead><tr><th>Player</th><th class="num">OVR</th><th>Leaving</th><th>Going to</th><th>Override</th></tr></thead><tbody>${list.slice(0, offUi.portal).map(row).join('')}</tbody></table></div>${list.length > offUi.portal ? `<button class="btn" id="ot-moreportal" style="margin-top:10px">Show all ${list.length}</button>` : ''}` : '<p class="muted">Nobody to show here.</p>'}
+    ${after.length ? `<h3 style="margin:18px 0 6px">Late signees</h3><p class="small muted" style="margin:0 0 8px">Once the portal closed, ${late.length} recruit${late.length === 1 ? '' : 's'} still looking${walk ? ` and ${walk} walk-on${walk === 1 ? '' : 's'}` : ''} took the spots left open.</p><div class="late-list">${after.map(x => `<span>${logoImg(T()[x.s], 18)}<button class="linkish" ${pbtn(x.id)}>${esc(x.p.name)}</button> <span class="muted small">${posOf(x.p)} · ${x.p.stars > 1 ? starsLabel(x.p.stars) : 'walk-on'}</span></span>`).join('')}</div>` : ''}
     <h3 style="margin:18px 0 6px">Move any player</h3>
     <div class="row"><label class="field">From <select id="mv-from"><option value="">Choose a team</option>${schoolOptions(offUi.moveFrom || f)}</select></label><label class="field" style="min-width:220px">Player <select id="mv-player"></select></label><label class="field">To <select id="mv-to">${schoolOptions('')}</select></label><button class="btn primary" id="mv-go" style="align-self:flex-end">Move him</button></div></div>`;
 }
 
 export function recruitTab(plan) {
   const d = ctx.league.draft, f = offUi.team, where = {};
-  for (const [s, l] of Object.entries(plan.signees)) for (const x of l) where[x.id] = { s, forced: x.forced };
+  for (const [s, l] of Object.entries(plan.signees)) for (const x of l) where[x.id] = { s, forced: x.forced, late: x.late };
+  // Late signees aren't known until the portal has opened.
+  const open = d.step >= 4; if (!open) for (const id in where) if (where[id].late) delete where[id];
+  const unsigned = plan.unsigned + (open ? 0 : plan.late);
   const world = d.pool.filter(p => p.country).length, list = d.pool.filter(p => (!f || where[p.id]?.s === f) && (!offUi.world || p.country));
   const row = p => { const w = where[p.id], call = d.calls.sign[p.id];
     return `<tr><td class="num muted">${p.nat}</td><td class="stars">${starsLabel(p.stars)}</td><td><button class="linkish" ${pbtn(p.id)}>${esc(p.name)}</button> <span class="muted small">${posOf(p)}</span><div class="small muted">${esc(p.home)}</div></td><td class="num"><b>${overall(p)}</b></td><td class="num">${p.pot}</td>
-      <td>${w ? teamTag(w.s) : '<span class="muted">Unsigned</span>'}${w?.forced ? ' <span class="badge manual">Your call</span>' : ''}</td><td><select data-sign="${esc(p.id)}" aria-label="Where ${esc(p.name)} signs"><option value="">His choice</option>${schoolOptions(call)}</select></td></tr>`; };
+      <td>${w ? teamTag(w.s) : `<span class="muted">${open ? 'Unsigned' : 'Still looking'}</span>`}${w?.late ? ' <span class="muted small">Late</span>' : ''}${w?.forced ? ' <span class="badge manual">Your call</span>' : ''}</td><td><select data-sign="${esc(p.id)}" aria-label="Where ${esc(p.name)} signs"><option value="">His choice</option>${schoolOptions(call)}</select></td></tr>`; };
   const cls = Object.entries(plan.classes).sort((a, b) => a[1].rank - b[1].rank);
   const clsRow = ([s, c]) => { const best = (plan.signees[s] || []).filter(x => x.p.stars > 1).sort((a, b) => (a.p.nat ?? 9999) - (b.p.nat ?? 9999)).slice(0, 2).map(x => esc(x.p.name)).join(', ');
     return `<tr><td class="num">${c.rank}</td><td><button class="linkish" data-cls="${esc(s)}">${teamTag(s)}</button><div class="small muted">${best}</div></td><td class="stars">${starsLabel(c.stars)}</td><td class="num">${c.size}</td></tr>`; };
-  return `<div class="recruit-cols"><div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${d.year} recruits</h2><span class="muted small">${d.pool.length} in the national class · ${world} international · ${plan.unsigned} unsigned</span></div>
-      <p class="small muted" style="margin:0 0 12px">Every recruit picks a school that has a spot at his position, weighing the program, the coach, his chance to play and how far it is from home. Stars are the scouts' opinion, so some three-stars turn out better than five-stars. Potential is about where he should be as a senior.</p>
+  return `<div class="recruit-cols"><div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${d.year} recruits</h2><span class="muted small">${d.pool.length} in the national class · ${world} international · ${unsigned} ${open ? 'unsigned' : 'still looking'}</span></div>
+      <p class="small muted" style="margin:0 0 12px">Every recruit picks a school that has a spot at his position, weighing the program, the coach, his chance to play and how far it is from home. Stars are the scouts' opinion, so some three-stars turn out better than five-stars. Potential is about where he should be as a senior. Anyone still looking gets another chance after the transfer portal.</p>
       ${filterBar(`<label class="check" style="align-self:flex-end"><input type="checkbox" id="ot-world" ${offUi.world ? 'checked' : ''}> International players only</label>` + (Object.keys(d.calls.sign).length ? '<button class="btn ghost" id="ot-undosign" style="align-self:flex-end">Undo your calls</button>' : ''))}
       <div class="table-wrap"><table class="rec-table"><thead><tr><th class="num">#</th><th>Stars</th><th>Recruit</th><th class="num">OVR</th><th class="num">Potential</th><th>Signed with</th><th>Override</th></tr></thead><tbody>${list.slice(0, offUi.recruits).map(row).join('')}</tbody></table></div>
-      ${f && (plan.signees[f] || []).some(x => x.p.stars === 1) ? `<p class="small muted">Walk-ons: ${plan.signees[f].filter(x => x.p.stars === 1).map(x => `${esc(x.p.name)} (${x.p.pos})`).join(', ')}</p>` : ''}
+      ${open && f && (plan.signees[f] || []).some(x => x.p.stars === 1) ? `<p class="small muted">Walk-ons: ${plan.signees[f].filter(x => x.p.stars === 1).map(x => `${esc(x.p.name)} (${x.p.pos})`).join(', ')}</p>` : ''}
       ${list.length > offUi.recruits ? `<button class="btn" id="ot-more" style="margin-top:10px">Show more (${list.length - offUi.recruits} left)</button>` : ''}</div>
     <div class="card recruit"><h2>Class rankings</h2><div class="table-wrap"><table class="rec-table"><thead><tr><th class="num">#</th><th>School</th><th>Class</th><th class="num">Size</th></tr></thead><tbody>${cls.map(clsRow).join('')}</tbody></table></div></div></div>`;
 }
@@ -96,7 +104,7 @@ export function changeCell(t, plan) {
   const n = plan.note[t.school];
   if (!n || n.isNew) return '<span class="muted small">New to the dynasty</span>';
   const p = n.parts;
-  return `<div class="chg" title="How much each part moved the team's overall rating">${[['Seniors gone', p.seniors], ['Development', p.development], ['Portal', p.portal], ['Freshmen', p.freshmen]].map(([l, v]) => `<span>${l} ${plus(v)}</span>`).join('')}</div>`;
+  return `<div class="chg" title="How much each part moved the team's overall rating">${[['Seniors gone', p.seniors], ['Development', p.development], ['Freshmen', p.freshmen], ['Portal', p.portal]].map(([l, v]) => `<span>${l} ${plus(v)}</span>`).join('')}</div>`;
 }
 
 export function rosterModal(plan, school) {
@@ -117,8 +125,50 @@ export function rosterModal(plan, school) {
   modal.showModal();
 }
 
+// ---------- the path ----------
+
+// Around the bases as on the Schedule page: the on-deck circle, first to third
+// and home plate. A step opens once you've been through
+// the ones before it, and you can always go back.
+export function offPath(d) {
+  const deck = '<circle cx="34" cy="34" r="27"/>', base = '<path d="M34 4 64 34 34 64 4 34Z"/>', home = '<path d="M8 8H60V34L34 62 8 34Z"/>';
+  return `<ol class="off-path">${OFF_STEPS.map((l, i) => { const n = i + 1, open = n <= d.step, done = n < d.step, on = n === offUi.step;
+    return `<li class="${done ? 'done' : ''}${on ? ' on' : ''}${n === d.step ? ' at' : ''}"><button type="button" data-ostep="${n}" ${open ? '' : 'disabled'} ${on ? 'aria-current="step"' : ''}><svg viewBox="-6 -6 80 84" aria-hidden="true"><g class="op-shape">${n === 1 ? deck : n === OFF_STEPS.length ? home : base}</g>${done ? '<path class="op-tick" d="M24 34l7 7 13-14"/>' : `<text x="34" y="42" text-anchor="middle">${n}</text>`}</svg><b>${l}</b></button></li>`; }).join('')}</ol>`;
+}
+
+// ---------- the schedule ----------
+
+let schedMemo = { key: '', games: [] };
+// Next season's games as things stand, worked out again only if something changed.
+function schedule() {
+  const L = ctx.league, d = L.draft, key = JSON.stringify([d.year, d.scheduleSeed, L.seasons[L.currentYear].settings, Object.values(d.teams).map(t => [t.school, t.conference, t.city, t.off, t.pit, t.def])]);
+  if (schedMemo.key !== key) schedMemo = { key, games: draftSchedule(L) };
+  return schedMemo.games;
+}
+export function scheduleTab() {
+  const L = ctx.league, d = L.draft, games = schedule(), names = Object.keys(d.teams).sort(), n = {};
+  for (const g of games) for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1;
+  const counts = names.map(t => n[t] || 0), lo = Math.min(...counts), hi = Math.max(...counts), weeks = Math.max(...games.map(g => g.week));
+  if (!d.teams[offUi.sched]) offUi.sched = d.teams[L.seasons[L.currentYear].post?.champion] ? L.seasons[L.currentYear].post.champion : names[0];
+  const me = offUi.sched, mine = games.filter(g => g.home === me || g.away === me), conf = mine.filter(g => g.confGame).length;
+  const tag = (s, at) => `<span class="sp-opp"><span class="muted">${at}</span>${logoImg(d.teams[s], 20)}<span>${esc(s)}</span></span>`;
+  const cell = list => {
+    // One line for a series or a midweek game, one for a whole early-season tournament.
+    const by = new Map();
+    for (const g of list) { const opp = g.home === me ? g.away : g.home, k = g.tourney || `${opp}|${g.series || g.midweek || g.day}`; if (!by.has(k)) by.set(k, { g, opp, n: 0, opps: new Set() }); const x = by.get(k); x.n++; x.opps.add(opp); }
+    return [...by.values()].map(({ g, opp, n, opps }) => `<div class="sp-line${g.confGame ? ' conf' : ''}">${g.tourney ? `<span class="sp-opp"><b>${esc(g.label || 'Tournament')}</b></span><span class="sp-many">${[...opps].map(o => tag(o, '')).join('')}</span>` : tag(opp, g.home === me || g.neutral ? 'vs.' : 'at')}<span class="muted small">${g.tourney ? `${n} games` : `${n > 1 ? `${n} games` : esc(g.day)}${g.confGame ? ' · conference' : ''}`}</span></div>`).join('');
+  };
+  return `<div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${d.year} schedule</h2><span class="muted small">${games.length} games · ${weeks} weeks · ${lo === hi ? lo : `${lo} to ${hi}`} games a team</span><span class="spacer"></span><button class="btn" id="sp-shuffle">Shuffle the schedule</button></div>
+    <p class="small muted" style="margin:0 0 12px">This is what gets built from the conferences you set. Shuffle it as often as you like. The number of weeks, midweek games and early-season tournaments are in <a href="#/settings">Settings</a>.</p>
+    <label class="field" style="max-width:260px;margin-bottom:12px">Team <select id="sp-team">${schoolOptions(me)}</select></label>
+    <p class="small" style="margin:0 0 8px"><b>${esc(me)}</b>: ${mine.length} games, ${conf} in the ${esc(d.teams[me].conference)}, ${mine.filter(g => g.home === me && !g.neutral).length} at home</p>
+    <div class="sp-list">${Array.from({ length: weeks }, (_, i) => i + 1).map(w => { const l = mine.filter(g => g.week === w).sort((a, b) => a.order - b.order); return `<div class="sp-week"><b>Week ${w}</b><div>${l.length ? cell(l) : '<span class="muted small">Off</span>'}</div></div>`; }).join('')}</div></div>`;
+}
+
 export function bindOffTabs(plan, redraw) {
   const d = ctx.league.draft;
+  if ($('#sp-team')) $('#sp-team').onchange = e => { offUi.sched = e.target.value; redraw(); };
+  if ($('#sp-shuffle')) $('#sp-shuffle').onclick = () => { d.scheduleSeed = 1 + Math.floor(Math.random() * 2 ** 31); changed({ progress: false }); toast('New schedule drawn.'); };
   if ($('#ot-team')) $('#ot-team').onchange = e => { offUi.team = e.target.value; redraw(); };
   $$('[data-pcard]').forEach(b => (b.onclick = () => playerCard(plan, b.dataset.pcard)));
   $$('[data-cls]').forEach(b => (b.onclick = () => { offUi.team = b.dataset.cls; redraw(); window.scrollTo(0, 0); }));

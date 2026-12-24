@@ -1348,3 +1348,33 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
 @media (max-width: 600px) { .bkm-head { padding: 12px 10px 12px 14px; } .bkm-body { padding: 12px 10px 16px; } .bk-modal .modal-foot { padding: 10px 12px 12px; } .bkm-head .ev-t h2 { font-size: 21px; } }
 @media (max-width: 600px) { .bx.nb-title .gd-dia b { font-size: 15px; } .bx.nb-title .gd-dia small { font-size: 9px; } .nb-title .gd-sides { min-height: 124px; } }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bx-sg .base-mark path { stroke: rgba(255,255,255,.6); } }
+
+/* The offseason's five steps: the on-deck circle, three bases and home plate. */
+.off-path { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 16px; padding: 16px 12px 14px; background: var(--board); border-radius: 14px; }
+.off-path li { position: relative; text-align: center; }
+.off-path li + li::before { content: ''; position: absolute; top: 28px; right: calc(50% + 34px); width: calc(100% - 68px); height: 4px; border-radius: 2px; background: #39424f; }
+.off-path li.done + li::before { background: #009cde; }
+.off-path button { background: none; border: 0; color: #fff; font: inherit; cursor: pointer; padding: 0 4px; position: relative; max-width: 100%; border-radius: 10px; }
+.off-path button:disabled { cursor: default; color: #9aa6b8; }
+.off-path button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.off-path svg { display: block; width: 58px; height: 60px; margin: 0 auto 4px; }
+.off-path .op-shape { fill: #fff; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
+.off-path button:disabled .op-shape { fill: #0b0d10; stroke: #5a6575; stroke-dasharray: 8 7; }
+.off-path .done .op-shape { fill: #009cde; stroke: #009cde; }
+.off-path text { font: 700 24px var(--display); fill: #0b0d10; } .off-path button:disabled text { fill: #9aa6b8; }
+.off-path .op-tick { fill: none; stroke: #001726; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.off-path b { font: 700 15px/1.2 var(--display); padding-bottom: 3px; border-bottom: 3px solid transparent; }
+.off-path .on b { border-color: #009cde; }
+.off-head { display: flex; gap: 12px 24px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.off-head > div:first-child { flex: 1 1 380px; } .off-head h2 { margin: 0 0 4px; } .off-head p { margin: 0; max-width: 75ch; }
+.off-acts { display: flex; gap: 8px; flex-wrap: wrap; } .off-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+.late-list { display: flex; flex-wrap: wrap; gap: 6px 18px; } .late-list > span { display: inline-flex; align-items: center; gap: 6px; }
+.sp-week { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 2px 0; }
+.sp-opp { display: inline-flex; align-items: center; gap: 6px; } .sp-line.conf .sp-opp { font-weight: 700; } .sp-many { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+@media (max-width: 560px) { .off-path { padding: 12px 4px 10px; } .off-path svg { width: 42px; height: 44px; } .off-path li + li::before { top: 20px; right: calc(50% + 25px); width: calc(100% - 50px); } .off-path b { font-size: 11px; } .off-path button { padding: 0 1px; } .sp-week { grid-template-columns: 62px minmax(0, 1fr); } }
+.ch-year { padding: 12px 0; border-top: 1px solid var(--line); } .ch-year h3 { margin: 0 0 8px; } .ch-school { display: flex; align-items: center; gap: 5px; }
+.ch-year details { margin-top: 8px; } .ch-year summary { cursor: pointer; width: fit-content; }
+.ch-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 20px; margin-top: 8px; } .ch-teams h4 { margin: 0 0 4px; } .ch-teams li { display: flex; align-items: center; gap: 6px; }
+.ch-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; } .ch-cols > .card + .card { margin-top: 0; }
+@media (max-width: 900px) { .ch-cols { grid-template-columns: minmax(0, 1fr); } }
