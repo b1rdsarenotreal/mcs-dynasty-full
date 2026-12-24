@@ -1,26 +1,26 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGame, resultText, plateBadge, wsShort } from './ui.js?v=20261223201827';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261223201827';
-import { ovr } from './sim.js?v=20261223201827';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261223201827';
-import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261223201827';
-import { coachDevelopment } from './offseason.js?v=20261223201827';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261223201827';
-import { hotSeat, HEAT } from './hotseat.js?v=20261223201827';
-import { setRating } from './ratings.js?v=20261223201827';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261223201827';
-import { MIDWEEK, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261223201827';
-import { coachStyle } from './game.js?v=20261223201827';
-import { confAwardsCard } from './views-awards.js?v=20261223201827';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261223201827';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261223201827';
-import { libraryTeams, readLibrary } from './library.js?v=20261223201827';
-import { exportLeague, clearLeague } from './store.js?v=20261223201827';
-import { clamp, fmtPct } from './util.js?v=20261223201827';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261223201827';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, resultText, plateBadge, wsShort } from './ui.js?v=20261223202634';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261223202634';
+import { ovr } from './sim.js?v=20261223202634';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261223202634';
+import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261223202634';
+import { coachDevelopment } from './offseason.js?v=20261223202634';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261223202634';
+import { hotSeat, HEAT } from './hotseat.js?v=20261223202634';
+import { setRating } from './ratings.js?v=20261223202634';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261223202634';
+import { MIDWEEK, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261223202634';
+import { coachStyle } from './game.js?v=20261223202634';
+import { confAwardsCard } from './views-awards.js?v=20261223202634';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261223202634';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261223202634';
+import { libraryTeams, readLibrary } from './library.js?v=20261223202634';
+import { exportLeague, clearLeague } from './store.js?v=20261223202634';
+import { clamp, fmtPct } from './util.js?v=20261223202634';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261223202634';
 
-const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
+const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
 // Click-to-sort table headers. `state` is { k, dir }; clicking the sorted
 // column flips the direction, clicking another starts high-to-low (A-Z for text).
@@ -525,9 +525,19 @@ function teamHistoryTab(name, t, history) {
       <p class="small muted">"Lowest" is the lowest rank while ranked. * season in progress.</p></div>`;
 }
 
-// All-time head-to-head against every opponent.
+// A game's label with the World Series by its short name.
+const shortLabel = x => { const n = ctx.league.seasons[x.year]?.settings?.mcwsName; return (n ? (x.label || '').replace(n, wsShort(n)) : x.label || '').replace(' (if necessary)', ''); };
+// Every result against one opponent, newest season first, for the drop-down.
+const h2hDia = won => `<svg class="h2h-dia${won ? ' won' : ''}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.500 18.500 10 10 18.500 1.500 10Z"/></svg>`;
+function h2hGames(r, f) {
+  const list = r.games.filter(x => (f === 'conf' ? x.conf : f === 'post' ? x.type !== 'regular' : true)), years = [...new Set(list.map(x => x.year))].reverse();
+  const what = x => (x.type === 'regular' ? `Week ${x.week}${x.day ? ` ${x.day}` : ''}${x.label ? `, ${x.label}` : ''}` : shortLabel(x) || 'Postseason').replaceAll(' · ', ', ');
+  const row = x => `<button type="button" class="h2h-g" data-h2hg="${x.id}" data-y="${x.year}" title="Open the box score">${h2hDia(x.won)}<b class="h2h-sc">${x.won ? 'W' : 'L'} ${x.us}-${x.them}</b><span class="h2h-what">${esc(what(x))}${x.inn > 7 || x.runRule ? ` <span class="muted">(${x.inn} inn.${x.runRule ? ', run rule' : ''})</span>` : ''}</span><span class="muted">${x.site}${x.oppRank ? `, vs #${x.oppRank}` : ''}</span></button>`;
+  return `<div class="h2h-games"><div class="h2h-years">${years.map(y => { const l = list.filter(x => x.year === y).reverse(), w = l.filter(x => x.won).length; return `<section><h4>${y} <span>${w}-${l.length - w}</span></h4>${l.map(row).join('')}</section>`; }).join('')}</div><a class="small" href="${teamHref(r.opp)}">Go to ${esc(r.opp)}'s page</a></div>`;
+}
+// All-time head-to-head against every opponent. Clicking one drops down every result.
 function teamH2HTab(name) {
-  const f = ui.h2hFilter;
+  const f = ui.h2hFilter, open = r => ui.h2hOpen.has(`${name}|${r.opp}`);
   let rows = headToHead(ctx.league, name);
   if (f === 'conf') rows = rows.filter(r => r.cw + r.cl).map(r => ({ ...r, w: r.cw, l: r.cl, g: r.cw + r.cl, pct: r.cw / (r.cw + r.cl) }));
   if (f === 'post') rows = rows.filter(r => r.pw + r.pl).map(r => ({ ...r, w: r.pw, l: r.pl, g: r.pw + r.pl, pct: r.pw / (r.pw + r.pl) }));
@@ -536,7 +546,7 @@ function teamH2HTab(name) {
   rows = st.k === 'g' ? [...rows].sort((a, b) => st.dir * (a.g - b.g) || b.w - a.w || a.opp.localeCompare(b.opp)) : sortBy(rows, st, val);
   const tot = rows.reduce((a, r) => ({ w: a.w + r.w, l: a.l + r.l }), { w: 0, l: 0 });
   const winning = rows.filter(r => r.w > r.l).length, losing = rows.filter(r => r.w < r.l).length;
-  const last = r => { const x = r.last; return `<span class="small"><b class="${x.won ? 'good' : 'bad'}">${x.won ? 'W' : 'L'}</b> ${x.us}-${x.them} · ${x.year} ${x.type === 'regular' ? `Wk ${x.week}` : esc((x.label || '').split(' · ')[0])}${x.oppRank ? ` <span class="muted">vs #${x.oppRank}</span>` : ''}</span>`; };
+  const last = r => { const x = r.last; return `<span class="small"><b class="${x.won ? 'good' : 'bad'}">${x.won ? 'W' : 'L'}</b> ${x.us}-${x.them} · ${x.year} ${x.type === 'regular' ? `Wk ${x.week}` : esc(shortLabel(x).split(' · ')[0])}${x.oppRank ? ` <span class="muted">vs #${x.oppRank}</span>` : ''}</span>`; };
   return `<div class="card">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Head-to-head</h2><span class="spacer"></span>
       <div class="seg">${[['all', 'All games'], ['conf', 'Conference'], ['post', 'Postseason']].map(([k, l]) => `<button class="btn sm ${f === k ? 'primary' : ''}" data-h2hf="${k}">${l}</button>`).join('')}</div></div>
@@ -546,9 +556,9 @@ function teamH2HTab(name) {
       <div class="kpi"><div class="v">${winning}</div><div class="l">Winning records vs</div></div>
       <div class="kpi"><div class="v">${losing}</div><div class="l">Losing records vs</div></div>
     </div>
-    <div class="table-wrap"><table class="h2h-table"><thead><tr>${sortTh(st, 'opp', 'Opponent', { num: false, text: true })}${sortTh(st, 'conf', 'Conference', { num: false, text: true })}${sortTh(st, 'g', 'G')}${sortTh(st, 'w', 'W')}${sortTh(st, 'l', 'L')}${sortTh(st, 'pct', 'Pct')}${f === 'all' ? sortTh(st, 'diff', 'Run diff', { title: 'Runs scored minus runs allowed, all meetings' }) : ''}${sortTh(st, 'streak', 'Streak')}${sortTh(st, 'first', 'First met')}${sortTh(st, 'last', 'Last meeting', { num: false })}</tr></thead>
-    <tbody>${rows.map(r => `<tr class="${r.w > r.l ? 'h2h-up' : r.w < r.l ? 'h2h-down' : ''}"><td>${team(r.opp, { rank: false, size: 18 })}</td><td class="small muted">${esc(teamInfo(r.opp)?.conference || '')}</td><td class="num">${r.g}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num"><b>${fmtPct(r.pct)}</b></td>${f === 'all' ? `<td class="num ${r.diff > 0 ? 'good' : r.diff < 0 ? 'bad' : ''}">${r.diff > 0 ? '+' : ''}${r.diff}</td>` : ''}<td class="num">${r.streak}</td><td class="num">${r.first}</td><td>${last(r)}</td></tr>`).join('') || `<tr><td colspan="10" class="muted">No ${f === 'post' ? 'postseason ' : f === 'conf' ? 'conference ' : ''}games yet.</td></tr>`}</tbody></table></div>
-    <p class="small muted">Every meeting in the dynasty, postseason included under All games. Streak and last meeting count all games. Ranks are from the poll in effect at the time.</p></div>`;
+    <div class="table-wrap h2h-wrap"><table class="h2h-table"><thead><tr>${sortTh(st, 'opp', 'Opponent', { num: false, text: true })}${sortTh(st, 'conf', 'Conference', { num: false, text: true })}${sortTh(st, 'g', 'G')}${sortTh(st, 'w', 'W')}${sortTh(st, 'l', 'L')}${sortTh(st, 'pct', 'Pct')}${f === 'all' ? sortTh(st, 'diff', 'Run diff', { title: 'Runs scored minus runs allowed, all meetings' }) : ''}${sortTh(st, 'streak', 'Streak')}${sortTh(st, 'first', 'First met')}${sortTh(st, 'last', 'Last meeting', { num: false })}</tr></thead>
+    <tbody>${rows.map(r => `<tr class="h2h-row ${r.w > r.l ? 'h2h-up' : r.w < r.l ? 'h2h-down' : ''}${open(r) ? ' open' : ''}" data-opp="${esc(r.opp)}"><td><button type="button" class="h2h-opp" aria-expanded="${open(r)}"><svg class="h2h-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg>${logoImg(teamInfo(r.opp), 20)}<span>${esc(r.opp)}</span></button></td><td class="small muted">${esc(teamInfo(r.opp)?.conference || '')}</td><td class="num">${r.g}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num"><b>${fmtPct(r.pct)}</b></td>${f === 'all' ? `<td class="num ${r.diff > 0 ? 'good' : r.diff < 0 ? 'bad' : ''}">${r.diff > 0 ? '+' : ''}${r.diff}</td>` : ''}<td class="num">${r.streak}</td><td class="num">${r.first}</td><td>${last(r)}</td></tr>${open(r) ? `<tr class="h2h-more"><td colspan="${f === 'all' ? 10 : 9}">${h2hGames(r, f)}</td></tr>` : ''}`).join('') || `<tr><td colspan="10" class="muted">No ${f === 'post' ? 'postseason ' : f === 'conf' ? 'conference ' : ''}games yet.</td></tr>`}</tbody></table></div>
+    <p class="small muted">Click a team to see every result against them, and a result for its box score. Every meeting in the dynasty is counted, postseason included under All games. Streak and last meeting count all games. Ranks are from the poll in effect at the time.</p></div>`;
 }
 
 // ---------- team schedule (rows like a college athletics site) ----------
@@ -688,6 +698,13 @@ export function renderTeamPage(name) {
   if (tab === 'h2h') {
     bindSort(ui.h2hSort, () => renderTeamPage(name));
     $$('[data-h2hf]').forEach(b => (b.onclick = () => { ui.h2hFilter = b.dataset.h2hf; renderTeamPage(name); }));
+    $$('.h2h-row').forEach(rw => (rw.onclick = () => {
+      const k = `${name}|${rw.dataset.opp}`, y = window.scrollY;
+      if (!ui.h2hOpen.delete(k)) ui.h2hOpen.add(k);
+      renderTeamPage(name); window.scrollTo(0, y);
+      $(`.h2h-row[data-opp="${CSS.escape(rw.dataset.opp)}"] .h2h-opp`)?.focus({ preventScroll: true });
+    }));
+    $$('[data-h2hg]').forEach(b => (b.onclick = () => openGameIn(Number(b.dataset.y), Number(b.dataset.h2hg))));
   }
   if (tab === 'book') bindTeamBook(() => renderTeamPage(name));
   if (tab === 'roster' || tab === 'stats') bindRosterTab(name, () => renderTeamPage(name));

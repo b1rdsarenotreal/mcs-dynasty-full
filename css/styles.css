@@ -540,6 +540,19 @@ th.sortable.sorted { color: var(--accent); }
 .h2h-table tr.h2h-up td:first-child { box-shadow: inset 3px 0 0 var(--good); }
 .h2h-table tr.h2h-down td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
 .h2h-table td:first-child { padding-left: 10px; }
+/* Click an opponent: every result drops down under his row, as wide as the page even where the table scrolls. */
+.h2h-wrap { container-type: inline-size; }
+.h2h-row { cursor: pointer; } .h2h-row:hover td, .h2h-row.open td { background: var(--chip); }
+.h2h-opp { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: inherit; padding: 4px 0; font-weight: 600; text-align: left; cursor: pointer; }
+.h2h-arrow { width: 12px; height: 12px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; } .h2h-row.open .h2h-arrow { transform: rotate(90deg); }
+.h2h-table .h2h-more td { padding: 0; white-space: normal; }
+.h2h-games { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; padding: 10px 14px 16px 30px; }
+.h2h-years { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px 32px; margin-bottom: 10px; align-items: start; }
+.h2h-games h4 { margin: 0 0 2px; font: 700 16px var(--display); } .h2h-games h4 span { font: 600 13px var(--body); color: var(--muted); margin-left: 4px; }
+.h2h-g { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); padding: 7px 4px; font-size: 13.5px; text-align: left; cursor: pointer; } .h2h-g:hover, .h2h-g:focus-visible { background: var(--chip); }
+.h2h-sc { min-width: 58px; font-variant-numeric: tabular-nums; } .h2h-what { flex: 1; min-width: 0; } .h2h-g > .muted { white-space: nowrap; }
+.h2h-dia { width: 15px; height: 15px; flex: none; fill: none; stroke: #8b97a8; stroke-width: 2; } .h2h-dia.won { fill: #009cde; stroke: #009cde; }
+@container (max-width: 560px) { .h2h-games { padding-inline: 10px; } }
 .rec-table td.rk-move { white-space: nowrap; }
 .wk-rec { display: inline-block; min-width: 34px; padding: 1px 6px; border-radius: 6px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--chip); }
 .wk-rec.up { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }

@@ -1,9 +1,9 @@
 // Dynasty record book: program totals, best single seasons, single-game
 // marks and coaching leaders, across every season in the league.
 
-import { records, isFinal, winnerOf, regSeasonChamps, conferences } from './standings.js?v=20261223201827';
-import { wsTeams } from './postseason.js?v=20261223201827';
-import { pct } from './util.js?v=20261223201827';
+import { records, isFinal, winnerOf, regSeasonChamps, conferences } from './standings.js?v=20261223202634';
+import { wsTeams } from './postseason.js?v=20261223202634';
+import { pct } from './util.js?v=20261223202634';
 
 export function recordBook(league) {
   const years = Object.keys(league.seasons).map(Number).sort((a, b) => a - b);
@@ -105,7 +105,7 @@ export function teamPollHistory(league, team) {
   return out;
 }
 
-// All-time results against every opponent.
+// All-time results against every opponent. `games` holds every meeting, oldest first.
 export function headToHead(league, team) {
   const opp = {};
   for (const y of sortedYears(league)) {
@@ -115,12 +115,13 @@ export function headToHead(league, team) {
       const o = g.home === team ? g.away : g.home;
       const won = winnerOf(g) === team;
       const us = g.home === team ? g.homeR : g.awayR, them = g.home === team ? g.awayR : g.homeR;
-      const r = (opp[o] ||= { opp: o, w: 0, l: 0, rs: 0, ra: 0, pw: 0, pl: 0, cw: 0, cl: 0, first: y, results: [], last: null, rankedW: 0 });
+      const r = (opp[o] ||= { opp: o, w: 0, l: 0, rs: 0, ra: 0, pw: 0, pl: 0, cw: 0, cl: 0, first: y, results: [], games: [], last: null, rankedW: 0 });
       r[won ? 'w' : 'l']++; r.rs += us; r.ra += them;
       if (g.type !== 'regular') r[won ? 'pw' : 'pl']++;
       if (g.confGame) r[won ? 'cw' : 'cl']++;
       r.results.push(won ? 'W' : 'L');
-      r.last = { year: y, week: g.week, type: g.type, label: g.label, won, us, them, oppRank: rankAt(g.week)[o] ?? null, id: g.id };
+      r.last = { year: y, week: g.week, type: g.type, label: g.label, won, us, them, oppRank: rankAt(g.week)[o] ?? null, id: g.id, day: g.day, conf: !!g.confGame, site: g.neutral ? 'Neutral' : g.home === team ? 'Home' : 'Away', inn: Math.max(g.homeLine?.length || 0, g.awayLine?.length || 0), runRule: !!g.runRule };
+      r.games.push(r.last);
     }
   }
   return Object.values(opp).map(r => {

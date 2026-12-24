@@ -1,11 +1,11 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261223201827';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall } from './awards.js?v=20261223201827';
-import { seasonStats, ipText } from './stats.js?v=20261223201827';
-import { playerIndex, CLASS } from './roster.js?v=20261223201827';
-import { playerHref } from './boxscore.js?v=20261223201827';
-import { fmtPct } from './util.js?v=20261223201827';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261223202634';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall } from './awards.js?v=20261223202634';
+import { seasonStats, ipText } from './stats.js?v=20261223202634';
+import { playerIndex, CLASS } from './roster.js?v=20261223202634';
+import { playerHref } from './boxscore.js?v=20261223202634';
+import { fmtPct } from './util.js?v=20261223202634';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 

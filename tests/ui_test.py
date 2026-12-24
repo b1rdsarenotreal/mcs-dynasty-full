@@ -401,6 +401,21 @@ try:
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
         pg.click("[data-ttab=history]"); pg.wait_for_timeout(250)
         pg.screenshot(path=f"{OUT}/16c2-team-history.png", full_page=True)
+        # Head-to-head: a click on a team drops down every result, and a past season's box score opens from it.
+        pg.click("[data-ttab=h2h]"); pg.click(".h2h-table th[data-sort='g']"); pg.wait_for_timeout(150)
+        if pg.evaluate("+document.querySelectorAll('.h2h-row')[0].children[2].textContent < +[...document.querySelectorAll('.h2h-row')].pop().children[2].textContent"): pg.click(".h2h-table th[data-sort='g']")
+        assert pg.locator(".h2h-more").count() == 0; n = int(pg.locator(".h2h-row td").nth(2).inner_text()); opp = pg.locator(".h2h-row").first.get_attribute("data-opp")
+        w0, l0 = [int(pg.locator(".h2h-row td").nth(i).inner_text()) for i in (3, 4)]
+        pg.locator(".h2h-opp").first.click(); pg.wait_for_timeout(200)
+        assert pg.locator(".h2h-g").count() == n and pg.locator(".h2h-sc", has_text="W ").count() == w0 and pg.locator(".h2h-sc", has_text="L ").count() == l0, "every result against them"
+        assert "#/team/" + champ.split()[0] in pg.url, "stays on the page"; pg.locator(".h2h-opp").nth(1).click(); assert pg.locator(".h2h-more").count() == 2, "more than one can be open"
+        pg.screenshot(path=f"{OUT}/16f-h2h.png")
+        old = pg.locator(".h2h-g[data-y='2016']").first; score = old.locator(".h2h-sc").inner_text().split()[1].split("-"); old.click(); pg.wait_for_selector("dialog.bx-modal[open]")
+        box = pg.locator("dialog").inner_text(); assert all(x in box for x in score) and "Batting" in box or "AB" in box, "last season's box score"
+        pg.click("dialog [data-x]"); pg.wait_for_timeout(300); assert pg.locator("#season-picker select").input_value() == "2017" and pg.locator(".h2h-more").count() == 2, "back on this season with the drop-down still open"
+        pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(200); pg.locator(".h2h-more").first.scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/16f-h2h-390.png")
+        assert pg.evaluate("(g => g.getBoundingClientRect().right <= innerWidth && g.scrollWidth <= g.clientWidth + 1)(document.querySelector('.h2h-games'))") and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "results fit a phone"
+        pg.set_viewport_size({"width": 1400, "height": 900}); pg.locator(".h2h-opp").first.click(); assert pg.locator(".h2h-more").count() == 1, "closes again"
         pg.click("[data-ttab=season]"); pg.wait_for_timeout(150)
         pg.goto(url + "#/coaches"); pg.wait_for_timeout(300)
         assert "Sam Newman" in pg.content() and "JT Gasso" in pg.content()
