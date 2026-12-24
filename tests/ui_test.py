@@ -304,10 +304,19 @@ try:
         pg.goto(url + "#/offseason"); pg.wait_for_selector(".off-path")
         assert pg.locator(".off-path li").count() == 5 and pg.locator(".off-path button:disabled").count() == 4 and pg.locator("#o-start").count() == 0, "five steps, only the first open"
         pg.screenshot(path=f"{OUT}/15t-offseason-teams.png", full_page=True)
-        pg.click("#o-conf"); pg.fill("#cf-name", "Summit"); pg.click("#cf-save"); pg.wait_for_timeout(300)
+        pg.click("#o-conf"); pg.fill("#cf-name", "Summit")
+        # Colors are hex codes: typed with or without the #, or picked.
+        hexes = lambda i: pg.evaluate("i => { const t = document.getElementById(i); return [t.value, t.closest('.hexf').querySelector('[type=color]').value] }", i)
+        pg.fill("#cf-color", "banana"); pg.click("#cf-save"); pg.wait_for_timeout(150)
+        assert pg.locator("dialog[open]").count() == 1 and pg.locator("#cf-color[aria-invalid]").count() == 1 and "hex code" in pg.locator("#toast").inner_text(), "a bad code isn't saved"
+        pg.fill("#cf-color", " c8102e "); pg.press("#cf-color", "Tab"); assert hexes("cf-color") == ["#C8102E", "#c8102e"], hexes("cf-color")
+        pg.screenshot(path=f"{OUT}/17-hex-conf.png")
+        pg.click("#cf-save"); pg.wait_for_timeout(300)
         for t in ["Saint Louis", "UMKC", "North Dakota State"]:
             pg.select_option(f"select[data-dconf='{t}']", "Summit"); pg.wait_for_timeout(150)
-        pg.click("button[data-addto='Summit']"); pg.fill("#f-school", "Omaha"); pg.fill("#f-coach", "Pat Casey"); pg.click("#f-save"); pg.wait_for_timeout(300)
+        pg.click("button[data-addto='Summit']"); pg.fill("#f-school", "Omaha"); pg.fill("#f-coach", "Pat Casey"); pg.fill("#f-color", "#d40")
+        pg.locator(".hexf input[type=color]").nth(1).fill("#123abc"); assert hexes("f-color")[1] == "#dd4400" and hexes("f-alt")[0] == "#123ABC", "the box and the swatch follow each other"
+        pg.screenshot(path=f"{OUT}/17-hex-team.png"); pg.click("#f-save"); pg.wait_for_timeout(300)
         # Step 2, the coaching carousel
         pg.locator("[data-onext]").first.click(); pg.wait_for_selector(".hotseat")
         assert pg.locator(".hotseat h2", has_text="Hot seat").count() == 1, "hot seat panel"

@@ -203,6 +203,7 @@ assert.throws(() => setConfFormat(s, 'Big 12', 'double'), /already started/);
   s.post.field = JSON.parse(start); s.post.field.splice(s.post.field.findIndex(f => f.team === lastAL()), 1); assert.ok(fillField(s)); full();
   s.post.field = JSON.parse(start); s.post.fieldConfirmed = false;
   const Q = quadrants(s);
+  { const { hexCode } = await import('../js/util.js'); assert.deepEqual(['dc4405', '#DC4405 ', '#d40', '', 'red', '#12345', null].map(hexCode), ['#DC4405', '#DC4405', '#DD4400', null, null, null, null]); }
   const { quadCuts: quadCutsN } = await import('../js/standings.js');
   assert.deepEqual(quadCutsN(300).home, [30, 75, 160], 'NCAA cut-offs at 300 teams');
   const q1 = Object.values(Q).filter(x => x.q === 1).length;

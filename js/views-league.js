@@ -1,24 +1,24 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, resultText, plateBadge, wsShort } from './ui.js?v=20261223202634';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261223202634';
-import { ovr } from './sim.js?v=20261223202634';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261223202634';
-import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261223202634';
-import { coachDevelopment } from './offseason.js?v=20261223202634';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261223202634';
-import { hotSeat, HEAT } from './hotseat.js?v=20261223202634';
-import { setRating } from './ratings.js?v=20261223202634';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261223202634';
-import { MIDWEEK, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261223202634';
-import { coachStyle } from './game.js?v=20261223202634';
-import { confAwardsCard } from './views-awards.js?v=20261223202634';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261223202634';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261223202634';
-import { libraryTeams, readLibrary } from './library.js?v=20261223202634';
-import { exportLeague, clearLeague } from './store.js?v=20261223202634';
-import { clamp, fmtPct } from './util.js?v=20261223202634';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261223202634';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261223203857';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261223203857';
+import { ovr } from './sim.js?v=20261223203857';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261223203857';
+import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261223203857';
+import { coachDevelopment } from './offseason.js?v=20261223203857';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261223203857';
+import { hotSeat, HEAT } from './hotseat.js?v=20261223203857';
+import { setRating } from './ratings.js?v=20261223203857';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261223203857';
+import { MIDWEEK, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261223203857';
+import { coachStyle } from './game.js?v=20261223203857';
+import { confAwardsCard } from './views-awards.js?v=20261223203857';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261223203857';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261223203857';
+import { libraryTeams, readLibrary } from './library.js?v=20261223203857';
+import { exportLeague, clearLeague } from './store.js?v=20261223203857';
+import { clamp, fmtPct } from './util.js?v=20261223203857';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261223203857';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -152,7 +152,8 @@ function teamForm(teams, { note = null, after = () => {}, conference = null } = 
         <label class="field" style="flex:1;min-width:160px" id="f-coachname-wrap">New coach's name <input type="text" id="f-coach" placeholder="Coach's name"></label></div>
       <div class="row">
         <label class="field" style="flex:1;min-width:160px">Conference <select id="f-conf">${confs.map(c => `<option ${c === conference ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
-      <div class="row"><label class="field">Color <input type="color" id="f-color" value="#DC4405"></label><label class="field">Alt color <input type="color" id="f-alt" value="#000000"></label>
+      <div class="row">${colorField('f-color', 'Color', '#DC4405')}${colorField('f-alt', 'Alt color', '#000000')}</div>
+      <div class="row">
         ${['off', 'pit', 'def'].map(k => `<label class="field" style="width:80px">${k.toUpperCase()} <input type="number" min="40" max="99" id="f-${k}" value="65"></label>`).join('')}</div>
       ${note === 'rebuild' ? '<label class="check"><input type="checkbox" id="f-rebuild" checked> Rebuild this season\'s schedule to include the new team</label>'
         : note === 'played' ? '<p class="small muted">Games have been played this season, so the new team starts with an empty schedule. Add its games on the Schedule page, or add teams in the offseason so they get a full schedule.</p>' : ''}
@@ -163,7 +164,8 @@ function teamForm(teams, { note = null, after = () => {}, conference = null } = 
   $('#f-lib', modal).onchange = e => {
     const t = libs[e.target.value]; if (!t) return;
     const put = (id, v) => { $(id, modal).value = v ?? ''; };
-    for (const [id, k] of [['#f-school', 'school'], ['#f-mascot', 'mascot'], ['#f-abbr', 'abbr'], ['#f-stadium', 'stadium'], ['#f-city', 'city'], ['#f-color', 'color'], ['#f-alt', 'altColor'], ['#f-off', 'off'], ['#f-pit', 'pit'], ['#f-def', 'def']]) put(id, t[k]);
+    for (const [id, k] of [['#f-school', 'school'], ['#f-mascot', 'mascot'], ['#f-abbr', 'abbr'], ['#f-stadium', 'stadium'], ['#f-city', 'city'], ['#f-off', 'off'], ['#f-pit', 'pit'], ['#f-def', 'def']]) put(id, t[k]);
+    setColor('f-color', t.color); setColor('f-alt', t.altColor);
     logo = { school: t.school, url: t.logoOverride };
     // His coach, if he isn't already someone in this dynasty.
     const known = availableCoaches(ctx.league, teams).find(c => c.name === t.coach);
@@ -179,9 +181,9 @@ function teamForm(teams, { note = null, after = () => {}, conference = null } = 
   $('#f-save', modal).onclick = () => {
     const v = id => $(id, modal).value.trim();
     try {
-      const pick = v('#f-coachsel'), cf = v('#f-conf');
+      const pick = v('#f-coachsel'), cf = v('#f-conf'), color = colorValue('f-color', 'Color'), altColor = colorValue('f-alt', 'Alt color');
       if (v('#f-school') && !teams[v('#f-school')] && !confs.includes(cf)) addConference(ctx.league, cf, libConfs[cf] || {});
-      addTeam(ctx.league, teams, { school: v('#f-school'), mascot: v('#f-mascot'), stadium: v('#f-stadium'), city: v('#f-city'), coachId: pick === '__new' ? null : pick, coachName: pick === '__new' ? v('#f-coach') : '', abbr: v('#f-abbr').toUpperCase() || undefined, conference: v('#f-conf'), color: v('#f-color'), altColor: v('#f-alt'), off: rate(v('#f-off')), pit: rate(v('#f-pit')), def: rate(v('#f-def')) });
+      addTeam(ctx.league, teams, { school: v('#f-school'), mascot: v('#f-mascot'), stadium: v('#f-stadium'), city: v('#f-city'), coachId: pick === '__new' ? null : pick, coachName: pick === '__new' ? v('#f-coach') : '', abbr: v('#f-abbr').toUpperCase() || undefined, conference: v('#f-conf'), color, altColor, off: rate(v('#f-off')), pit: rate(v('#f-pit')), def: rate(v('#f-def')) });
       if (logo?.url && logo.school === v('#f-school')) teams[logo.school].logoOverride = logo.url;
       after({ rebuild: !!$('#f-rebuild', modal)?.checked });
     } catch (e) { return toast(e.message, true); }
@@ -193,13 +195,13 @@ function teamForm(teams, { note = null, after = () => {}, conference = null } = 
 function conferenceForm(after = () => {}) {
   modal.innerHTML = `<div class="modal-head"><h2>Add a conference</h2><button class="btn ghost" data-x>✕</button></div>
     <div class="modal-body stack"><div class="row"><label class="field" style="flex:1;min-width:160px">Name <input type="text" id="cf-name" placeholder="e.g. West Coast"></label>
-      <label class="field" style="width:90px">Abbr. <input type="text" id="cf-abbr" maxlength="5"></label><label class="field">Color <input type="color" id="cf-color" value="#2C5F8A"></label></div>
+      <label class="field" style="width:90px">Abbr. <input type="text" id="cf-abbr" maxlength="5"></label>${colorField('cf-color', 'Color', '#2C5F8A')}</div>
       <p class="small muted">Then move teams into it. Each conference gets an automatic NCAA bid.</p></div>
     <div class="modal-foot"><span class="spacer"></span><button class="btn" data-x>Cancel</button><button class="btn primary" id="cf-save">Add conference</button></div>`;
   $$('[data-x]', modal).forEach(b => (b.onclick = () => modal.close()));
   modal.onclose = () => ctx.render();
   $('#cf-save', modal).onclick = () => {
-    try { addConference(ctx.league, $('#cf-name', modal).value, { abbr: $('#cf-abbr', modal).value.trim().toUpperCase() || undefined, color: $('#cf-color', modal).value }); }
+    try { addConference(ctx.league, $('#cf-name', modal).value, { abbr: $('#cf-abbr', modal).value.trim().toUpperCase() || undefined, color: colorValue('cf-color', 'Color') }); }
     catch (e) { return toast(e.message, true); }
     after(); modal.close(); changed({ progress: false }); toast('Conference added.');
   };
@@ -683,7 +685,7 @@ export function renderTeamPage(name) {
         <label class="field" style="flex:1;min-width:180px">Head coach ${coachSelect(s.teams, name, 'data-ecoach')}</label>
         <label class="field" style="width:90px">Abbr. <input type="text" id="e-abbr" maxlength="5" value="${esc(t.abbr || '')}"></label>
         <label class="field" style="flex:1;min-width:140px">Conference <select id="e-conf">${confs.map(c => `<option ${c === t.conference ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label class="field">Color <input type="color" id="e-color" value="${esc(t.color)}"></label><label class="field">Alt color <input type="color" id="e-alt" value="${esc(t.altColor)}"></label></div>
+        ${colorField('e-color', 'Color', t.color)}${colorField('e-alt', 'Alt color', t.altColor)}</div>
       <div class="row" style="margin-top:10px"><label class="field" style="flex:2;min-width:200px">Home field <input type="text" id="e-stadium" placeholder="e.g. Marita Hynes Field" value="${esc(t.stadium || '')}"></label>
         <label class="field" style="flex:1;min-width:160px">City <input type="text" id="e-city" placeholder="e.g. Norman, Okla." value="${esc(t.city || '')}"></label></div>
       <div class="row" style="margin-top:10px"><label class="field" style="flex:1;min-width:220px">Logo image link <input type="text" id="e-logo" placeholder="https://…" value="${esc(t.logoOverride && !t.logoOverride.startsWith('data:') ? t.logoOverride : '')}"></label>
@@ -718,7 +720,8 @@ export function renderTeamPage(name) {
   if ($('#e-clearlogo')) $('#e-clearlogo').onclick = () => { applyLogo(null); changed({ progress: false }); };
   $('#e-save').onclick = () => {
     const v = id => $(id).value.trim();
-    Object.assign(t, { mascot: v('#e-mascot'), abbr: v('#e-abbr').toUpperCase() || t.abbr, conference: v('#e-conf'), color: v('#e-color'), altColor: v('#e-alt'), stadium: v('#e-stadium'), city: v('#e-city') });
+    let color, altColor; try { color = colorValue('e-color', 'Color'); altColor = colorValue('e-alt', 'Alt color'); } catch (e) { return toast(e.message, true); }
+    Object.assign(t, { mascot: v('#e-mascot'), abbr: v('#e-abbr').toUpperCase() || t.abbr, conference: v('#e-conf'), color, altColor, stadium: v('#e-stadium'), city: v('#e-city') });
     if (v('#e-logo')) applyLogo(v('#e-logo'));
     const newName = v('#e-school');
     try { if (newName !== name) { renameTeam(ctx.league, s, name, newName); location.hash = teamHref(newName); } } catch (e) { return toast(e.message, true); }
@@ -961,7 +964,7 @@ export function renderConferencePage(c) {
     <div class="card" style="margin-top:16px"><h2>Commissioner edits</h2>
       <div class="row"><label class="field" style="flex:1;min-width:160px">Name <input type="text" id="ce-name" value="${esc(c)}" ${isIndependent(c) ? 'disabled title="Reserved for teams without a conference"' : ''}></label>
         <label class="field" style="width:90px">Abbr. <input type="text" id="ce-abbr" maxlength="5" value="${esc(info.abbr || '')}"></label>
-        <label class="field">Color <input type="color" id="ce-color" value="${esc(info.color || '#555555')}"></label>
+        ${colorField('ce-color', 'Color', info.color || '#555555')}
         <label class="field" style="flex:2;min-width:220px">Logo image link <input type="text" id="ce-logo" placeholder="https://…" value="${esc(info.logo && !info.logo.startsWith('data:') ? info.logo : '')}"></label>
         <label class="btn" style="align-self:flex-end">Upload logo <input type="file" id="ce-file" accept="image/*" hidden></label>
         ${info.logo ? '<button class="btn" id="ce-clear" style="align-self:flex-end">Remove this logo</button>' : ''}</div>
@@ -972,8 +975,9 @@ export function renderConferencePage(c) {
   $('#ce-file').onchange = async e => { try { info.logo = await imageFileToDataUrl(e.target.files[0]); changed({ progress: false }); toast('Logo updated.'); } catch (err) { toast(err.message, true); } };
   if ($('#ce-clear')) $('#ce-clear').onclick = () => { delete info.logo; changed({ progress: false }); };
   $('#ce-save').onclick = () => {
+    let color; try { color = colorValue('ce-color', 'Color'); } catch (e) { return toast(e.message, true); }
     info.abbr = $('#ce-abbr').value.trim().toUpperCase() || info.abbr;
-    info.color = $('#ce-color').value;
+    info.color = color;
     if ($('#ce-logo').value.trim()) info.logo = $('#ce-logo').value.trim();
     const nn = $('#ce-name').value.trim();
     try { if (nn !== c) { renameConference(ctx.league, c, nn); location.hash = confHref(nn); } } catch (e) { return toast(e.message, true); }

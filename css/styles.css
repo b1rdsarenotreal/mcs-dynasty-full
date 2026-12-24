@@ -189,6 +189,9 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 tr.clickable { cursor: pointer; }
 tr.clickable:hover td { background: var(--panel-2); }
 input[type=color] { width: 54px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.hexf { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.hexf > span { display: flex; gap: 6px; align-items: stretch; } .hexf input[type=color] { width: 38px; height: auto; min-height: 34px; flex: none; cursor: pointer; } .hexf input[type=text] { width: 104px; color: var(--ink); font: 500 14px var(--mono); text-transform: uppercase; }
+.hexf input[aria-invalid] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 @media (max-width: 640px) { .team-hero-name { font-size: 26px; } .team-hero-logo { width: 64px; height: 64px; } .team-hero-logo img { width: 52px; height: 52px; } }
 
 /* Rankings */
@@ -388,6 +391,7 @@ table.participants td { vertical-align: middle; }
 .sel-two { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(400px, 47%); align-items: start; margin-top: 14px; }
 .sel-two > * { min-width: 0; } .sel-list { padding: 14px 12px; container-type: inline-size; }
 @container (max-width: 610px) { .sel-table .q3, .sel-table .q4 { display: none; } }
+@container (max-width: 660px) { .sel-table td.sel-name, .sel-name button { white-space: normal; } }
 @container (max-width: 545px) { .sel-table .sel-sos { display: none; } }
 @container (max-width: 480px) { .sel-table td.sel-name, .sel-name button { white-space: normal; } .sel-table th, .sel-table td { padding-inline: 4px; } .sel-table .q1, .sel-table .q2, .sel-table .sel-sos { display: none; } }
 .sel-list table { width: 100%; }

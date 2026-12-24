@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261223202634';
-import { logoFor, confLogoFor } from './logos.js?v=20261223202634';
-import { LOGO_ALIASES } from './data.js?v=20261223202634';
-import { ovr, winProbability } from './sim.js?v=20261223202634';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261223202634';
-import { latestPoll, pollRankMap } from './polls.js?v=20261223202634';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261223202634';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261223202634';
-import { DAY_ORDER } from './schedule.js?v=20261223202634';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261223202634';
-import { esc } from './util.js?v=20261223202634';
+import { saveLeague } from './store.js?v=20261223203857';
+import { logoFor, confLogoFor } from './logos.js?v=20261223203857';
+import { LOGO_ALIASES } from './data.js?v=20261223203857';
+import { ovr, winProbability } from './sim.js?v=20261223203857';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261223203857';
+import { latestPoll, pollRankMap } from './polls.js?v=20261223203857';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261223203857';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261223203857';
+import { DAY_ORDER } from './schedule.js?v=20261223203857';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261223203857';
+import { esc, hexCode } from './util.js?v=20261223203857';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -133,7 +133,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261223202634';
+export { wsShort } from './util.js?v=20261223203857';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -357,6 +357,32 @@ export function bindGameCards(root = app) {
   $$('.game[data-game], .bgame[data-game]', root).forEach(el => {
     el.onclick = e => { if (!e.target.closest('a, button')) openGame(Number(el.dataset.game)); };
     el.onkeydown = e => { if (e.key === 'Enter') openGame(Number(el.dataset.game)); };
+  });
+}
+
+// ---------- colors ----------
+// A color: a box for its hex code, and a swatch that shows it and opens the
+// browser's picker. `id` is the box, read with colorValue.
+export const colorField = (id, label, value) => { const hex = hexCode(value) || '#000000';
+  return `<div class="field hexf"><label for="${id}">${esc(label)}</label><span><input type="color" value="${hex}" aria-label="${esc(label)} picker" title="Open the color picker"><input type="text" id="${id}" value="${hex}" placeholder="#DC4405" spellcheck="false" autocomplete="off" autocapitalize="characters"></span></div>`; };
+export function colorValue(id, label) {
+  const el = document.getElementById(id), hex = hexCode(el.value);
+  if (!hex) { el.focus(); throw new Error(`${label} needs a hex code, like #DC4405.`); }
+  return hex;
+}
+export const setColor = (id, value) => { const el = document.getElementById(id); el.value = hexCode(value) || '#000000'; el.dispatchEvent(new Event('input', { bubbles: true })); };
+// One listener for every color box: the two halves follow each other.
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('input', e => {
+    const f = e.target.closest?.('.hexf'); if (!f) return;
+    const [pick, text] = f.querySelectorAll('input');
+    if (e.target === pick) text.value = pick.value.toUpperCase();
+    const hex = hexCode(text.value); if (hex) { pick.value = hex; text.removeAttribute('aria-invalid'); }
+  });
+  document.addEventListener('change', e => {
+    const f = e.target.closest?.('.hexf'); if (!f) return;
+    const text = f.querySelectorAll('input')[1], hex = hexCode(text.value);
+    if (hex) text.value = hex; else text.setAttribute('aria-invalid', 'true');
   });
 }
 

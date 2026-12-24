@@ -40,3 +40,10 @@ export function wsShort(name) {
   const w = String(name || '').split(/\s+/).filter(Boolean);
   return w.length >= 3 ? w.map(x => x[0]).join('').toUpperCase() : (w[0] || 'Title').toUpperCase();
 }
+
+// A hex color code however it was typed or pasted (dc4405, #DC4405, #d40) as
+// #RRGGBB, or null if it isn't one.
+export function hexCode(text) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(text ?? '').trim());
+  return m ? `#${(m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1]).toUpperCase()}` : null;
+}
