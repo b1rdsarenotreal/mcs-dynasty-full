@@ -3,12 +3,12 @@
 // each team's roster and next season's schedule. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo } from './ui.js?v=20261225145614';
-import { classOf, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261225145614';
-import { seasonStats } from './stats.js?v=20261225145614';
-import { starsLabel, REDSHIRT, potential } from './offseason.js?v=20261225145614';
-import { OFF_STEPS, draftSchedule } from './league.js?v=20261225145614';
-import { playerHref } from './boxscore.js?v=20261225145614';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo, sideKpis } from './ui.js?v=20261225154246';
+import { classOf, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261225154246';
+import { seasonStats } from './stats.js?v=20261225154246';
+import { starsLabel, REDSHIRT, potential } from './offseason.js?v=20261225154246';
+import { OFF_STEPS, draftSchedule } from './league.js?v=20261225154246';
+import { playerHref } from './boxscore.js?v=20261225154246';
 
 // `step` is the one being looked at; draft.step is the furthest one reached.
 export const offUi = { year: 0, step: 1, tab: '', sched: '', team: '', recruits: 40, portal: 60 };
@@ -40,7 +40,7 @@ function playerCard(plan, id) {
   modal.innerHTML = `<div class="modal-head"><h2>${esc(p.name)}</h2><button class="btn ghost" data-x>✕</button></div><div class="modal-body stack">
     <div>${p.stars ? `<span class="stars">${starsLabel(p.stars)}</span> ` : ''}${posOf(p)}${p.alt?.length ? ` <span class="muted">(also ${p.alt.join(', ')})</span>` : ''} · ${classOf(p)} · Bats ${p.bats}, throws ${p.throws}${p.home ? ` · ${esc(p.home)}` : ''}</div>
     <div>${school ? teamTag(school) : '<span class="muted">Unsigned</span>'}${ch ? ` <span class="muted">Overall ${ch.from} last season, ${ch.to} now</span>` : p.nat ? ` <span class="muted">No. ${p.nat} recruit in the country</span>` : ''}</div>
-    <div class="kpis kpis-sm" style="margin:0"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${p.pot != null ? `<div class="kpi"><div class="v">${p.pot}</div><div class="l">Potential</div></div>` : ''}${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${LABEL[k]}</div></div>`).join('')}</div>
+    <div class="kpis kpis-sm" style="margin:0"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${sideKpis(p)}${p.pot != null ? `<div class="kpi"><div class="v">${p.pot}</div><div class="l">Potential</div></div>` : ''}${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${LABEL[k]}</div></div>`).join('')}</div>
     ${seen ? `<a href="${playerHref(id)}" data-go>Stats and game log</a>` : ''}</div>`;
   $$('[data-x], [data-go]', modal).forEach(b => b.addEventListener('click', () => modal.close()));
   modal.onclose = null; modal.showModal();

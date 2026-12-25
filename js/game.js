@@ -10,8 +10,8 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261225145614';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261225145614';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261225154246';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261225154246';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 const BASE = { k: 0.19, bb: 0.073, hbp: 0.016, hr: 0.0203, tri: 0.0055, dbl: 0.043, sgl: 0.149, err: 0.03 };
@@ -197,6 +197,11 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
       if (r() < hookChance(G, fs, f, r, { fresh: outs === 0 && !runners && !log.some(e => e[0] === 'pa'), runners, lead: fLead, inn, free })) {
         // Up or down big, a coach saves his better arms.
         const c = Math.abs(lead()) >= 6 ? (free.length > 3 ? free.slice(2, 6) : free) : free.slice(0, 3);
+        // In a close game he looks at who's up next, lefties and righties.
+        if (Math.abs(lead()) < 6) {
+          const next = [0, 1, 2].map(k => bs.P.get(b.slots[(b.i + k) % 9].id)), fit = new Map(c.map((x, k) => [x, -k * 1.5 - next.reduce((t, q) => t + platoon(q, fs.P.get(x)), 0) / 3]));
+          c.sort((x, y) => fit.get(y) - fit.get(x));
+        }
         // A two-way player already in the game is a favorite choice.
         const two = free.slice(0, 5).find(x => f.slots.some(y => y.id === x));
         const id = two && r() < 0.6 ? two : c[Math.floor(r() ** 1.8 * c.length)];

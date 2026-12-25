@@ -1051,12 +1051,13 @@ dialog.bx-modal { width: min(1040px, calc(100vw - 24px)); max-height: calc(100dv
 .glog tr[data-g] { cursor: pointer; } .glog tr[data-g]:hover td { background: var(--chip); }
 .roster-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; margin: 16px 0; align-items: start; }
 .roster-grid > .card { margin-top: 0; }
+.roster-grid .stat-table th, .roster-grid .stat-table td { padding-left: 4px; padding-right: 4px; } .roster-grid .stat-table td.small { white-space: normal; min-width: 74px; }
 .stat-table .ros-prev { white-space: normal; min-width: 92px; max-width: 150px; } .ros-prev a { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 12.5px; line-height: 1.2; text-decoration: none; padding: 1px 0; } .ros-prev a:hover span { text-decoration: underline; }
 .lu { display: grid; gap: 6px; }
 .lu-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 66px; gap: 6px; align-items: center; }
 .lu-row select { width: 100%; min-width: 0; }
 .lu-n { font: 700 14px var(--display); color: var(--muted); text-align: right; }
-@media (max-width: 1000px) { .roster-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1340px) { .roster-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .bx-players { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- offseason, player by player ---------- */

@@ -444,6 +444,7 @@ try:
         assert "Roman Foore" in pg.content()
         assert pg.locator(".team-pipeline").count() == 0; pg.click("[data-ttab='roster']")
         assert pg.locator("th", has_text="Prev. school").count() == 2, "previous school column"
+        assert pg.locator("th", has_text="vs. L").count() == 2 and pg.locator("th", has_text="vs. R").count() == 2, "ratings against each hand"
         assert pg.locator(".team-pipeline h2", has_text="Offseason moves").count() == 1, "offseason moves card"
         assert "Signing class" in pg.locator(".team-pipeline").inner_text()
         pg.screenshot(path=f"{OUT}/16c-team-2017.png", full_page=True)

@@ -45,6 +45,9 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   zero for each kind of batter and pitcher over `MIX`; re-measure `MIX` if `hands` changes. `seasonSplits` reads
   them from `box.plays`, nothing extra is saved.
   The owner wants them as tabs on the stat tables (`splitTabs`), not listed in a card of their own.
+  Hitters and pitchers each have a career-long split size worked out from the player id (`splitSize`; a few are reversed),
+  so nothing is saved; changing its hash or spread changes every existing player. `sideRatings` gives the vs. L and vs. R
+  ratings on rosters and player pages, and coaches use matchups to pick relievers in close games.
 - Redshirts: `REDSHIRT` in `js/offseason.js` holds every limit. The owner asked for guardrails, so keep them for the
   commissioner too. `p.rs` is the season he sat; show classes with `classOf(p)`. About 30 a year; at 55 a year
   talent crept up.

@@ -221,8 +221,14 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
     assert.ok(n > 500); const id = Object.keys(x.bat)[5]; assert.deepEqual(seasonSplits(s, id).bat[id], x.bat[id], 'one player at a time gives the same');
     // The other hand helps, the same hand hurts, and it evens out over a normal mix.
     const P = h => ({ throws: h }), all = Object.values(s.rosters).flatMap(r => r.players), arms = all.filter(p => p.stf !== undefined), bats = all.filter(p => p.con !== undefined);
-    for (const b of bats) if (b.bats !== 'S') assert.ok(platoon(b, P(b.bats === 'L' ? 'R' : 'L')) > platoon(b, P(b.bats))); else assert.equal(batSide(b, P('L')), 'R');
+    const { splitSize, sideRatings, armOvr } = await import('../js/roster.js'), rev = bats.filter(b => splitSize(b.id) < 0).length / bats.length; assert.ok(rev > 0.01 && rev < 0.08, `${rev} reverse splits`);
+    for (const b of bats) if (b.bats !== 'S') assert.ok((platoon(b, P(b.bats === 'L' ? 'R' : 'L')) > platoon(b, P(b.bats))) === (splitSize(b.id) > 0)); else assert.equal(batSide(b, P('L')), 'R');
     const lefty = arms.filter(p => p.throws === 'L').length / arms.length; for (const h of ['L', 'R']) { const l = bats.filter(b => b.bats === h), v = l.reduce((t, b) => t + platoon(b, P('L')) * lefty + platoon(b, P('R')) * (1 - lefty), 0) / l.length; assert.ok(Math.abs(v) < 0.5, `${h} hitters gain ${v}`); }
+    // Pitchers have their own splits: they differ, a few are reversed, and they even out over the hitters they face.
+        { const size = arms.map(p => splitSize(p.id, 'arm')), back = size.filter(x => x < 0).length / size.length; assert.ok(back > 0.01 && back < 0.13 && Math.max(...size) > 1.8 && size.some(x => x > 0 && x < 0.4), `${back} reverse arms`);
+      const gain = p => bats.reduce((t, b) => t + platoon(b, p), 0) / bats.length; assert.ok(arms.every(p => Math.abs(gain(p)) < 0.8), 'no pitcher gains overall');
+      const lefties = arms.filter(p => p.throws === 'L').map(p => sideRatings(p)), m = k => lefties.reduce((t, x) => t + x[k], 0) / lefties.length; assert.ok(m('L') - m('R') > 4, 'left-handed pitchers are tougher on left-handed hitters');
+      const p = arms.find(p => p.throws === 'L' && splitSize(p.id, 'arm') > 1), x = sideRatings(p); assert.ok(x.L > armOvr(p) && x.R < armOvr(p)); }
   }
   // Coach of the Year.
   {

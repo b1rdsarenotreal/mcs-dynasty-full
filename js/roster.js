@@ -10,11 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261225145614';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261225145614';
-import { worldName, worldHome } from './names-world.js?v=20261225145614';
-import { cityPoint, miles } from './geo.js?v=20261225145614';
-import { playerName } from './names.js?v=20261225145614';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261225154246';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261225154246';
+import { worldName, worldHome } from './names-world.js?v=20261225154246';
+import { cityPoint, miles } from './geo.js?v=20261225154246';
+import { playerName } from './names.js?v=20261225154246';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 // His class, with R- once he has redshirted.
@@ -48,15 +48,36 @@ export function current(p, ros, t) {
 // power and plate discipline against this pitcher. It averages out to nothing for
 // every kind of hitter and pitcher over a normal mix of opponents (MIX), so a
 // rating means the same for a lefty as for a righty, and a team's too. How much
-// it matters differs from hitter to hitter and stays with him for his career.
+// it matters differs from hitter to hitter and from pitcher to pitcher, stays with
+// him for his career, and is worked out from his id. For a few it's backwards:
+// they're better against their own side (REVERSE).
 const PLATOON = 4.5, MIX = { arms: { R: 0.78, L: 0.22 }, bats: { R: 0.557, L: 0.375, S: 0.068 } };
 const other = (b, p) => (b === 'S' || b !== p ? 1 : 0);
 const EDGE = {};
 { const bm = b => MIX.arms.R * other(b, 'R') + MIX.arms.L * other(b, 'L'), pm = p => Object.keys(MIX.bats).reduce((n, b) => n + MIX.bats[b] * other(b, p), 0), all = MIX.arms.R * pm('R') + MIX.arms.L * pm('L');
   for (const b of ['R', 'L', 'S']) for (const p of ['R', 'L']) EDGE[b + p] = other(b, p) - bm(b) - pm(p) + all; }
-const own = new Map();
-const splitSize = id => { let v = own.get(id); if (v === undefined) own.set(id, v = clamp(1 + normal(rng(hashStr(`split|${id}`))) * 0.4, 0.15, 2)); return v; };
-export const platoon = (b, p) => PLATOON * (EDGE[(b.bats || 'R') + (p.throws || 'R')] || 0) * splitSize(b.id);
+const REVERSE = { bat: 0.04, arm: 0.06 };
+const own = { bat: new Map(), arm: new Map() };
+// 1 is a typical split, 0 none at all, below 0 a reverse one.
+export function splitSize(id, kind = 'bat') {
+  let v = own[kind].get(id);
+  if (v === undefined) {
+    const r = rng(hashStr(`reverse|${kind}|${id}`)), n = normal(rng(hashStr(`${kind === 'bat' ? 'split' : 'armsplit'}|${id}`)));
+    v = r() < REVERSE[kind] ? -(0.5 + r() * 0.7) : kind === 'bat' ? clamp(1 + n * 0.4, 0.15, 2) : clamp(1 + n * 0.55, 0.05, 2.3);
+    own[kind].set(id, v);
+  }
+  return v;
+}
+const edge = (b, p) => PLATOON * (EDGE[(b.bats || 'R') + (p.throws || 'R')] || 0);
+export const platoon = (b, p) => edge(b, p) * (splitSize(b.id) + (p.id ? splitSize(p.id, 'arm') : 1) - 1);
+// What a player is worth against each side: a hitter against right- and
+// left-handed pitchers, a pitcher against right- and left-handed hitters.
+// `bat` asks for a two-way player's hitting.
+export function sideRatings(p, bat = !isPitcher(p)) {
+  const all = bat ? (isPitcher(p) ? batOvr(p) : batOvr(p) * 0.75 + p.fld * 0.25) : armOvr(p);
+  const at = h => Math.min(99, Math.round(all + (bat ? edge(p, { throws: h }) * splitSize(p.id) : -edge({ bats: h }, p) * splitSize(p.id, 'arm'))));
+  return { R: at('R'), L: at('L') };
+}
 // The side a batter hits from against this pitcher (switch hitters turn around).
 export const batSide = (b, p) => (b.bats === 'S' ? (p.throws === 'L' ? 'R' : 'L') : b.bats || 'R');
 

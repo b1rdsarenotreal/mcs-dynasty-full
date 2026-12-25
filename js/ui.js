@@ -1,17 +1,18 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261225145614';
-import { logoFor, confLogoFor } from './logos.js?v=20261225145614';
-import { LOGO_ALIASES } from './data.js?v=20261225145614';
-import { ovr, winProbability } from './sim.js?v=20261225145614';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225145614';
-import { latestPoll, pollRankMap } from './polls.js?v=20261225145614';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225145614';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225145614';
-import { DAY_ORDER } from './schedule.js?v=20261225145614';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225145614';
-import { esc, hexCode } from './util.js?v=20261225145614';
+import { saveLeague } from './store.js?v=20261225154246';
+import { logoFor, confLogoFor } from './logos.js?v=20261225154246';
+import { LOGO_ALIASES } from './data.js?v=20261225154246';
+import { ovr, winProbability } from './sim.js?v=20261225154246';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225154246';
+import { latestPoll, pollRankMap } from './polls.js?v=20261225154246';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225154246';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225154246';
+import { isPitcher, isTwoWay, sideRatings } from './roster.js?v=20261225154246';
+import { DAY_ORDER } from './schedule.js?v=20261225154246';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225154246';
+import { esc, hexCode } from './util.js?v=20261225154246';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -133,7 +134,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261225145614';
+export { wsShort } from './util.js?v=20261225154246';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -656,3 +657,10 @@ function editGame(id, { isNew = false } = {}) {
 // Poll rankings show on regular-season and conference tournament games; NCAA
 // games show only the regional hosts' national seeds.
 const showsRank = type => type !== 'regional' && type !== 'super' && type !== 'mcws';
+
+// A player's ratings against left- and right-handers, for his page. A two-way
+// player gets both sets.
+export function sideKpis(p) {
+  const arm = isPitcher(p), one = (bat, pre) => { const x = sideRatings(p, bat); return ['L', 'R'].map(h => `<div class="kpi" title="Overall against ${h === 'L' ? 'left' : 'right'}-handed ${bat ? 'pitchers' : 'hitters'}"><div class="v">${x[h]}</div><div class="l">${pre} ${h === 'L' ? 'lefties' : 'righties'}</div></div>`).join(''); };
+  return one(!arm, 'vs.') + (isTwoWay(p) ? one(true, 'Bat vs.') : '');
+}
