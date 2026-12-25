@@ -12,16 +12,21 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261225115723';
-import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261225115723';
-import { generatePoll } from './polls.js?v=20261225115723';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261225115723';
-import { hashStr } from './util.js?v=20261225115723';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261225123500';
+import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261225123500';
+import { generatePoll } from './polls.js?v=20261225123500';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261225123500';
+import { hashStr } from './util.js?v=20261225123500';
 
 // ---------- tournament format ----------
 
-export const DEFAULT_NCAA = { regionals: 4, perRegional: 4, wsSize: 4 };
-export const fieldSize = cfg => cfg.regionals * cfg.perRegional;
+export const DEFAULT_NCAA = { regionals: 4, perRegional: 4, wsSize: 4, playIns: 0 };
+// `playIns` play-in games add that many teams: the lowest 2 x playIns seeds
+// play one game each, Thursday at the field of a regional host (the No. 1 seed
+// first), and the winners take the last spots in those regionals.
+export const fieldSize = cfg => cfg.regionals * cfg.perRegional + (cfg.playIns || 0);
+// How many play-in games a field of `n` teams has (fewer if it comes up short).
+export const playInCount = (cfg, n = fieldSize(cfg)) => Math.max(0, Math.min(cfg.playIns || 0, n - cfg.regionals * cfg.perRegional));
 export const hasSupers = cfg => cfg.regionals === cfg.wsSize * 2;
 
 export function ncaaConfig(season) {
@@ -43,6 +48,7 @@ export function ncaaProblems(cfg, teamCount) {
   if (![4, 8].includes(cfg.wsSize)) out.push("The Men's College World Series must have 4 or 8 teams.");
   if (cfg.regionals !== cfg.wsSize && cfg.regionals !== cfg.wsSize * 2) out.push(`With a ${cfg.wsSize}-team MCWS there must be ${cfg.wsSize} regionals (winners go straight to the MCWS) or ${cfg.wsSize * 2} (winners meet in super regionals).`);
   if (!(cfg.perRegional >= 2 && cfg.perRegional <= 6)) out.push('Each regional needs 2 to 6 teams.');
+  if (cfg.playIns && !(cfg.playIns > 0 && cfg.playIns <= cfg.regionals)) out.push(`There can be up to ${cfg.regionals} play-in games, one at each regional.`);
   if (fieldSize(cfg) > teamCount) out.push(`That's ${fieldSize(cfg)} qualifiers, but there are only ${teamCount} teams.`);
   return out;
 }
@@ -52,7 +58,8 @@ export function formatSummary(cfg) {
   const reg = cfg.perRegional === 2 ? 'best-of-three series' : cfg.perRegional === 4 ? '4-team double elimination' : `${cfg.perRegional}-team double elimination`;
   const sup = hasSupers(cfg) ? ` Regional champions pair off in ${cfg.regionals / 2} best-of-three super regionals.` : '';
   const ws = cfg.wsSize === 8 ? '8-team MCWS in Bracket A and Bracket B, then a best-of-three final' : '4-team MCWS, double elimination to two, then a best-of-three final';
-  return `<b>Format:</b> ${fieldSize(cfg)} qualifiers in ${cfg.regionals} regionals of ${cfg.perRegional} (${reg}).${sup} ${ws}.`;
+  const n = cfg.playIns || 0, pi = n ? ` The last ${n * 2} teams in meet in ${n === 1 ? 'a play-in game' : `${n} play-in games`} on Thursday, one game each at the ${n === cfg.regionals ? 'regional hosts\'' : n === 1 ? 'No. 1 seed\'s' : `top ${n} seeds'`} field${n > 1 ? 's' : ''}; ${n === 1 ? 'the winner joins that regional' : 'the winners join those regionals'}.` : '';
+  return `<b>Format:</b> ${fieldSize(cfg)} qualifiers in ${cfg.regionals} regionals of ${cfg.perRegional} (${reg}).${pi}${sup} ${ws}.`;
 }
 
 // Weeks after the regular season, which runs weeks 1 to `regWeeks`.
@@ -202,6 +209,21 @@ function fixRegionalDays(season, ev) {
     if (g) { g.day = want[0]; g.order = want[1]; }
   }
 }
+// A regional whose last spot goes to the winner of a play-in game: the two
+// teams are the last two in `seeds`, and lose and you're out.
+function withPlayIn(nodes, size) {
+  for (const n of nodes) {
+    // (A seed past the last spot is a bye, and must not land on a play-in team.)
+    for (const k of ['a', 'b']) if (n[k] && n[k].seed >= size - 1) n[k] = n[k].seed === size - 1 ? { w: 'PI' } : { seed: n[k].seed + 1 };
+    if (n.sec !== 'F') n.col += 1;
+  }
+  return [{ key: 'PI', code: 'Play-in', a: { seed: size - 1 }, b: { seed: size }, sec: 'W', col: 0, label: 'Play-in game', day: 'Thu', t: 0.5, depth: 0 }, ...nodes];
+}
+const playInOf = ev => ev.nodes?.find(n => n.key === 'PI') || null;
+// Both teams of a regional's play-in game, or none.
+export const playInTeams = ev => (playInOf(ev) ? ev.seeds.slice(-2) : []);
+// A team's seed inside its regional (both play-in teams play for the last one).
+export const seedInRegional = (ev, t) => { const i = ev.seeds.indexOf(t) + 1; return playInOf(ev) ? Math.min(i, ev.seeds.length - 1) : i; };
 const regionalKind = size => (size === 2 ? 'series' : size === 4 ? 'regional' : 'de');
 
 // Play-in, then double elimination: the lowest seeds play a single-
@@ -495,7 +517,7 @@ function advanceEvent(season, ev, { type, week, name }) {
         order: node.t != null ? node.t : DAY_ORDER[node.day] + (type !== 'conf' && ['Mon', 'Tue', 'Wed'].includes(node.day) ? 7 : 0) + (node.key === 'G6' ? 0.5 : 0) + (node.depth || 0) * 0.01,
         home, away, neutral: !hosted || atHostAsVisitor, ...(atHostAsVisitor ? { site: host } : {}), event: ev.id, node: node.key,
         label: `${name} · ${node.label}`,
-        ...(ev.kind === 'series' ? { series: ev.id, bestOf: 3 } : node.key[0] === 'F' && ev.kind === 'mcws' ? { series: `${ev.id}-finals`, bestOf: 3 } : {}),
+        ...(ev.kind === 'series' && node.key !== 'PI' ? { series: ev.id, bestOf: 3 } : node.key[0] === 'F' && ev.kind === 'mcws' ? { series: `${ev.id}-finals`, bestOf: 3 } : {}),
       });
       season.games.push(g);
       node.gameId = g.id;
@@ -537,7 +559,7 @@ export function runnerUp(ev) {
     const n = [...ev.nodes].reverse().find(x => (ev.final || []).includes(x.key) && x.winner && x.winner !== BYE);
     return n ? (n.winner === ev.champion ? n.loser : n.winner) || null : null;
   }
-  if (ev.kind === 'series') return ev.seeds.find(t => t !== ev.champion) || null;
+  if (ev.kind === 'series') { const g1 = nodeOf(ev, 'S1'); return [g1.winner, g1.loser].find(t => t && t !== ev.champion) || null; }
   const finalKey = ev.kind === 'mcws' ? 'F1' : ev.kind === 'regional' ? 'G6' : ev.kind === 'de' ? 'CH' : ev.nodes[ev.nodes.length - 1].key;
   const n = nodeOf(ev, finalKey);
   return n.winner === ev.champion ? n.loser : n.winner;
@@ -794,7 +816,7 @@ export function bracketology(season) {
   const field = committeeSeeds(season, chosen).map((t, i) => ({ team: t, seed: i + 1, bid: autoSet.has(t) ? 'auto' : 'at-large', conf: season.teams[t].conference }));
   const atLarge = order.filter(t => chosen.includes(t) && !autoSet.has(t));
   const out = order.filter(t => !chosen.includes(t) && !autoSet.has(t) && atLargeEligible(season, t, recs));
-  return { cfg, field, autos, fill, regionals: pods(field, cfg.regionals), lastIn: atLarge.slice(-4), firstOut: out.slice(0, 4), nextOut: out.slice(4, 8) };
+  return { cfg, field, autos, fill, regionals: pods(field, cfg), playIns: playInCount(cfg, field.length), lastIn: atLarge.slice(-4), firstOut: out.slice(0, 4), nextOut: out.slice(4, 8) };
 }
 
 // Selection: the teams that can be in. Automatic qualifiers are fixed; at-large
@@ -882,9 +904,13 @@ export function citySiteNames(season) {
 
 // Serpentine pods: with 4 regionals, regional 1 gets seeds 1, 8, 9, 16,
 // regional 2 gets 2, 7, 10, 15, and so on. Regional k is hosted by seed k+1.
-export function pods(field, regionals = 4) {
-  const n = regionals, out = Array.from({ length: n }, () => []);
-  field.forEach((f, i) => { const rnd = Math.floor(i / n); const k = rnd % 2 === 0 ? i % n : n - 1 - (i % n); out[k].push(f.team); });
+// With play-in games, the last round always goes in reverse, so the lowest
+// spots are the top seeds', and a regional with one lists both of its teams last.
+export function pods(field, cfg) {
+  const n = cfg.regionals, N = playInCount(cfg, field.length), B = field.length - N, out = Array.from({ length: n }, () => []);
+  field.slice(0, B).forEach((f, i) => { const rnd = Math.floor(i / n); const k = rnd % 2 === 0 && !(N && i >= B - n) ? i % n : n - 1 - (i % n); out[k].push(f.team); });
+  // Seed B meets seed B + 1, B - 1 meets B + 2, and so on.
+  for (let k = 0; k < N; k++) out[k].push(field[B + k].team);
   return out;
 }
 
@@ -892,10 +918,11 @@ export function lockField(season) {
   const p = season.post;
   p.cfg = { ...DEFAULT_NCAA, ...(season.settings.ncaa || {}) };
   const field = [...p.field].sort((a, b) => a.seed - b.seed);
-  p.regionals = pods(field, p.cfg.regionals).map((teams, i) => ({
-    id: `reg-${i + 1}`, kind: regionalKind(teams.length), seeds: teams, host: teams[0], nodes: regionalNodes(teams.length), champion: null,
-    name: `${siteName(season, teams[0])} Regional`, path: i,
-  }));
+  const N = playInCount(p.cfg, field.length);
+  p.regionals = pods(field, p.cfg).map((teams, i) => {
+    const size = teams.length - (i < N ? 1 : 0), nodes = regionalNodes(size);
+    return { id: `reg-${i + 1}`, kind: regionalKind(size), seeds: teams, host: teams[0], nodes: i < N ? withPlayIn(nodes, size) : nodes, champion: null, name: `${siteName(season, teams[0])} Regional`, path: i };
+  });
   uniqueSiteNames(p.regionals, 'Regional');
   season.phase = 'regionals';
 }
@@ -1076,7 +1103,7 @@ export function postseasonFinish(season, team) {
   if (wsTeams(season).includes(team)) return 'Men\'s College World Series';
   if (p.supers?.some(ev => ev.seeds.includes(team))) return 'Super Regional';
   const reg = p.regionals?.find(ev => ev.seeds.includes(team));
-  if (reg) return reg.champion === team ? 'Regional champion' : 'NCAA Regional';
+  if (reg) return reg.champion === team ? 'Regional champion' : playInOf(reg)?.loser === team ? 'NCAA play-in game' : 'NCAA Regional';
   return null;
 }
 
@@ -1094,7 +1121,7 @@ export function postseasonDetail(season, team) {
     return gs[gs.length - 1] || null;
   };
   const roundOf = x => (nodeOf(x.ev, x.g.node)?.label || '').replace(/ \(.*\)$/, '');
-  const seriesScore = ev => { const gs = gamesIn(ev); const w = gs.filter(g => winnerOf(g) === team).length; return `${w}-${gs.length - w}`; };
+  const seriesScore = ev => { const gs = gamesIn(ev).filter(g => g.node !== 'PI'); const w = gs.filter(g => winnerOf(g) === team).length; return `${w}-${gs.length - w}`; };
   const wsEvents = [...(p.mcwsBrackets || []), ...(p.mcwsFinals ? [p.mcwsFinals] : []), ...(p.mcws ? [p.mcws] : [])];
   const wsName = season.settings?.mcwsName || "Men's College World Series";
   if (finish === 'National champion') return { text: 'National champion', tab: 'mcws', ev: null };
@@ -1116,6 +1143,7 @@ export function postseasonDetail(season, team) {
   }
   const ev = p.regionals.find(e => e.seeds.includes(team));
   if (ev.champion === team) return { text: `${ev.name} champion`, tab: 'regionals', ev: ev.id };
+  if (finish === 'NCAA play-in game') return { text: `${ev.name} · lost the play-in game`, tab: 'regionals', ev: ev.id };
   if (!ev.champion) return { text: ev.name, tab: 'regionals', ev: ev.id };
   if (ev.kind === 'series') return { text: `${ev.name} · lost series ${seriesScore(ev)}`, tab: 'regionals', ev: ev.id };
   const x = lastLoss([ev]);

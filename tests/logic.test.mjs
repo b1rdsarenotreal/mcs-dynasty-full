@@ -3,7 +3,7 @@ import { confWeeksFor } from '../js/schedule.js';
 import assert from 'node:assert/strict';
 import { estimateHE, backfillHitsErrors, applyResult, afterChange, newSeason } from '../js/league.js';
 import { migrateLeague } from '../js/league.js';
-import { gameVenue, citySiteNames } from '../js/postseason.js';
+import { gameVenue, citySiteNames, runnerUp, postseasonFinish, postseasonDetail } from '../js/postseason.js';
 import { deleteConference, newLeague, currentSeason, simGames, startNextSeason, addTeam, addConference, renameTeam, beginOffseason, draftRemoveTeam, draftWarnings, coachName, weekName, hireCoach, newCoach, availableCoaches } from '../js/league.js';
 import { bracketology, selectionBoard, placeTeam, fillField, mcwsPlaces, mcwsHistory, setConfHost, shownSeed, setConfFormat, postWeeks, wsTeams, ncaaProblems, fieldSize } from '../js/postseason.js';
 import { records, rpi, confStandings, isFinal, regSeasonChamps, regSeasonChamp, quadrants } from '../js/standings.js';
@@ -491,7 +491,7 @@ function runFormat(cfg, check) {
   assert.equal(se.post.field.length, fieldSize(cfg));
   assert.equal(new Set(se.post.field.map(f => f.team)).size, fieldSize(cfg));
   assert.equal(se.post.regionals.length, cfg.regionals);
-  assert.ok(se.post.regionals.every(ev => ev.seeds.length === cfg.perRegional && ev.champion));
+  assert.ok(se.post.regionals.every((ev, i) => ev.seeds.length === cfg.perRegional + (i < (cfg.playIns || 0) ? 1 : 0) && ev.champion));
   assert.equal(wsTeams(se).length, cfg.wsSize);
   assert.equal(se.polls.final.ranks[0].team, se.post.champion);
   const W = postWeeks(se);
@@ -551,6 +551,24 @@ runFormat({ regionals: 16, perRegional: 2, wsSize: 8 }, se => {
   }
   assert.equal(se.post.mcwsBrackets.length, 2);
 });
+// Play-in games: one Thursday game at a top seed's field for the last spot in its regional
+for (const cfg of [{ regionals: 8, perRegional: 2, wsSize: 8, playIns: 4 }, { regionals: 4, perRegional: 4, wsSize: 4, playIns: 4 }, { regionals: 8, perRegional: 3, wsSize: 4, playIns: 2 }, { regionals: 4, perRegional: 5, wsSize: 4, playIns: 1 }]) runFormat(cfg, (se, W) => {
+  const B = cfg.regionals * cfg.perRegional, field = [...se.post.field].sort((a, b) => a.seed - b.seed).map(f => f.team), pi = se.games.filter(g => g.node === 'PI');
+  assert.equal(pi.length, cfg.playIns); assert.deepEqual(ncaaProblems(cfg, 46), []);
+  se.post.regionals.forEach((ev, i) => {
+    assert.equal(ev.host, field[i]);
+    const gs = se.games.filter(g => g.event === ev.id), g = gs.find(x => x.node === 'PI');
+    if (i >= cfg.playIns) { assert.ok(!g); return; }
+    assert.deepEqual([g.home, g.away].sort(), [field[B - 1 - i], field[B + i]].sort(), 'the last seeds meet');
+    assert.equal(g.day, 'Thu'); assert.equal(g.week, W.regional); assert.equal(gameVenue(se, g).host, ev.host, "at the host's field"); assert.ok(!g.series && !g.bestOf);
+    const win = g.homeR > g.awayR ? g.home : g.away, lose = win === g.home ? g.away : g.home;
+    assert.equal(gs.filter(x => x.home === lose || x.away === lose).length, 1, 'lose and you are out');
+    assert.ok(gs.some(x => x !== g && (x.home === win || x.away === win)) && gs.every(x => x === g || x.order > g.order));
+    assert.equal(postseasonFinish(se, lose), 'NCAA play-in game'); assert.match(postseasonDetail(se, lose).text, /lost the play-in game/);
+    assert.ok(ev.champion !== lose); if (ev.kind === 'series') { const n = gs.filter(x => x.series).length; assert.ok(n === 2 || n === 3); assert.ok(![lose, ev.champion].includes(runnerUp(ev))); }
+  });
+});
+assert.equal(ncaaProblems({ regionals: 4, perRegional: 4, wsSize: 4, playIns: 5 }, 46).length, 1);
 // MCWS places and history (Participants tab)
 {
   const done = Object.values(league.seasons).filter(se => se.post?.champion);

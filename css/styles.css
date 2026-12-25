@@ -1458,3 +1458,6 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
 @media (max-width: 640px) { .topbar { gap: 8px; } .brand { font-size: 17px; white-space: nowrap; } .brand-mark { display: none; } .season-picker { margin-left: auto; } }
 
 .mid-kinds { border: 0; padding: 0; margin: 0; display: grid; gap: 7px; } .mid-kinds legend { font-size: 12px; font-weight: 500; color: var(--muted); padding: 0; margin-bottom: 7px; } .mid-kinds p { margin: 0; }
+
+/* A play-in game's two teams inside a regional. */
+.pi-line { display: flex; align-items: center; gap: 8px; font: 600 11px var(--body); color: var(--muted); padding: 5px 2px 2px; } .pi-line::after { content: ''; flex: 1; border-top: 1px dashed currentColor; opacity: .5; }

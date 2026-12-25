@@ -1,24 +1,24 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261225115723';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261225115723';
-import { ovr } from './sim.js?v=20261225115723';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261225115723';
-import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261225115723';
-import { coachDevelopment } from './offseason.js?v=20261225115723';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261225115723';
-import { hotSeat, HEAT } from './hotseat.js?v=20261225115723';
-import { setRating } from './ratings.js?v=20261225115723';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261225115723';
-import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261225115723';
-import { coachStyle } from './game.js?v=20261225115723';
-import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261225115723';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261225115723';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261225115723';
-import { libraryTeams, readLibrary } from './library.js?v=20261225115723';
-import { exportLeague, clearLeague } from './store.js?v=20261225115723';
-import { clamp, fmtPct } from './util.js?v=20261225115723';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261225115723';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261225123500';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261225123500';
+import { ovr } from './sim.js?v=20261225123500';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261225123500';
+import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261225123500';
+import { coachDevelopment } from './offseason.js?v=20261225123500';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261225123500';
+import { hotSeat, HEAT } from './hotseat.js?v=20261225123500';
+import { setRating } from './ratings.js?v=20261225123500';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261225123500';
+import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261225123500';
+import { coachStyle } from './game.js?v=20261225123500';
+import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261225123500';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261225123500';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261225123500';
+import { libraryTeams, readLibrary } from './library.js?v=20261225123500';
+import { exportLeague, clearLeague } from './store.js?v=20261225123500';
+import { clamp, fmtPct } from './util.js?v=20261225123500';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261225123500';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -893,7 +893,7 @@ export function renderConferencePage(c) {
     const all = records(se);
     const bids = (se.post?.field || []).filter(f => f.conf === c);
     const finishes = bids.map(f => ({ team: f.team, finish: postseasonFinish(se, f.team) })).filter(x => x.finish);
-    const order = ['National champion', 'MCWS runner-up', "Men's College World Series", 'Super Regional', 'Regional champion', 'NCAA Regional'];
+    const order = ['National champion', 'MCWS runner-up', "Men's College World Series", 'Super Regional', 'Regional champion', 'NCAA Regional', 'NCAA play-in game'];
     finishes.sort((x, z) => order.indexOf(x.finish) - order.indexOf(z.finish));
     // Results against other conferences, and in the NCAA tournament.
     let w = 0, l = 0, nw = 0, nl = 0;
@@ -1026,7 +1026,7 @@ export function renderSettings() {
   const cur = L.seasons[L.currentYear], cs = cur.settings, shows = showcasesOf(cs);
   const saved = { ...DEFAULT_NCAA, ...(cs.ncaa || {}) };
   const nc = ui.ncaaDraft || saved;
-  const ncDirty = ['regionals', 'perRegional', 'wsSize'].some(k => nc[k] !== saved[k]);
+  const ncDirty = ['regionals', 'perRegional', 'wsSize', 'playIns'].some(k => nc[k] !== saved[k]);
   const probs = ncaaProblems(nc, Object.keys(cur.teams).length);
   const canRebuild = !s.games.some(g => g.type === 'regular' && isFinal(g));
   const missingBox = s.games.filter(g => g.final && !g.box && s.teams[g.home] && s.teams[g.away]).length;
@@ -1083,6 +1083,7 @@ export function renderSettings() {
         <label class="field">Men's College World Series <select id="n-ws">${[[4, '4 teams: double elimination to two, then a best-of-three final'], [8, '8 teams: Bracket A and Bracket B, then a best-of-three final']].map(([v, l]) => `<option value="${v}" ${nc.wsSize === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field">Regionals <select id="n-reg">${[nc.wsSize, nc.wsSize * 2].map(v => `<option value="${v}" ${nc.regionals === v ? 'selected' : ''}>${v} regionals${v === nc.wsSize ? ': champions go straight to the MCWS' : `: champions meet in ${v / 2} best-of-three super regionals`}</option>`).join('')}</select></label>
         <label class="field">Teams per regional <select id="n-per">${[[2, '2: best-of-three series'], [3, '3: double elimination'], [4, '4: double elimination (classic NCAA)'], [5, '5: double elimination'], [6, '6: double elimination']].map(([v, l]) => `<option value="${v}" ${nc.perRegional === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field">Play-in games <select id="n-pi">${Array.from({ length: nc.regionals + 1 }, (_, v) => `<option value="${v}" ${nc.playIns === v ? 'selected' : ''}>${v ? `${v}: at the ${v === 1 ? 'No. 1 seed' : `top ${v} seeds`}` : 'None'} (${fieldSize({ ...nc, playIns: v })} teams)</option>`).join('')}</select></label>
         <div class="kpis kpis-sm" style="margin:0"><div class="kpi"><div class="v">${fieldSize(nc)}</div><div class="l">Qualifiers</div></div><div class="kpi"><div class="v">${Object.keys(ctx.league.conferences).filter(c => !isIndependent(c) && Object.values(cur.teams).some(t => t.conference === c)).length}</div><div class="l">Automatic bids</div></div><div class="kpi"><div class="v">${Math.max(0, fieldSize(nc) - Object.keys(ctx.league.conferences).filter(c => !isIndependent(c) && Object.values(cur.teams).some(t => t.conference === c)).length)}</div><div class="l">At-large</div></div></div>
         <p class="small">${formatSummary(nc)}</p>
         ${probs.length ? `<div class="hint warn">${probs.map(esc).join('<br>')}</div>` : ''}
@@ -1112,12 +1113,13 @@ export function renderSettings() {
   if ($('#sc-reset')) $('#sc-reset').onclick = () => { delete cs.showcases; changed({ progress: false }); };
   $('#s-midskip').onchange = e => { cs.midweekSkipLast = e.target.checked; changed({ progress: false }); };
   const draft = () => (ui.ncaaDraft ||= { ...nc });
-  $('#n-ws').onchange = e => { const d = draft(); d.wsSize = +e.target.value; if (d.regionals !== d.wsSize && d.regionals !== d.wsSize * 2) d.regionals = d.wsSize === 8 ? 8 : 4; renderSettings(); };
-  $('#n-reg').onchange = e => { draft().regionals = +e.target.value; renderSettings(); };
+  $('#n-ws').onchange = e => { const d = draft(); d.wsSize = +e.target.value; if (d.regionals !== d.wsSize && d.regionals !== d.wsSize * 2) d.regionals = d.wsSize === 8 ? 8 : 4; d.playIns = Math.min(d.playIns, d.regionals); renderSettings(); };
+  $('#n-reg').onchange = e => { const d = draft(); d.regionals = +e.target.value; d.playIns = Math.min(d.playIns, d.regionals); renderSettings(); };
+  $('#n-pi').onchange = e => { draft().playIns = +e.target.value; renderSettings(); };
   $('#n-per').onchange = e => { draft().perRegional = +e.target.value; renderSettings(); };
   if ($('#n-cancel')) $('#n-cancel').onclick = () => { ui.ncaaDraft = null; renderSettings(); };
   $('#n-save').onclick = () => {
-    cs.ncaa = { regionals: nc.regionals, perRegional: nc.perRegional, wsSize: nc.wsSize };
+    cs.ncaa = { regionals: nc.regionals, perRegional: nc.perRegional, wsSize: nc.wsSize, playIns: nc.playIns };
     ui.ncaaDraft = null;
     if (cur.phase === 'selection') proposeField(cur); // resize the proposed field to the new format
     changed();

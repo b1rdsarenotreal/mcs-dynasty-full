@@ -239,6 +239,12 @@ whole NCAA tournament with the same color lines, measured from the page;
 clicking an event opens its bracket in a pop-up (`podPopup`), and a game opened
 from there goes back to it when closed (`ui.pod`).
 
+## Play-in games (December 2026)
+
+The owner found 16 teams too few and 24 too many. `ncaa.playIns` (0 to one per regional) adds that many teams. The game
+is a `PI` node inside the regional's own event (`withPlayIn`), Thursday at the host's field; its two teams are the last
+two in `ev.seeds`, so use `seedInRegional`, not an index. `pods(field, cfg)` gives them to the top hosts.
+
 ## Selection page (December 2026)
 
 The owner's pick: a mix of two mockups. One draggable list of teams (seeds, cut

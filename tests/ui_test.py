@@ -343,7 +343,8 @@ try:
         pg.select_option("#n-ws", "8"); pg.wait_for_timeout(150)
         pg.select_option("#n-reg", "16"); pg.wait_for_timeout(150)
         pg.select_option("#n-per", "2"); pg.wait_for_timeout(150)
-        assert "32 qualifiers" in pg.content()
+        pg.select_option("#n-pi", "4"); pg.wait_for_timeout(150)
+        assert "36 qualifiers" in pg.content() and "4 play-in games" in pg.content()
         pg.screenshot(path=f"{OUT}/14b-ncaa-editor.png", full_page=True)
         pg.click("#n-save"); pg.wait_for_timeout(300)
         # Offseason: new conference, move teams, add a team, start the season
