@@ -1196,6 +1196,11 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .wk:hover i { border-color: #fff; }
 .wk.done i { background: #fff; border-color: #fff; } .wk.done b { color: #001726; }
 .wk.active i { background: #009cde; border-color: #009cde; } .wk.active b { color: #001726; }
+/* On the Rankings page they sit on a light background. */
+.wks-poll { margin-bottom: 14px; } .wks-poll .wk { color: var(--ink); } .wks-poll .wk > span + span { margin-right: 10px; }
+.wks-poll .wk-d i { border-color: var(--muted); } .wks-poll .wk-d b { color: var(--ink); } .wks-poll .wk:hover i { border-color: #009cde; }
+.wks-poll .wk.active i { border-color: #009cde; } .wks-poll .wk.active b { color: #001726; }
+.wks-poll .wk:focus-visible { outline-color: var(--ink); }
 .wk:focus-visible, .if-stop:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 8px; }
 .sch-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .sch-acts .btn { min-height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid #4a5464; background: none; color: #fff; }

@@ -1,18 +1,18 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261224235331';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261224235331';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261224235331';
-import { ovr } from './sim.js?v=20261224235331';
-import { simGames, addGame, weekName } from './league.js?v=20261224235331';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261224235331';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261224235331';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261224235331';
-import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261224235331';
-import { fmtPct, hashStr } from './util.js?v=20261224235331';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261224235331';
-import { baseMark } from './boxscore.js?v=20261224235331';
-import { wsAwardsSection } from './views-awards.js?v=20261224235331';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261225000722';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261225000722';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261225000722';
+import { ovr } from './sim.js?v=20261225000722';
+import { simGames, addGame, weekName } from './league.js?v=20261225000722';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261225000722';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261225000722';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261225000722';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261225000722';
+import { fmtPct, hashStr } from './util.js?v=20261225000722';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261225000722';
+import { baseMark } from './boxscore.js?v=20261225000722';
+import { wsAwardsSection } from './views-awards.js?v=20261225000722';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -487,7 +487,10 @@ function renderPollTab(root) {
   const poll = s.polls[key];
   const prevKey = key === 'final' ? weeks.filter(w => w !== 'final').slice(-1)[0] : weeks.filter(w => w !== 'final' && w < key).slice(-1)[0];
   const prev = prevKey !== undefined ? pollRankMap(s.polls[prevKey]) : {};
-  const label = w => (w === 'final' ? 'Final' : w === 0 ? 'Pre' : w === postWeeks(s).conf ? 'Post-tourney' : `Wk ${w}`);
+  const label = w => (w === 'final' ? 'Final' : w === 0 ? 'Preseason' : w === postWeeks(s).conf ? 'Post-tourney' : `Wk ${w}`);
+  // The same diamonds as the Schedule page; the ones without a number are named.
+  const pwBtn = w => { const on = String(w) === String(key), num = w !== 'final' && w > 0 && w !== postWeeks(s).conf, name = num ? `Week ${w}` : label(w);
+    return `<button type="button" class="wk ${on ? 'active' : ''}" data-pw="${w}" aria-pressed="${on}" aria-label="${name} poll" title="${name} poll"><span class="wk-d"><i></i><b>${num ? w : ''}</b></span>${num ? '' : `<span>${name}</span>`}</button>`; };
   const editing = ui.editPoll && ui.editPoll.key === key;
   const rows = editing ? ui.editPoll.ranks : poll.ranks;
   // Teams ranked in the previous poll but not in this one, with that week's results.
@@ -535,7 +538,7 @@ function renderPollTab(root) {
       ${poll.others?.length ? `<div class="card"><h3>Others receiving votes</h3>${poll.others.map(o => sideTeam(o.team, 0, `<b>${o.pts}</b>`)).join('')}</div>` : ''}
     </aside></div>`;
   root.innerHTML = `
-    <div class="chips">${weeks.map(w => `<button class="chip ${String(w) === String(key) ? 'active' : ''}" data-pw="${w}">${label(w)}</button>`).join('')}</div>
+    <div class="wks wks-poll" role="group" aria-label="Poll week">${weeks.map(pwBtn).join('')}</div>
     ${editing ? `<div class="card">
       <div class="row" style="margin-bottom:10px"><h2 style="margin:0">${key === 'final' ? 'Final poll' : key === 0 ? 'Preseason poll' : key === postWeeks(s).conf ? 'Poll after conference tournaments' : `Week ${key} poll`}</h2>
         ${poll.edited ? '<span class="badge manual">Commissioner edited</span>' : ''}<span class="spacer"></span>

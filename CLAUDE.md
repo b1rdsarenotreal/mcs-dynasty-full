@@ -162,7 +162,8 @@ postseason days whose matchups aren't set yet. One day's games show at a time
 hang a tab with the conference logo that must not cover the diamond; the rank
 sits by the name, and the record line is overall (conference). Last 5 in the
 full standings is small diamonds, wins in a row joined, with the scores and
-opponents in a panel on hover (`bindPopups`, shared with the poll).
+opponents in a panel on hover (`bindPopups`, shared with the poll). The poll's week picker on
+the Rankings page is the same diamonds (`.wks-poll`).
 
 ## Neutral-site tournaments (December 2026)
 

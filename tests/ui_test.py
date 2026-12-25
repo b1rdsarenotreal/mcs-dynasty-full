@@ -138,6 +138,10 @@ try:
         pg.goto(url + "#/standings"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/04-standings.png", full_page=True)
         pg.goto(url + "#/rankings"); pg.wait_for_timeout(300)
+        assert pg.locator(".wks-poll .wk").count() >= 13 and pg.locator(".wks-poll .wk.active").count() == 1, "poll weeks are diamonds"
+        last = pg.locator(".wks-poll .wk.active").get_attribute("data-pw"); pg.click("[data-pw='3']"); assert "Week 3 poll" in pg.locator(".pb-top").inner_text(); pg.screenshot(path=f"{OUT}/05a-poll-weeks.png")
+        pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(200); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "poll weeks fit a phone"; pg.screenshot(path=f"{OUT}/05b-poll-weeks-phone.png")
+        pg.set_viewport_size({"width": 1400, "height": 900}); pg.click(f"[data-pw='{last}']"); pg.wait_for_timeout(200)
         pg.click("tr[data-voter='v2']"); pg.wait_for_timeout(200)
         assert "Priya Raman's ballot" in pg.content()
         pg.screenshot(path=f"{OUT}/05-poll.png", full_page=True)

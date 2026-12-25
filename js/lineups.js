@@ -1,9 +1,9 @@
 // Game day: who starts, who pitches and who is tired, from the season so far.
 
-import { DAY_ORDER } from './schedule.js?v=20261224235331';
-import { makeSide, pickStaff, coachStyle, playGame, gameFromLine, BAT, PIT } from './game.js?v=20261224235331';
-import { ensureRosters, pickLineup, savedLineup, batOvr, armOvr, platoon } from './roster.js?v=20261224235331';
-import { rng, hashStr, clamp } from './util.js?v=20261224235331';
+import { DAY_ORDER } from './schedule.js?v=20261225000722';
+import { makeSide, pickStaff, coachStyle, playGame, gameFromLine, BAT, PIT } from './game.js?v=20261225000722';
+import { ensureRosters, pickLineup, savedLineup, batOvr, armOvr, platoon } from './roster.js?v=20261225000722';
+import { rng, hashStr, clamp } from './util.js?v=20261225000722';
 
 const dayOf = g => g.week * 7 + (DAY_ORDER[g.day] ?? 4);
 
