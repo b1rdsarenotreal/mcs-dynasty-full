@@ -105,12 +105,12 @@ assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recru
   assert.ok(avg(sds) > 5.2 && avg(sds) < 7.8, `average spread ${avg(sds).toFixed(1)}`); }
 
 // Hometowns and international players.
-{ const { STATE_WEIGHT, COUNTRIES } = await import('../js/hotbeds.js'), { WORLD } = await import('../js/names-world.js'), { cityPoint } = await import('../js/geo.js');
-  const M = newLeague(), P = Object.values(currentSeason(M).rosters).flatMap(r => r.players); let n = 0, all = 0, jpn = 0;
+{ const { STATE_WEIGHT, COUNTRIES, canadaPoint } = await import('../js/hotbeds.js'), { WORLD } = await import('../js/names-world.js'), { cityPoint } = await import('../js/geo.js');
+  const M = newLeague(), P = Object.values(currentSeason(M).rosters).flatMap(r => r.players); let n = 0, all = 0, jpn = 0, can = 0;
   const look = l => { for (const p of l) { assert.ok(p.home, `${p.name} has a hometown`); all++; if (!p.country) { assert.ok(STATE_WEIGHT[p.home.split(', ').pop()], p.home); assert.ok(cityPoint(p.home), p.home); continue; }
-    n++; if (p.country === 'JPN') jpn++; const c = WORLD[p.country]; assert.ok(COUNTRIES[p.country]); assert.ok(c.first.some(f => p.name.startsWith(f + ' ') && c.last.includes(p.name.slice(f.length + 1))), `${p.name} is a ${p.country} name`); } };
+    n++; if (p.country === 'JPN') jpn++; if (p.country === 'CAN') { can++; assert.ok(canadaPoint(p.home), p.home); } const c = WORLD[p.country]; assert.ok(COUNTRIES[p.country]); assert.ok(c.first.some(f => p.name.startsWith(f + ' ') && c.last.includes(p.name.slice(f.length + 1))), `${p.name} is a ${p.country} name`); } };
   look(P); for (let y = 0; y < 3; y++) { simGames(currentSeason(M), () => true, { autoLock: true }); look(beginOffseason(M).pool); startNextSeason(M); }
-  assert.ok(n / all > 0.02 && n / all < 0.06, `${n} of ${all} international`); assert.ok(jpn < n * 0.12, `${jpn} from Japan`);
+  assert.ok(can / all > 0.02 && can / all < 0.042, `${can} of ${all} Canadian`); assert.ok((n - can) / all > 0.02 && (n - can) / all < 0.05, `${n - can} of ${all} from everywhere else`); assert.ok(jpn < (n - can) * 0.12, `${jpn} from Japan`);
 
   // The league's record book.
   const { leagueBook } = await import('../js/teambook.js'), { BAT } = await import('../js/game.js'), b = leagueBook(M);

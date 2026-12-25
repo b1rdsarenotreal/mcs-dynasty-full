@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261224220406';
-import { usHome, INTL_SHARE, pickCountry, countryEdge } from './hotbeds.js?v=20261224220406';
-import { cityPoint, miles } from './geo.js?v=20261224220406';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261224220406';
-import { seasonStats } from './stats.js?v=20261224220406';
-import { records } from './standings.js?v=20261224220406';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261224230822';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261224230822';
+import { cityPoint, miles } from './geo.js?v=20261224230822';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261224230822';
+import { seasonStats } from './stats.js?v=20261224230822';
+import { records } from './standings.js?v=20261224230822';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -184,7 +184,7 @@ export function planOffseason(ctx) {
   const appeal = Object.fromEntries(schools.map(s => [s, ((prestige[s] ?? 50) - 50) / 17]));
   const zCoach = Object.fromEntries(schools.map(s => [s, ((teams[s].coachId ? coachP[teams[s].coachId] ?? 45 : 32) - 50) / 17]));
   const spot = Object.fromEntries(schools.map(s => [s, cityPoint(teams[s].city)]));
-  const far = (home, s) => { const h = cityPoint(home); return h && spot[s] ? miles(h, spot[s]) : 800; };
+  const far = (home, s) => { const h = cityPoint(home) || canadaPoint(home); return h && spot[s] ? miles(h, spot[s]) : 800; };
   const wpOf = s => { const x = recs[s]; return x && x.w + x.l ? x.w / (x.w + x.l) : 0.5; };
 
   // 1. Graduation and development.
@@ -228,7 +228,7 @@ export function planOffseason(ctx) {
       for (const s of schools) {
         const taste = normal(r);
         if (!spots[s].includes(p.pos) || wary(p, s)) continue;
-        const v = appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
+        const v = appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country && p.country !== 'CAN' ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
         if (v > bv) { bv = v; best = s; }
       }
       if (!best) continue;

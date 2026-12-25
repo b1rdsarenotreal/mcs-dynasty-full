@@ -106,7 +106,8 @@ list itself, in this public repo;** only places and counts are used. Starting
 ratings in `js/data.js` were moved by `tools/start_ratings.mjs` (already
 applied, don't run it onto them again). Owner's rules: a small number of
 international players (`INTL_SHARE`), weighted by world ranking, with Japan very
-rare because its players have a strong path at home.
+rare because its players have a strong path at home. Canada is the exception: the owner asked for more Canadians, so they're
+about 3% of players (`send`, `edge`) and distance counts for them (`canadaPoint`).
 
 Distance matters more in recruiting than it used to (`far / 850`); the program
 pull (`appeal * 1.5`) was raised with it to hold the spread between teams. Over

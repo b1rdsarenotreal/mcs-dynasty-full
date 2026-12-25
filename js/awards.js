@@ -23,14 +23,14 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261224220406';
-import { playerIndex } from './roster.js?v=20261224220406';
-import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261224220406';
-import { records, isFinal, isIndependent, rating, regSeasonChamps } from './standings.js?v=20261224220406';
-import { wsTeams } from './postseason.js?v=20261224220406';
-import { fitExpected, expectedPct } from './hotseat.js?v=20261224220406';
-import { ovr } from './sim.js?v=20261224220406';
-import { hashStr, wsShort } from './util.js?v=20261224220406';
+import { BAT, PIT } from './game.js?v=20261224230822';
+import { playerIndex } from './roster.js?v=20261224230822';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261224230822';
+import { records, isFinal, isIndependent, rating, regSeasonChamps } from './standings.js?v=20261224230822';
+import { wsTeams } from './postseason.js?v=20261224230822';
+import { fitExpected, expectedPct } from './hotseat.js?v=20261224230822';
+import { ovr } from './sim.js?v=20261224230822';
+import { hashStr, wsShort } from './util.js?v=20261224230822';
 
 // Raise this when the formula changes. Finished seasons keep their winners
 // unless they were picked before version REPICK: the owner asked for every award
