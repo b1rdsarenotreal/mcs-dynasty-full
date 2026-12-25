@@ -2,10 +2,10 @@
 // category, from the box scores of every season played, for one program
 // (teamBook), a conference or the whole dynasty (leagueBook).
 
-import { seasonStats, rates, pitchRates } from './stats.js?v=20261224234622';
-import { BAT, PIT } from './game.js?v=20261224234622';
-import { isFinal } from './standings.js?v=20261224234622';
-import { playerIndex } from './roster.js?v=20261224234622';
+import { seasonStats, rates, pitchRates } from './stats.js?v=20261224235331';
+import { BAT, PIT } from './game.js?v=20261224235331';
+import { isFinal } from './standings.js?v=20261224235331';
+import { playerIndex } from './roster.js?v=20261224235331';
 
 // Season stats kept until one of the season's games changes.
 const kept = new WeakMap();

@@ -1,16 +1,16 @@
 // App shell: loading the dynasty, the top bar, and page routing.
 
-import { loadLeague, saveLeague } from './store.js?v=20261224234622';
-import { loadLogoTable } from './logos.js?v=20261224234622';
-import { newLeague, afterChange, migrateLeague } from './league.js?v=20261224234622';
-import { ctx, app, cache, persist, esc } from './ui.js?v=20261224234622';
-import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261224234622';
-import { bindSearch } from './search.js?v=20261224234622';
-import { renderRecords } from './views-records.js?v=20261224234622';
-import { renderAwards } from './views-awards.js?v=20261224234622';
-import { renderBrackets } from './views-brackets.js?v=20261224234622';
-import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261224234622';
-import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261224234622';
+import { loadLeague, saveLeague } from './store.js?v=20261224235331';
+import { loadLogoTable } from './logos.js?v=20261224235331';
+import { newLeague, afterChange, migrateLeague } from './league.js?v=20261224235331';
+import { ctx, app, cache, persist, esc } from './ui.js?v=20261224235331';
+import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261224235331';
+import { bindSearch } from './search.js?v=20261224235331';
+import { renderRecords } from './views-records.js?v=20261224235331';
+import { renderAwards } from './views-awards.js?v=20261224235331';
+import { renderBrackets } from './views-brackets.js?v=20261224235331';
+import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261224235331';
+import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261224235331';
 
 const VIEWS = { home: 'Home', schedule: 'Schedule', standings: 'Standings', rankings: 'Rankings', postseason: 'Postseason', offseason: 'Offseason', teams: 'Teams', stats: 'Stats', coaches: 'Coaches', conferences: 'Conferences', history: 'History', records: 'Records', settings: 'Settings' };
 const SUBVIEWS = { team: 'teams', conference: 'conferences', coach: 'coaches', player: 'stats', awards: 'stats', brackets: 'conferences' };

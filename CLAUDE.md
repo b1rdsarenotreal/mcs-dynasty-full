@@ -170,9 +170,9 @@ The owner's idea, after the big early events in NCAA softball. `showcasesOf`
 (defaults, or `settings.showcases` once edited), `showcaseWeek` and
 `showcaseRounds` in `js/schedule.js`. Their games have `showcase`, `tourney`,
 `neutral` and `venue` (stadium, city), no host. Event names are made up; don't use
-real events' names as defaults. Invitations go by last season's ratings (`prev`),
-not the draft's, so the offseason preview matches the real schedule. Who plays whom is random (the owner: not by
-ratings), bar conference rivals, repeats and, when it can, teams already met. Every team
+real events' names as defaults. Invitations and who plays whom are random (the owner: neither goes by
+ratings), with a lean toward inviting schools nearby. No conference
+rivals or repeats in an event, and teams already met are avoided when it can. Every team
 still plays one or two early tournaments and 42-49 games.
 
 ## Non-conference weekends

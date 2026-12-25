@@ -72,6 +72,12 @@ const counts = Object.values(per);
 const hist={}; counts.forEach(c=>hist[c]=(hist[c]||0)+1); console.log('games-per-team histogram', JSON.stringify(hist));
 console.log('games per team', Math.min(...counts), '-', Math.max(...counts), 'total', reg.length);
 assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 games per team');
+{ // Neutral-site invitations and matchups don't go by ratings.
+  const { generateSchedule } = await import('../js/schedule.js'), o = t => s.teams[t].off + s.teams[t].pit + s.teams[t].def, names = Object.keys(s.teams).sort((a, b) => o(b) - o(a)), n = {};
+  for (let i = 1; i <= 40; i++) for (const t of new Set(generateSchedule({ year: 2016, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 11).filter(g => g.showcase).flatMap(g => [`${g.tourney}|${g.home}`, `${g.tourney}|${g.away}`]))) n[t.split('|')[1]] = (n[t.split('|')[1]] || 0) + 1;
+  const third = Math.floor(names.length / 3), per = l => l.reduce((a, t) => a + (n[t] || 0), 0) / l.length / 40, top = per(names.slice(0, third)), low = per(names.slice(-third));
+  console.log(`neutral-site invitations a year: best third ${top.toFixed(2)}, weakest third ${low.toFixed(2)}`); assert.ok(Math.abs(top - low) < 0.2, 'invitations are not by ratings');
+}
 { // One schedule in twelve or so is 5+ games apart, so go by the average of many.
   const { generateSchedule } = await import('../js/schedule.js'), gaps = [];
   for (let i = 1; i <= 30; i++) { const n = {}; for (const g of generateSchedule({ year: 2016 + i % 9, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 7)) for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1; gaps.push(Math.max(...Object.values(n)) - Math.min(...Object.values(n))); }

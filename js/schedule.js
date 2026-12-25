@@ -20,9 +20,9 @@
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261224234622';
-import { cityPoint, miles } from './geo.js?v=20261224234622';
-import { rng, shuffle, hashStr } from './util.js?v=20261224234622';
+import { isIndependent } from './standings.js?v=20261224235331';
+import { cityPoint, miles } from './geo.js?v=20261224235331';
+import { rng, shuffle, hashStr } from './util.js?v=20261224235331';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -370,12 +370,11 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const second = new Set(shuffle(names, r).slice(0, Math.round(names.length / 2))); // about half play two
   const eligibleWeeks = n => Array.from({ length: TW }, (_, i) => i + 1).filter(w => !confBusy(w).has(n));
   let tNo = 1;
-  // The big neutral-site events of a week. Invitations go by last season's
-  // ratings (this season's in year one), how close a school is and some luck;
+  // The big neutral-site events of a week. Invitations are mostly
+  // luck, not ratings, with a lean toward schools nearby;
   // going to a second one is less likely, and
   // a school with no other chance at a tournament goes first. No conference sends more than about a
   // quarter of the field, unless the field can't be filled any other way.
-  const lvl = Object.fromEntries(names.map(n => { const t = prev ? prev.teams?.[n] : teams[n]; return [n, t ? (t.off + t.pit + t.def) / 3 : 62]; }));
   const shows = {}, venueAt = {};
   const showcaseWeek = (week, free) => {
     const gone = new Set();
@@ -383,7 +382,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       if (Math.min(sc.week, REG) !== week) continue;
       const at = cityPoint(sc.city), pts = {};
       const pool = free.filter(n => !gone.has(n) && tCount[n] < (week > TW ? 3 : 2));
-      for (const n of pool) { const from = cityPoint(teams[n].city); pts[n] = lvl[n] / 7 - (at && from ? miles(from, at) / 1600 : 0.6) - (shows[n] || 0) * 1.6 + (tCount[n] ? 0 : eligibleWeeks(n).some(w => w > week) ? 0.7 : 5) + r() * 2.2; }
+      for (const n of pool) { const from = cityPoint(teams[n].city); pts[n] = -(at && from ? miles(from, at) / 1600 : 0.6) - (shows[n] || 0) * 1.6 + (tCount[n] ? 0 : eligibleWeeks(n).some(w => w > week) ? 0.7 : 5) + r() * 3; }
       pool.sort((a, b) => pts[b] - pts[a]);
       let field = [], rounds = null, k = Math.max(4, Math.min(6, sc.games));
       for (let size = Math.min(24, sc.teams - (sc.teams % 2), pool.length - (pool.length % 2)); size >= 8 && !rounds; size -= 2) {
