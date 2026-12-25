@@ -39,6 +39,17 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 - `season.awardCalls` (`setAwardCall`): the commissioner's own national winners, laid over
   `season.awards` by `awardsOf`; `season.awards` itself always stays the numbers' picks.
   Losing-record pitchers aren't offered.
+- `awards.coach` (`coachCases`, `coachAwards`): Coach of the Year. `fitExpected` and `expectedPct` are shared with
+  `js/hotseat.js`. It has its own key, so adding it never re-picked players' awards. `awardCalls.coach` holds a coach id.
+- Splits: `platoon` in `js/roster.js` (used by `paProbs`, pinch hitting and `gameSetup`'s lineups) averages out to
+  zero for each kind of batter and pitcher over `MIX`; re-measure `MIX` if `hands` changes. `seasonSplits` reads
+  them from `box.plays`, nothing extra is saved.
+- Redshirts: `REDSHIRT` in `js/offseason.js` holds every limit. The owner asked for guardrails, so keep them for the
+  commissioner too. `p.rs` is the season he sat; show classes with `classOf(p)`. About 30 a year; at 55 a year
+  talent crept up.
+- `season.evenForm`: in-season rating changes even out over the league (`replayRatings`). Without it pitching rose
+  and hitting fell every year and scoring sank from 4.2 to under 3 runs. Older seasons don't have the flag.
+- `js/search.js`: site search, its own dialog (`#search`), not `modal`.
 - WAR: `addWar` in `js/stats.js` sets `war` on every bat and pit line and team
   total. The league's total is fixed at (0.5 - `REPLACEMENT`) wins per team game,
   so team WAR lines up with wins above a .294 team (correlation about 0.9).
@@ -161,6 +172,11 @@ real events' names as defaults. Invitations go by last season's ratings (`prev`)
 not the draft's, so the offseason preview matches the real schedule. Every team
 still plays one or two early tournaments and 42-49 games.
 
+## Standings page
+
+The owner wants three conferences to a row (`.st-grid`): three from 1180 px, two from 760. Tables must fit without
+scrolling sideways; L10 drops off in a narrow panel.
+
 ## Entering scores and the box score (December 2026)
 
 The owner's picks: entry is a dark ballpark scoreboard with a diamond per
@@ -212,7 +228,7 @@ changed the field, so a new index in Settings doesn't redo it.
 
 ## Next
 
-Changing a conference award winner by hand, if asked (national ones can be). Batter splits (left/right) if asked.
+Changing a conference award winner by hand, if asked (national ones can be). Injuries, Player of the Week, Hall of Fame and rivalries were suggested, not asked for yet.
 
 ## Before every commit
 

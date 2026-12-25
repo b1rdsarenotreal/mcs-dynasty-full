@@ -6,9 +6,9 @@
 // fielding moves DEF. Because it's a replay, edited or cleared results
 // always give consistent ratings.
 
-import { winProbability, OVR_WEIGHTS } from './sim.js?v=20261224153240';
-import { isFinal } from './standings.js?v=20261224153240';
-import { clamp } from './util.js?v=20261224153240';
+import { winProbability, OVR_WEIGHTS } from './sim.js?v=20261224161456';
+import { isFinal } from './standings.js?v=20261224161456';
+import { clamp } from './util.js?v=20261224161456';
 
 export const FORM_LEVELS = { none: 0, small: 0.45, normal: 0.8, big: 1.2 };
 const KEYS = ['off', 'pit', 'def'];
@@ -47,6 +47,15 @@ export function replayRatings(season) {
         KEYS.forEach((k, i) => { r[k] = clamp(r[k] + level * sur * sh[i], base[k] - MAX_DRIFT, base[k] + MAX_DRIFT); });
       }
     }
+  }
+  // Movement evens out over the league, rating by rating. `shares` calls four runs
+  // average, so when scoring ran lower every staff used to gain and every lineup
+  // to lose, players carried that into the next year, and scoring sank further.
+  // Seasons from before this keep the ratings they had.
+  const all = Object.entries(season.teams);
+  if (season.evenForm && level && all.length) for (const k of KEYS) {
+    const d = all.reduce((n, [name, t]) => n + cur[name][k] - t.base[k], 0) / all.length;
+    for (const [name] of all) cur[name][k] -= d;
   }
   for (const [name, t] of Object.entries(season.teams)) {
     for (const k of KEYS) t[k] = clamp(Math.round(cur[name][k]), 40, 99);

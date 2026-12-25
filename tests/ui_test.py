@@ -256,7 +256,7 @@ try:
         assert pg.locator(".nb-run").count() >= 16 and pg.locator(".nb-r.win").count() == 5 and pg.locator(".nb-lines .lit").count() == 4, "winners in color, with a line to the MCWS"
         pg.screenshot(path=f"{OUT}/10c-bracket.png", full_page=True)
         # The commissioner gives Player of the Year to someone else, and it survives a reload.
-        pg.goto(url + "#/awards"); pg.wait_for_selector("[data-awc]"); assert pg.locator("[data-awc]").count() == 4
+        pg.goto(url + "#/awards"); pg.wait_for_selector("[data-awc]"); assert pg.locator("[data-awc]").count() == 5
         name0 = pg.locator(".aw-name").first.inner_text(); pg.click("[data-awc=player]"); pg.wait_for_selector("dialog[open] .awp-row")
         assert name0 in pg.locator(".awp-row.on").inner_text() and pg.locator("#awp-back").count() == 0; pg.wait_for_timeout(150); pg.screenshot(path=f"{OUT}/12-pick.png")
         name1 = pg.locator(".awp-row b").nth(3).inner_text(); pg.fill("#awp-q", name1.split()[-1].lower()); pg.locator(".awp-row", has_text=name1).first.click(); pg.wait_for_timeout(700)
@@ -266,6 +266,34 @@ try:
         pg.set_viewport_size({"width": 390, "height": 850}); pg.click("[data-awc=player]"); pg.wait_for_timeout(200); pg.screenshot(path=f"{OUT}/12-pick-390.png")
         assert pg.evaluate("(d => d.scrollWidth <= d.clientWidth + 1)(document.querySelector('dialog'))") and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
         pg.click("#awp-back"); pg.wait_for_timeout(300); assert pg.locator(".aw-name").first.inner_text() == name0, "back to the original pick"
+        pg.set_viewport_size({"width": 1400, "height": 1000})
+        # Coach of the Year: on the page, changeable, and on the coach's own page.
+        assert "National Coach of the Year" in pg.inner_text(".aw-grid"); coy0 = pg.locator(".aw-grid .aw-name").nth(3).inner_text()
+        pg.click("[data-awc=coach]"); pg.wait_for_selector("dialog[open] .awp-row"); pg.screenshot(path=f"{OUT}/19-coy-pick.png"); coy1 = pg.locator(".awp-row b").nth(2).inner_text(); pg.locator(".awp-row").nth(2).click(); pg.wait_for_timeout(300)
+        assert pg.locator(".aw-grid .aw-name").nth(3).inner_text() == coy1 != coy0; pg.locator(".aw-grid .aw-card").nth(3).click(); pg.wait_for_selector(".team-hero"); assert coy1 in pg.inner_text(".team-hero") and pg.locator(".hero-trophies svg").count() >= 1; pg.screenshot(path=f"{OUT}/19-coach.png")
+        pg.goto(url + "#/awards"); pg.click("[data-awc=coach]"); pg.click("#awp-back"); pg.wait_for_timeout(200); assert pg.locator(".aw-grid .aw-name").nth(3).inner_text() == coy0
+        # Search, from anywhere: keyboard, mixed words, and each kind of result.
+        def look(q):
+            if pg.locator("#search[open]").count() == 0: pg.keyboard.press("/"); pg.wait_for_selector("#search[open]")
+            pg.fill("#sr-q", q); return pg.locator(".sr-row b").all_inner_texts()
+        assert look("okla")[0] == "Oklahoma" and look("big ten")[0] == "Big Ten"; look("oklahoma"); pg.screenshot(path=f"{OUT}/20-search.png")
+        assert coy0 in look(coy0.split()[-1].lower())
+        who = pg.evaluate("(async () => { const m = await import('./js/store.js'); const s = (await m.loadLeague()).seasons[2016]; const p = s.rosters.Texas.players[3]; return [p.name, p.id]; })()")
+        assert look(who[0].split()[-1] + " texas")[0] == who[0]; pg.keyboard.press("Enter"); pg.wait_for_selector(".team-hero"); assert pg.url.endswith("#/player/" + who[1]) and who[0] in pg.inner_text(".team-hero") and pg.locator("#search[open]").count() == 0
+        look("zzqx"); assert "Nothing found" in pg.inner_text("#sr-list"); pg.keyboard.press("Escape")
+        # Left/right splits: on his page and on Stats.
+        assert pg.locator(".split-card tbody tr").count() >= 2 and "Righty pitchers" in pg.inner_text(".split-card"); pg.locator(".split-card").screenshot(path=f"{OUT}/21-splits.png")
+        pg.goto(url + "#/stats"); pg.click("[data-stab=batting]"); pg.select_option("#st-split", "L"); pg.wait_for_timeout(150); n = pg.locator("#st-table tbody tr").count(); assert n > 20; pg.screenshot(path=f"{OUT}/21-split-stats.png")
+        pg.click("[data-stab=teampit]"); assert pg.locator("#st-table tbody tr").count() == 46; pg.click("[data-stab=pitching]"); assert pg.locator("#st-table th.sorted").inner_text().startswith("OPS") and pg.locator("#st-table tbody tr").count() > 10; pg.select_option("#st-split", ""); pg.click("[data-stab=leaders]")
+        # Standings: three conferences to a row on a laptop, and nothing cut off.
+        pg.goto(url + "#/standings"); pg.wait_for_selector(".st-grid")
+        for w, k in ((1400, 3), (1280, 3), (1000, 2), (390, 1)):
+            pg.set_viewport_size({"width": w, "height": 1000}); pg.wait_for_timeout(120)
+            assert pg.evaluate("getComputedStyle(document.querySelector('.st-grid')).gridTemplateColumns.split(' ').length") == k, f"{k} to a row at {w}"
+            assert pg.evaluate("Math.max(...[...document.querySelectorAll('.st-grid .table-wrap')].map(e => e.scrollWidth - e.clientWidth))") <= 1, f"standings fit at {w}"
+            assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), w
+            pg.screenshot(path=f"{OUT}/22-standings-{w}.png")
+        pg.set_viewport_size({"width": 390, "height": 800}); pg.click("#search-btn"); pg.fill("#sr-q", "michigan"); pg.wait_for_timeout(100); pg.screenshot(path=f"{OUT}/20-search-390.png"); pg.keyboard.press("Escape")
         pg.set_viewport_size({"width": 1400, "height": 1000})
         pg.goto(url + "#/team/" + champ); pg.wait_for_timeout(400)
         pg.screenshot(path=f"{OUT}/11-team.png", full_page=True)
@@ -360,6 +388,14 @@ try:
         # Signing Day: named recruits, class rankings, sending a recruit elsewhere
         pg.locator("[data-onext]").first.click(); pg.wait_for_selector("select[data-sign]"); pg.screenshot(path=f"{OUT}/15c-recruiting.png")
         assert "still looking" in pg.inner_text(".recruit-cols") and pg.locator(".rec-table", has_text="Class").locator("[data-cls='Omaha']").count() == 1, "the new team has a class"
+        # Redshirts, with the limit held for the commissioner too
+        pg.click(".rs-card summary"); assert pg.locator("[data-rs]").count() > 8; pg.screenshot(path=f"{OUT}/23-redshirts.png")
+        sch = pg.locator("[data-rs]").first.get_attribute("data-school"); pg.select_option("#ot-team", sch); pg.wait_for_timeout(200); ids = [x.get_attribute("data-rs") for x in pg.locator("[data-rs]").all()]
+        for i in ids[:2]: pg.select_option(f"[data-rs='{i}']", "1"); pg.wait_for_timeout(400)
+        assert pg.locator(".rs-card tr", has_text="Redshirts").count() == min(2, len(ids)) and pg.locator(".rs-card[open]").count() == 1
+        if len(ids) > 2: pg.select_option(f"[data-rs='{ids[2]}']", "1"); pg.wait_for_timeout(200); assert "the most a school can have" in pg.inner_text("#toast") and pg.input_value(f"[data-rs='{ids[2]}']") == ""
+        for i in ids[:2]: pg.select_option(f"[data-rs='{i}']", ""); pg.wait_for_timeout(300)
+        pg.select_option("#ot-team", ""); pg.wait_for_timeout(200); pg.click(".rs-card summary")
         rid = pg.locator("select[data-sign]").first.get_attribute("data-sign")
         pg.select_option(f"select[data-sign='{rid}']", "Omaha"); pg.wait_for_timeout(700)
         assert "Omaha" in pg.locator("tr", has=pg.locator(f"select[data-sign='{rid}']")).locator("td").nth(5).inner_text(), "sent a recruit to Omaha"
@@ -419,7 +455,7 @@ try:
         pg.goto(url + "#/awards"); pg.wait_for_selector("#aw-scope"); assert "National winners" in pg.content(); pg.select_option("#aw-scope", "Big Ten"); pg.wait_for_timeout(200); assert "Big Ten winners" in pg.content(); pg.goto(url + "#/awards")
         pg.select_option("#season-picker select", "2016"); pg.wait_for_selector(".aw-card"); assert pg.locator(".ws-aw .aw-team li").count() == 12 and "Most Outstanding Player" in pg.inner_text(".ws-aw") and "frontrunner" not in pg.content() and "Final" in pg.inner_text(".section-head"); pg.screenshot(path=f"{OUT}/17-awards.png", full_page=True)
         pg.goto(url + "#/conference/Big Ten"); pg.wait_for_selector(".aw-mini"); pg.click("[data-ctab='records']"); pg.wait_for_selector(".ch-year")
-        assert pg.locator(".ch-year .aw-cell svg").count() == 3 and pg.locator(".ch-cols .card").count() == 2 and pg.locator(".rec-card").count() == 33, "conference records"
+        assert pg.locator(".ch-year .aw-cell svg").count() == 4 and pg.locator(".ch-cols .card").count() == 2 and pg.locator(".rec-card").count() == 33, "conference records"
         pg.click(".ch-year summary"); pg.screenshot(path=f"{OUT}/18-conf-records.png", full_page=True); pg.click("[data-span='career']"); assert "seasons in the Big Ten" in pg.content()
         pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(150); assert pg.evaluate("document.documentElement.scrollWidth") <= 390; pg.screenshot(path=f"{OUT}/18-conf-records-phone.png", full_page=True); pg.set_viewport_size({"width": 1400, "height": 900}); pg.click("[data-ctab='overview']"); pg.select_option("#season-picker select", "2017")
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")

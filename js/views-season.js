@@ -1,18 +1,18 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261224153240';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261224153240';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261224153240';
-import { ovr } from './sim.js?v=20261224153240';
-import { simGames, addGame, weekName } from './league.js?v=20261224153240';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261224153240';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261224153240';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261224153240';
-import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261224153240';
-import { fmtPct, hashStr } from './util.js?v=20261224153240';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261224153240';
-import { baseMark } from './boxscore.js?v=20261224153240';
-import { wsAwardsSection } from './views-awards.js?v=20261224153240';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261224161456';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261224161456';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261224161456';
+import { ovr } from './sim.js?v=20261224161456';
+import { simGames, addGame, weekName } from './league.js?v=20261224161456';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261224161456';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261224161456';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261224161456';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261224161456';
+import { fmtPct, hashStr } from './util.js?v=20261224161456';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261224161456';
+import { baseMark } from './boxscore.js?v=20261224161456';
+import { wsAwardsSection } from './views-awards.js?v=20261224161456';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -355,9 +355,9 @@ export function renderStandings(arg = '') {
   const panel = c => { const I = info(c);
     return `<div class="card st-panel">${band(c, I)}${unevenNote(I)}
       <div class="table-wrap"><table>
-        <thead><tr><th></th><th>Team</th><th class="num">Conf</th><th class="num">GB</th><th class="num">Overall</th><th class="num">L10</th><th class="num">Strk</th></tr></thead>
+        <thead><tr><th></th><th>Team</th><th class="num">Conf</th><th class="num">GB</th><th class="num">Overall</th><th class="num st-l10">L10</th><th class="num">Strk</th></tr></thead>
         <tbody>${I.st.map((x, i) => `<tr class="${i === I.size - 1 && I.size < I.n ? 'cutline' : ''}"><td class="num muted">${i + 1}</td><td>${team(x.team)}</td>
-          <td class="num"><b>${x.cw}-${x.cl}</b></td><td class="num muted">${gbTxt(x)}</td><td class="num"><b>${recs[x.team].w}-${recs[x.team].l}</b></td><td class="num">${l10(x.team)}</td><td class="num">${strk(x.streak)}</td></tr>${i === I.size - 1 ? cutRow(I, 7) : ''}`).join('')}</tbody></table></div>
+          <td class="num"><b>${x.cw}-${x.cl}</b></td><td class="num muted">${gbTxt(x)}</td><td class="num"><b>${recs[x.team].w}-${recs[x.team].l}</b></td><td class="num st-l10">${l10(x.team)}</td><td class="num">${strk(x.streak)}</td></tr>${i === I.size - 1 ? cutRow(I, 7) : ''}`).join('')}</tbody></table></div>
       <div class="row st-foot"><a class="btn sm" href="#/standings/${encodeURIComponent(c)}">Full standings</a><span class="spacer"></span>${commish(c, I)}</div></div>`; };
   const soloView = c => { const I = info(c), maxGb = Math.max(1, ...I.st.map(x => x.gb || 0)), lead = I.st[0];
     return `<div class="st-solo"><div class="card st-panel st-main">${band(c, I, true)}${unevenNote(I)}

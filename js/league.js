@@ -1,19 +1,19 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261224153240';
-import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261224153240';
-import { simulate, simulateLine } from './lineups.js?v=20261224153240';
-import { ensureRosters, usedNames } from './roster.js?v=20261224153240';
-import { estimateHitsErrors } from './sim.js?v=20261224153240';
-import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261224153240';
-import { awardsOf, settleAwards } from './awards.js?v=20261224153240';
-import { seasonStats } from './stats.js?v=20261224153240';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261224153240';
-import { replayRatings, ensureBase } from './ratings.js?v=20261224153240';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261224153240';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261224153240';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261224153240';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261224161456';
+import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261224161456';
+import { simulate, simulateLine } from './lineups.js?v=20261224161456';
+import { ensureRosters, usedNames } from './roster.js?v=20261224161456';
+import { estimateHitsErrors } from './sim.js?v=20261224161456';
+import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261224161456';
+import { awardsOf, settleAwards } from './awards.js?v=20261224161456';
+import { seasonStats } from './stats.js?v=20261224161456';
+import { generatePoll, releaseDuePolls } from './polls.js?v=20261224161456';
+import { replayRatings, ensureBase } from './ratings.js?v=20261224161456';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261224161456';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261224161456';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261224161456';
 
 export const SCHEMA_VERSION = 4;
 
@@ -26,7 +26,7 @@ export function defaultSettings() {
 
 export function newSeason(year, teams, settings = defaultSettings(), prev = null, seed = undefined) {
   const season = {
-    year, teams, games: [], polls: {}, post: {}, phase: 'regular', nextId: 1,
+    year, teams, games: [], polls: {}, post: {}, phase: 'regular', nextId: 1, evenForm: true,
     settings: JSON.parse(JSON.stringify(settings)), overrides: { regChamps: {}, autoBids: {} }, carryPoll: null,
   };
   season.games = generateSchedule(season, seed, prev);
@@ -388,7 +388,7 @@ export function syncCoaches(league, teams = league.draft?.teams) {
 // Works out the whole offseason from the draft as it stands (see
 // js/offseason.js) and puts the resulting ratings on the draft's teams.
 // The commissioner's calls are in draft.calls = { portal: { playerId: school
-// or '' to stay }, sign: { recruitId: school } }.
+// or '' to stay }, sign: { recruitId: school }, redshirt: { playerId: true | false } }.
 const plans = new WeakMap(); // draft -> its latest plan
 export const offseasonPlan = league => (league.draft && plans.get(league.draft)) || syncOffseason(league);
 const seasonFacts = new WeakMap(); // finished season -> what doesn't change during the offseason
@@ -406,7 +406,7 @@ export function syncOffseason(league) {
   const res = coachResumes(league), coachP = Object.fromEntries(Object.keys(league.coaches || {}).map(id => [id, prestigeOf(league, res, id)]));
   const names = usedNames(Object.values(league.seasons)); for (const p of d.pool) names.add(p.name);
   const size = last.settings?.development ?? 'normal';
-  const plan = planOffseason({ year: d.year, last, teams: d.teams, prestige: Object.fromEntries(Object.values(d.teams).map(t => [t.school, t.dev?.prestige ?? 50])), coachP, size, frozen: size === 'none', pool: d.pool, names, overrides: d.calls, ...seasonFacts.get(last) });
+  const plan = planOffseason({ year: d.year, last, teams: d.teams, prestige: Object.fromEntries(Object.values(d.teams).map(t => [t.school, t.dev?.prestige ?? 50])), coachP, size, frozen: size === 'none', redshirts: last.settings?.redshirts, pool: d.pool, names, overrides: d.calls, ...seasonFacts.get(last) });
   for (const t of Object.values(d.teams)) {
     // The ratings a new school was given shape the players it starts with.
     if (!t.dev) t.given ||= { off: t.off, pit: t.pit, def: t.def };
@@ -423,7 +423,7 @@ function makeDraft(league) {
   ensureRosters(prev);
   const teams = JSON.parse(JSON.stringify(prev.teams));
   for (const t of Object.values(teams)) { delete t.units; t.dev = { prev: { off: t.off, pit: t.pit, def: t.def }, coach0: t.coachId || null }; }
-  league.draft = { year, teams, removed: {}, moves: [], step: 1, calls: { portal: {}, sign: {} }, pool: null };
+  league.draft = { year, teams, removed: {}, moves: [], step: 1, calls: { portal: {}, sign: {}, redshirt: {} }, pool: null };
   scoutClass(league);
   return league.draft;
 }
@@ -447,7 +447,7 @@ function upgradeDraft(league) {
     if (old) t.dev = { prev: { off: old.off, pit: old.pit, def: old.def }, coach0: old.coachId || null };
   }
   delete d.recruit; delete d.plan;
-  d.calls = { portal: {}, sign: {} };
+  d.calls = { portal: {}, sign: {}, redshirt: {} };
   ensureRosters(currentSeason(league));
   scoutClass(league);
 }

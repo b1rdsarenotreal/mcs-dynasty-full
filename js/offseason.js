@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261224153240';
-import { usHome, INTL_SHARE, pickCountry, countryEdge } from './hotbeds.js?v=20261224153240';
-import { cityPoint, miles } from './geo.js?v=20261224153240';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261224153240';
-import { seasonStats } from './stats.js?v=20261224153240';
-import { records } from './standings.js?v=20261224153240';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261224161456';
+import { usHome, INTL_SHARE, pickCountry, countryEdge } from './hotbeds.js?v=20261224161456';
+import { cityPoint, miles } from './geo.js?v=20261224161456';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261224161456';
+import { seasonStats } from './stats.js?v=20261224161456';
+import { records } from './standings.js?v=20261224161456';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -49,6 +49,30 @@ export function nationalClass({ year, counts, level, now, names }) {
 }
 export const classCounts = holes => Object.fromEntries(Object.entries(holes).map(([k, n]) => [k, Math.ceil(n * 1.1) + 2]));
 
+// ---------- redshirts ----------
+// A young player who hardly got in all season can keep that year of
+// eligibility: he comes back in the same class. The guardrails:
+//   - only freshmen and sophomores, once in a career
+//   - no more than REDSHIRT.team from one school a year
+//   - he can't have played more than REDSHIRT's limits
+//   - he develops at about half speed that year, toward the same potential
+//   - he stays at his school that offseason instead of entering the portal
+// The coach asks it of players with room to grow. The commissioner can choose
+// for him, inside the same limits, or turn redshirts off in Settings.
+export const REDSHIRT = { team: 2, classes: 2, games: 10, pa: 15, armGames: 5, bf: 25, room: 5, grow: 0.5, odds: 0.35 };
+export function canRedshirt(p, st) {
+  const b = st.bat[p.id], a = st.pit[p.id], arm = isPitcher(p);
+  if (p.cls > REDSHIRT.classes || p.rs) return false;
+  return Math.max(b?.g || 0, a?.g || 0) <= (arm ? REDSHIRT.armGames : REDSHIRT.games) && (b?.pa || 0) <= REDSHIRT.pa && (a?.bf || 0) <= REDSHIRT.bf;
+}
+// One school's redshirts: { pool: everyone who could, picked: those who do }.
+function redshirts(players, st, year, calls) {
+  const pool = players.filter(p => canRedshirt(p, st)), room = p => potential(p) - overall(p);
+  const asked = pool.filter(p => calls[p.id] === true).slice(0, REDSHIRT.team);
+  const more = pool.filter(p => calls[p.id] === undefined && room(p) >= REDSHIRT.room && rng(hashStr(`rs|${year}|${p.id}`))() < REDSHIRT.odds).sort((a, b) => potential(b) - potential(a) || (a.id < b.id ? -1 : 1));
+  return { pool: pool.map(p => p.id), picked: [...asked, ...more].slice(0, REDSHIRT.team).map(p => p.id) };
+}
+
 // ---------- development ----------
 
 // What a player should grow into by his senior year. Recruits have one;
@@ -83,7 +107,7 @@ const NOISE = { small: 0.6, normal: 1, big: 1.6 };
 // One offseason for one player. He heads toward his potential; his coach, how
 // his season went and plain luck push him past it or short of it. Most change
 // a few points. About one in twelve takes a real jump or a real step back.
-export function developPlayer(p0, { year, form, coach = 0, perf = 0, size = 'normal' }) {
+export function developPlayer(p0, { year, form, coach = 0, perf = 0, size = 'normal', redshirt = false }) {
   const p = { ...p0, alt: [...(p0.alt || [])] }, r = rng(hashStr(`dev|${year}|${p.id}`)), L = NOISE[size] ?? 1;
   delete p.from;
   // What the team gained or lost through its results stays with its players.
@@ -94,9 +118,9 @@ export function developPlayer(p0, { year, form, coach = 0, perf = 0, size = 'nor
   // and playing for a team that did better than expected helps a little.
   const was = overall(p), pot = potential(p0) + (was - overall(p0)) * 0.5, left = 4 - p0.cls;
   const mine = isPitcher(p) ? form.pit : form.off * 0.75 + form.def * 0.25, results = clamp(mine * 0.38, -2.4, 2.4);
-  const plan = clamp(((pot - was) / left) * (p0.cls === 1 ? 1.15 : 1), -1, 5);
+  const plan = clamp(((pot - was) / left) * (p0.cls === 1 ? 1.15 : 1), -1, 5) * (redshirt ? REDSHIRT.grow : 1);
   const x = r(), jump = x < 0.045 ? 2.5 + r() * 4 : x > 0.96 ? -(2 + r() * 3.5) : 0;
-  let d = plan + coach + perf + results + (normal(r) * 2 + jump) * L;
+  let d = plan + coach + perf + results + (normal(r) * 2 + jump) * L * (redshirt ? 0.7 : 1);
   d = clamp(d, -7, 9);
   if (was + d > 88) d -= (was + d - 88) * 0.4; // it's hard to improve near the top
   const main = isPitcher(p) ? ARM_KEYS : BAT_KEYS;
@@ -105,7 +129,7 @@ export function developPlayer(p0, { year, form, coach = 0, perf = 0, size = 'nor
   p.fld = cl(p.fld + d * 0.45 + normal(r) * 1.2);
   if (p.spd !== undefined) p.spd = cl(p.spd + normal(r) * 0.9);
   if (p.sta !== undefined) p.sta = cl(p.sta + 1 + normal(r) * 1.5);
-  p.cls = p0.cls + 1;
+  if (redshirt) p.rs = year - 1; else p.cls = p0.cls + 1;
   p.pot = cl(pot + (d - plan - results) * 0.45);
   return p;
 }
@@ -147,7 +171,8 @@ export function newSchoolRoster(year, t, names) {
 
 // ctx: { year, last, teams, prestige {school}, coachP {coachId}, size,
 //        frozen (ratings stay the same between seasons), pool, names,
-//        overrides: { portal: {playerId: school|''}, sign: {recruitId: school} } }
+//        redshirts (false = off),
+//        overrides: { portal: {playerId: school|''}, sign: {recruitId: school}, redshirt: {playerId: true|false} } }
 export function planOffseason(ctx) {
   const { year, last, teams, prestige = {}, coachP = {}, size = 'normal', pool = [], overrides = {} } = ctx;
   // A call that sends someone to a school that has since left no longer counts.
@@ -163,14 +188,16 @@ export function planOffseason(ctx) {
   const wpOf = s => { const x = recs[s]; return x && x.w + x.l ? x.w / (x.w + x.l) : 0.5; };
 
   // 1. Graduation and development.
-  const homeless = [];
+  const homeless = [], rs = {};
   for (const [school, ros] of Object.entries(last.rosters || {})) {
     const lt = last.teams[school], t = teams[school];
     if (!lt) continue;
     const base = lt.base || lt, form = Object.fromEntries(RATING_KEYS.map(k => [k, lt[k] - ros.base[k]]));
     const grads = ros.players.filter(p => p.cls >= 4), coach = t?.dev?.coach ?? 0;
+    const sit = new Set();
+    if (t?.dev && ctx.redshirts !== false) { rs[school] = redshirts(ros.players, st, year, overrides.redshirt || {}); rs[school].picked.forEach(id => sit.add(id)); }
     const back = ros.players.filter(p => p.cls < 4).map(p => {
-      const old = overall(current(p, ros, lt)), q = developPlayer(p, { year, form, coach, perf: ach[p.id] || 0, size });
+      const old = overall(current(p, ros, lt)), q = developPlayer(p, { year, form, coach, perf: ach[p.id] || 0, size, redshirt: sit.has(p.id) });
       changes[p.id] = { from: old, to: overall(q) };
       return q;
     });
@@ -221,6 +248,7 @@ export function planOffseason(ctx) {
     for (const p of R[s]) {
       if (signed.has(p.id)) continue;
       const forced = forceP[p.id];
+      if (p.rs === year - 1 && forced === undefined) continue; // he redshirted to stay
       const u = rng(hashStr(`portal|${year}|${p.id}`))(), b = st.bat[p.id], a = st.pit[p.id], ovr = overall(p);
       const plays = !T || (isPitcher(p) ? (a?.outs || 0) > T.pit.outs * 0.17 : (b?.gs || 0) > T.g * 0.45);
       const why = [[0.03, 'fresh start']];
@@ -310,7 +338,7 @@ export function planOffseason(ctx) {
     const n = note[s];
     if (!n.isNew) n.parts = { seniors: OVR(n.stay) - OVR(n.start), development: OVR(n.dev) - OVR(n.stay), freshmen: OVR(n.signed) - OVR(n.dev) + OVR(lv) - OVR(n.portal), portal: OVR(n.portal) - OVR(n.signed) };
   }
-  return { rosters, levels, entries, signees, classes, changes, note, unsigned: pool.filter(p => !signed.has(p.id)).length, late: Object.values(signees).flat().filter(x => x.late && x.p.stars > 1).length };
+  return { rosters, levels, redshirts: rs, entries, signees, classes, changes, note, unsigned: pool.filter(p => !signed.has(p.id)).length, late: Object.values(signees).flat().filter(x => x.late && x.p.stars > 1).length };
 }
 
 // Class rankings, as of Signing Day: the sum of what each signee is worth, so a star counts far

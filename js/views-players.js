@@ -1,19 +1,19 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261224153240';
-import { CLASS, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261224153240';
-import { seasonStats, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261224153240';
-import { movesCard } from './views-offseason.js?v=20261224153240';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261224153240';
-import { BAT, PIT } from './game.js?v=20261224153240';
-import { playerHref, baseMark } from './boxscore.js?v=20261224153240';
-import { isFinal, winnerOf } from './standings.js?v=20261224153240';
-import { styleOf, formOf } from './lineups.js?v=20261224153240';
-import { weekName, coachName } from './league.js?v=20261224153240';
-import { clamp, fmtPct } from './util.js?v=20261224153240';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg } from './ui.js?v=20261224161456';
+import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam } from './roster.js?v=20261224161456';
+import { seasonStats, seasonSplits, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261224161456';
+import { movesCard } from './views-offseason.js?v=20261224161456';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261224161456';
+import { BAT, PIT } from './game.js?v=20261224161456';
+import { playerHref, baseMark } from './boxscore.js?v=20261224161456';
+import { isFinal, winnerOf } from './standings.js?v=20261224161456';
+import { styleOf, formOf } from './lineups.js?v=20261224161456';
+import { weekName, coachName } from './league.js?v=20261224161456';
+import { clamp, fmtPct } from './util.js?v=20261224161456';
 
-const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
+const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
 const RLABEL = { con: 'CON', pow: 'POW', eye: 'EYE', spd: 'SPD', fld: 'FLD', stf: 'STF', ctl: 'CTL', mov: 'MOV', sta: 'STA' };
 const RTITLE = { con: 'Contact', pow: 'Power', eye: 'Plate discipline', spd: 'Speed', fld: 'Fielding', stf: 'Stuff (strikeouts)', ctl: 'Control (walks)', mov: 'Movement (hits and home runs)', sta: 'Stamina' };
@@ -23,14 +23,21 @@ const WAR = ['war', 'WAR', f1, 'Wins above replacement: how many more games the 
 // [key, label, format, title]
 const BATC = [['g', 'G', n0, 'Games'], ['pa', 'PA', n0, 'Plate appearances'], ['ab', 'AB', n0, 'At-bats'], ['avg', 'AVG', f3, 'Batting average'], ['r', 'R', n0, 'Runs'], ['h', 'H', n0, 'Hits'], ['d', '2B', n0, 'Doubles'], ['t', '3B', n0, 'Triples'], ['hr', 'HR', n0, 'Home runs'], ['rbi', 'RBI', n0, 'Runs batted in'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['sb', 'SB', n0, 'Stolen bases'], ['sh', 'SH', n0, 'Sacrifice bunts'], ['obp', 'OBP', f3, 'On-base percentage'], ['slg', 'SLG', f3, 'Slugging percentage'], ['ops', 'OPS', f3, 'On-base plus slugging'], WAR, ['e', 'E', n0, 'Errors']];
 const PITC = [['w', 'W', n0, 'Wins'], ['l', 'L', n0, 'Losses'], ['sv', 'SV', n0, 'Saves'], ['era', 'ERA', f2, 'Earned runs per seven innings'], ['g', 'G', n0, 'Games'], ['gs', 'GS', n0, 'Starts'], ['cg', 'CG', n0, 'Complete games'], ['sho', 'SHO', n0, 'Shutouts'], ['outs', 'IP', ipText, 'Innings'], ['h', 'H', n0, 'Hits allowed'], ['er', 'ER', n0, 'Earned runs'], ['bb', 'BB', n0, 'Walks'], ['k', 'K', n0, 'Strikeouts'], ['hr', 'HR', n0, 'Home runs allowed'], ['whip', 'WHIP', f2, 'Walks and hits per inning'], ['k7', 'K/7', f2, 'Strikeouts per seven innings'], ['baa', 'BAA', f3, 'Opponents batting average'], WAR];
+// Left/right splits: the same columns for both, since a pitcher's are what the
+// batters he faced did against him.
+const SPLC = ['pa', 'ab', 'avg', 'h', 'd', 't', 'hr', 'rbi', 'bb', 'k', 'obp', 'slg', 'ops'].map(k => BATC.find(c => c[0] === k)), HAND = { L: 'left', R: 'right' };
+const splits = () => (cache._splits ||= seasonSplits(S()));
+// Playing time to lead a split: right-handed pitching is about four plate
+// appearances in five, and batters are a little more even.
+const splitMin = (bat, hand) => (bat ? (hand === 'L' ? 0.4 : 1.5) : hand === 'L' ? 0.9 : 1.2);
 const LOW = new Set(['era', 'whip', 'baa', 'bb7']);
 
 const head = (st, cols) => cols.map(([k, l, , t]) => `<th class="num sortable ${st.k === k ? 'sorted' : ''}" data-sk="${k}" title="${esc(t)}" tabindex="0">${l}${st.k === k ? (st.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
 const cells = (st, cols, x) => cols.map(([k, , f]) => `<td class="num${st.k === k ? ' on' : ''}">${f(x[k])}</td>`).join('');
 const sorted = (list, st) => [...list].sort((a, b) => (a[st.k] - b[st.k]) * st.dir || (b.pa || b.outs || 0) - (a.pa || a.outs || 0));
-function bindHead(root, st, redraw) {
+function bindHead(root, st, redraw, low = LOW) {
   if (!root) return;
-  $$('[data-sk]', root).forEach(th => { const go = () => { const k = th.dataset.sk; if (st.k === k) st.dir *= -1; else { st.k = k; st.dir = LOW.has(k) ? 1 : -1; } redraw(); }; th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+  $$('[data-sk]', root).forEach(th => { const go = () => { const k = th.dataset.sk; if (st.k === k) st.dir *= -1; else { st.k = k; st.dir = low.has(k) ? 1 : -1; } redraw(); }; th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter') go(); }; });
 }
 const posLabel = p => (isTwoWay(p) ? 'P/DP' : p.pos);
 const pname = (p, cls = '') => `<a class="pl-link ${cls}" href="${playerHref(p.id)}">${esc(p.name)}</a>`;
@@ -54,23 +61,35 @@ export function renderStats() {
   const inConf = school => !ui.conf || s.teams[school]?.conference === ui.conf;
   const okCls = id => !ui.cls || ix.get(id)?.p.cls === +ui.cls;
   const bats = Object.values(st.bat).filter(b => b.pa && ix.has(b.id) && inConf(b.school) && okCls(b.id)), arms = Object.values(st.pit).filter(p => p.bf && ix.has(p.id) && inConf(p.school) && okCls(p.id));
+  const B0 = ui.tab === 'batting' || ui.tab === 'teambat';
   const top = `<div class="section-head"><h1>${s.year} Stats</h1><span class="muted">${st.games} games with box scores</span></div>
     ${statTabs(ui.tab)}
     <div class="row" style="margin-bottom:14px"><label class="field">Conference <select id="st-conf"><option value="">All</option>${confs.map(c => `<option ${ui.conf === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       ${ui.tab.startsWith('team') ? '' : `<label class="field">Class <select id="st-cls"><option value="">All</option>${[1, 2, 3, 4].map(c => `<option value="${c}" ${+ui.cls === c ? 'selected' : ''}>${CLASS[c]}</option>`).join('')}</select></label>`}
+      ${ui.tab === 'leaders' ? '' : `<label class="field">Splits <select id="st-split"><option value="">All plate appearances</option>${['L', 'R'].map(h => `<option value="${h}" ${ui.split === h ? 'selected' : ''}>Against ${HAND[h]}-handed ${B0 ? 'pitchers' : 'batters'}</option>`).join('')}</select></label>`}
       ${ui.tab === 'batting' || ui.tab === 'pitching' ? `<label class="check" style="align-self:flex-end"><input type="checkbox" id="st-all" ${ui.all ? 'checked' : ''}> Include players without enough playing time</label>` : ''}</div>`;
-  const who = id => { const { p, school } = ix.get(id); return `<td>${pname(p)} <span class="muted small">${CLASS[p.cls]} · ${posLabel(p)}</span></td><td>${team(school, { rank: false, size: 16, abbrAlt: true })}</td>`; };
+  const who = id => { const { p, school } = ix.get(id); return `<td>${pname(p)} <span class="muted small">${classOf(p)} · ${posLabel(p)}</span></td><td>${team(school, { rank: false, size: 16, abbrAlt: true })}</td>`; };
   let body;
   if (!st.games) body = '<div class="empty">Player stats fill in as games are played.</div>';
   else if (ui.tab === 'leaders') {
     const qb = bats.filter(b => qualifiedBat(st, b)), qp = arms.filter(p => qualifiedPit(st, p));
-    const board = (title, list, k, f, dir = -1) => { const l = sorted(list.filter(x => dir > 0 || x[k] > 0), { k, dir }).slice(0, 5); return `<div class="card rec-card"><h3>${title}</h3>${l.length ? `<ol class="rec-list">${l.map(x => { const { p, school } = ix.get(x.id); return `<li class="has-logo"><span class="rec-logos"><a href="${teamHref(school)}" title="${esc(school)}">${logoImg(teamInfo(school) || { school }, 26)}</a></span><span class="rec-who">${pname(p)}<span class="small muted"> ${esc(teamInfo(school)?.abbr || school)} · ${CLASS[p.cls]} ${posLabel(p)}</span></span><b>${f(x[k])}</b></li>`; }).join('')}</ol>` : '<p class="small muted">No one qualifies yet.</p>'}</div>`; };
+    const board = (title, list, k, f, dir = -1) => { const l = sorted(list.filter(x => dir > 0 || x[k] > 0), { k, dir }).slice(0, 5); return `<div class="card rec-card"><h3>${title}</h3>${l.length ? `<ol class="rec-list">${l.map(x => { const { p, school } = ix.get(x.id); return `<li class="has-logo"><span class="rec-logos"><a href="${teamHref(school)}" title="${esc(school)}">${logoImg(teamInfo(school) || { school }, 26)}</a></span><span class="rec-who">${pname(p)}<span class="small muted"> ${esc(teamInfo(school)?.abbr || school)} · ${classOf(p)} ${posLabel(p)}</span></span><b>${f(x[k])}</b></li>`; }).join('')}</ol>` : '<p class="small muted">No one qualifies yet.</p>'}</div>`; };
     // Two-way players get credit for both sides.
     const both = {}; for (const x of [...bats, ...arms]) (both[x.id] ||= { id: x.id, war: 0 }).war += x.war;
     body = `<h2>Wins above replacement</h2><div class="rec-grid">${board('WAR, all players', Object.values(both), 'war', f1)}${board('WAR, hitting', bats, 'war', f1)}${board('WAR, pitching', arms, 'war', f1)}</div>
       <h2 style="margin-top:22px">Batting</h2><div class="rec-grid">${board('Batting average', qb, 'avg', f3)}${board('Home runs', bats, 'hr', n0)}${board('Runs batted in', bats, 'rbi', n0)}${board('Hits', bats, 'h', n0)}${board('Runs', bats, 'r', n0)}${board('Stolen bases', bats, 'sb', n0)}${board('On-base percentage', qb, 'obp', f3)}${board('Slugging', qb, 'slg', f3)}</div>
       <h2 style="margin-top:22px">Pitching</h2><div class="rec-grid">${board('ERA', qp, 'era', f2, 1)}${board('Wins', arms, 'w', n0)}${board('Strikeouts', arms, 'k', n0)}${board('Shutouts', arms, 'sho', n0)}${board('Saves', arms, 'sv', n0)}${board('Innings', arms, 'outs', ipText)}${board('WHIP', qp, 'whip', f2, 1)}${board('Opponents average', qp, 'baa', f3, 1)}</div>
       <p class="small muted">Averages need two plate appearances per team game; ERA, WHIP and opponents average need two thirds of an inning per team game. ERA is per seven innings. WAR (wins above replacement) is how many more games a team wins with a player than with a bench-level one, from his hitting or pitching, his position and glove, who he played and how much he played.</p>`;
+  } else if (ui.split) {
+    // One side of the splits, for players or teams.
+    const o = B0 ? ui.sBat : ui.sPit, byTeam = ui.tab.startsWith('team'), src = splits()[B0 ? 'bat' : 'pit'];
+    let rows = Object.entries(src).filter(([id, x]) => x[ui.split] && ix.has(id)).map(([id, x]) => ({ ...x[ui.split], id, school: ix.get(id).school })).filter(x => inConf(x.school) && (byTeam || okCls(x.id)));
+    if (byTeam) { const g = {}; for (const x of rows) (g[x.school] ||= []).push(x); rows = Object.entries(g).map(([school, l]) => ({ ...totalLine('bat', l), school })); }
+    else if (!ui.all) rows = rows.filter(x => x.pa >= splitMin(B0, ui.split) * (st.teams[x.school]?.g || 0));
+    const l = sorted(rows, o);
+    body = `<div class="card"><div class="table-wrap"><table class="stat-table" id="st-table"><thead><tr><th class="num">#</th>${byTeam ? '<th>Team</th>' : '<th>Player</th><th>Team</th>'}${head(o, SPLC)}</tr></thead><tbody>${l.slice(0, byTeam ? 999 : ui.show).map((x, i) => `<tr><td class="num muted">${i + 1}</td>${byTeam ? `<td>${team(x.school, { rank: false, size: 18 })}</td>` : who(x.id)}${cells(o, SPLC, x)}</tr>`).join('')}${byTeam && l.length ? `<tr class="tot"><td></td><td>Total</td>${cells({}, SPLC, totalLine('bat', l))}</tr>` : ''}</tbody></table></div>
+      ${l.length ? '' : '<p class="muted">No one qualifies yet.</p>'}${!byTeam && l.length > ui.show ? `<button class="btn" id="st-more">Show more (${l.length - ui.show} left)</button>` : ''}
+      <p class="small muted">${B0 ? 'What hitters did' : `What ${HAND[ui.split]}-handed batters did`} against ${B0 ? `${HAND[ui.split]}-handed pitchers` : 'each pitcher'}. ${B0 ? '' : 'Lower is better for the pitcher, strikeouts aside. '}Switch hitters bat from the side opposite the pitcher.</p></div>`;
   } else if (ui.tab === 'batting' || ui.tab === 'pitching') {
     const B = ui.tab === 'batting', cs = B ? BATC : PITC, o = B ? ui.bat : ui.pit, list = sorted((B ? bats : arms).filter(x => ui.all || (B ? qualifiedBat(st, x) : qualifiedPit(st, x))), o);
     body = `<div class="card"><div class="table-wrap"><table class="stat-table" id="st-table"><thead><tr><th class="num">#</th><th>Player</th><th>Team</th>${head(o, cs)}</tr></thead><tbody>${list.slice(0, ui.show).map((x, i) => `<tr><td class="num muted">${i + 1}</td>${who(x.id)}${cells(o, cs, x)}</tr>`).join('')}</tbody></table></div>
@@ -84,8 +103,10 @@ export function renderStats() {
   $$('[data-stab]').forEach(a => (a.onclick = e => { e.preventDefault(); ui.tab = a.dataset.stab; ui.show = 50; renderStats(); }));
   $('#st-conf').onchange = e => { ui.conf = e.target.value; renderStats(); };
   if ($('#st-cls')) $('#st-cls').onchange = e => { ui.cls = e.target.value; renderStats(); };
+  if ($('#st-split')) $('#st-split').onchange = e => { ui.split = e.target.value; ui.show = 50; renderStats(); };
   if ($('#st-all')) $('#st-all').onchange = e => { ui.all = e.target.checked; renderStats(); };
   if ($('#st-more')) $('#st-more').onclick = () => { ui.show += 100; renderStats(); };
+  if (ui.split && ui.tab !== 'leaders') return bindHead($('#st-table'), B0 ? ui.sBat : ui.sPit, renderStats, B0 ? new Set() : new Set(SPLC.map(c => c[0]).filter(k => k !== 'k' && k !== 'pa' && k !== 'ab')));
   bindHead($('#st-table'), { batting: ui.bat, pitching: ui.pit, teambat: ui.teamBat, teampit: ui.teamPit }[ui.tab], renderStats);
 }
 
@@ -109,9 +130,9 @@ export function rosterTab(name) {
   const hand = p => `${p.bats}/${p.throws}`;
   const prev = p => { const l = previousSchools(ctx.league, s.year, p.id); return `<td class="ros-prev">${l.map(x => `<a href="${teamHref(x)}">${logoImg(teamInfo(x), 16)}<span>${esc(x)}</span></a>`).join('') || '<span class="muted">–</span>'}</td>`; };
   const ratings = `<div class="card"><h2>Hitters</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th title="Schools he transferred from">Prev. school</th><th class="num">OVR</th>${['con', 'pow', 'eye', 'spd', 'fld'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>
-      ${hit.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${CLASS[p.cls]}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
+      ${hit.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${classOf(p)}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
     <div class="card" style="margin-top:16px"><h2>Pitchers</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th title="Schools he transferred from">Prev. school</th><th class="num">OVR</th>${['stf', 'ctl', 'mov', 'sta'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}<th class="num" title="Two-way players only">Bat</th></tr></thead><tbody>
-      ${arm.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${CLASS[p.cls]}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
+      ${arm.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${classOf(p)}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
   const lineup = `<div class="card"><h2>Lineup</h2><p class="small muted" style="margin-top:0">${set ? 'You set this lineup, so it starts every game.' : 'The coach picks the lineup, and this is the one he would use now. A player who is hitting well can win a job, and one who is struggling can lose it. Regulars also get a day off now and then, more often midweek.'}${t.coachId ? ` <b>${esc(coachName(ctx.league, t.coachId))}</b>: ${styleText(styleOf(s, name))}.` : ''}</p>${set ? '' : jobs(ros, lu)}
     <div class="lu" id="lu">${lu.map((x, i) => `<div class="lu-row"><span class="lu-n">${i + 1}</span><select data-lp="${i}" aria-label="Batter ${i + 1}">${[...bats].sort((a, b) => batOvr(b) - batOvr(a)).map(p => `<option value="${p.id}" ${p.id === x.id ? 'selected' : ''}>${esc(p.name)} (${posLabel(p)}, ${Math.round(batOvr(p))})</option>`).join('')}</select><select data-lpos="${i}" aria-label="Position ${i + 1}">${[...FIELD, 'DP'].map(q => `<option ${q === x.pos ? 'selected' : ''}>${q}</option>`).join('')}</select></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="lu-save">Save lineup</button>${set ? '<button class="btn" id="lu-auto">Let the coach pick</button>' : ''}</div></div>`;
@@ -150,21 +171,30 @@ export function renderPlayer(id) {
   const has = years.filter(y => playerIndex(L.seasons[y]).has(id));
   if (!has.length) { app.innerHTML = '<div class="empty">That player isn\'t in this dynasty. <a href="#/stats">Player stats</a></div>'; return; }
   const y = has.includes(L.viewYear) ? L.viewYear : has[has.length - 1], s = L.seasons[y], { p: raw, school, ros } = playerIndex(s).get(id), t = s.teams[school] || teamInfo(school), p = current(raw, ros, s.teams[school]);
-  const per = has.map(yr => { const se = L.seasons[yr], st = se === S() ? stats() : seasonStats(se), e = playerIndex(se).get(id); return { yr, school: e.school, cls: e.p.cls, bat: st.bat[id], pit: st.pit[id] }; });
+  const per = has.map(yr => { const se = L.seasons[yr], st = se === S() ? stats() : seasonStats(se), e = playerIndex(se).get(id); return { yr, school: e.school, cls: classOf(e.p), bat: st.bat[id], pit: st.pit[id] }; });
   const wars = per.filter(x => x.bat?.pa || x.pit?.bf).map(x => ({ yr: x.yr, n: (x.bat?.war || 0) + (x.pit?.war || 0) }));
   const keys = [...(p.con !== undefined ? [...BAT_KEYS, 'spd'] : []), 'fld', ...(p.stf !== undefined ? [...ARM_KEYS, 'sta'] : [])];
-  const table = (kind, cols) => { const l = per.filter(x => (kind === 'bat' ? x.bat?.pa : x.pit?.bf)); return l.length ? `<div class="card" style="margin-top:16px"><h2>${kind === 'bat' ? 'Batting' : 'Pitching'}</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th>${cols.map(([, l2, , ti]) => `<th class="num" title="${esc(ti)}">${l2}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr><td>${x.yr}</td><td>${team(x.school, { rank: false, size: 16 })}</td><td>${CLASS[x.cls]}</td>${cells({}, cols, x[kind])}</tr>`).join('')}<tr class="tot"><td>Total</td><td>${l.length} season${l.length === 1 ? '' : 's'}</td><td></td>${cells({}, cols, totalLine(kind, l.map(x => x[kind])))}</tr></tbody></table></div></div>` : ''; };
+  const table = (kind, cols) => { const l = per.filter(x => (kind === 'bat' ? x.bat?.pa : x.pit?.bf)); return l.length ? `<div class="card" style="margin-top:16px"><h2>${kind === 'bat' ? 'Batting' : 'Pitching'}</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th>${cols.map(([, l2, , ti]) => `<th class="num" title="${esc(ti)}">${l2}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr><td>${x.yr}</td><td>${team(x.school, { rank: false, size: 16 })}</td><td>${x.cls}</td>${cells({}, cols, x[kind])}</tr>`).join('')}<tr class="tot"><td>Total</td><td>${l.length} season${l.length === 1 ? '' : 's'}</td><td></td>${cells({}, cols, totalLine(kind, l.map(x => x[kind])))}</tr></tbody></table></div></div>` : ''; };
+  // Splits for this season, and for his career once he has more than one.
+  const splitCard = () => {
+    const by = has.map(yr => [yr, L.seasons[yr] === S() && cache._splits ? cache._splits : seasonSplits(L.seasons[yr], id)]);
+    const block = (kind, title, side) => { const get = (h, ys) => { const l = by.filter(([yr]) => ys.includes(yr)).map(([, x]) => x[kind][id]?.[h]).filter(Boolean); return l.length ? totalLine('bat', l) : null; };
+      const played = by.filter(([, x]) => x[kind][id]).length, rows = (lab, ys) => ['L', 'R'].map(h => { const x = get(h, ys); return `<tr><td>${lab}</td><td>${side(h)}</td>${x ? cells({}, SPLC, x) : `<td colspan="${SPLC.length}" class="muted">None</td>`}</tr>`; }).join('');
+      return played ? `<h3>${title}</h3><div class="table-wrap"><table class="stat-table"><thead><tr><th></th><th>Against</th>${SPLC.map(([, l, , ti]) => `<th class="num" title="${esc(ti)}">${l}</th>`).join('')}</tr></thead><tbody>${rows(y, [y])}${played > 1 ? rows('Career', has) : ''}</tbody></table></div>` : ''; };
+    const b = block('bat', 'Hitting', h => (h === 'L' ? 'Lefty pitchers' : 'Righty pitchers')), a = block('pit', 'Pitching', h => (h === 'L' ? 'Lefty batters' : 'Righty batters'));
+    return b || a ? `<div class="card split-card" style="margin-top:16px"><h2>Left/right splits</h2>${b}${a}${p.bats === 'S' && b ? '<p class="small muted">A switch hitter bats from the side opposite the pitcher.</p>' : ''}</div>` : '';
+  };
   const log = s.games.filter(g => isFinal(g) && g.box && (g.home === school || g.away === school)).map(g => [g, gameLine(g, id)]).filter(([, x]) => x).sort(([a], [b]) => b.week - a.week || b.order - a.order || b.id - a.id);
   const batText = b => (b ? `${b[BAT.H]}-${b[BAT.AB]}${[['HR', BAT.HR], ['3B', BAT.T], ['2B', BAT.D], ['RBI', BAT.RBI], ['R', BAT.R], ['BB', BAT.BB], ['K', BAT.K], ['SB', BAT.SB]].filter(([, i]) => b[i]).map(([l, i]) => `, ${b[i] > 1 ? `${b[i]} ` : ''}${l}`).join('')}` : '');
   const pitText = (x, dec) => (x ? `${dec ? `<b>${dec}</b> · ` : ''}${ipText(x[PIT.OUTS])} IP, ${x[PIT.H]} H, ${x[PIT.ER]} ER, ${x[PIT.BB]} BB, ${x[PIT.K]} K` : '');
   app.innerHTML = `<div class="team-hero" style="--tc:${esc(t.color)};--ta:${esc(t.altColor)};color:${esc(readableOn(t.color, null))}"><div class="team-hero-logo">${logoImg(t, 64)}</div>
       <div style="flex:1;min-width:200px"><div class="team-hero-name"><span class="team-hero-rank">#${p.num}</span> ${esc(p.name)}</div>
-      <div class="team-hero-sub">${posLabel(p)}${p.alt?.length ? ` (also ${p.alt.join(', ')})` : ''} · ${CLASS[p.cls]} · Bats ${p.bats}, throws ${p.throws} · <a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}${p.from ? ` · Transfer from ${esc(p.from)}` : ''}</div>${p.home || p.stars ? `<div class="team-hero-sub">${p.home ? esc(p.home) : ''}${p.stars > 1 ? `${p.home ? ' · ' : ''}${'★'.repeat(p.stars)} recruit${p.nat ? `, No. ${p.nat} in his class` : ''}` : p.stars === 1 ? ' · Walk-on' : ''}</div>` : ''}${heroAwards(id, has)}</div>
+      <div class="team-hero-sub">${posLabel(p)}${p.alt?.length ? ` (also ${p.alt.join(', ')})` : ''} · ${classOf(p)} · Bats ${p.bats}, throws ${p.throws} · <a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}${p.from ? ` · Transfer from ${esc(p.from)}` : ''}${p.rs ? ` · Redshirted in ${p.rs}` : ''}</div>${p.home || p.stars ? `<div class="team-hero-sub">${p.home ? esc(p.home) : ''}${p.stars > 1 ? `${p.home ? ' · ' : ''}${'★'.repeat(p.stars)} recruit${p.nat ? `, No. ${p.nat} in his class` : ''}` : p.stars === 1 ? ' · Walk-on' : ''}</div>` : ''}${heroAwards(id, has)}</div>
       <a class="btn" href="${teamHref(school)}" id="pl-team">Team roster</a></div>
     <div class="kpis kpis-sm"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${wars.length ? `<div class="kpi" title="${esc(WAR[3])}. Hitting and pitching together."><div class="v">${f1(wars.find(x => x.yr === y)?.n)}</div><div class="l">${y} WAR</div></div>${wars.length > 1 ? `<div class="kpi"><div class="v">${f1(wars.reduce((n, x) => n + x.n, 0))}</div><div class="l">Career WAR</div></div>` : ''}` : ''}${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${RTITLE[k].replace(/ \(.*/, '')}</div></div>`).join('')}</div>
     ${playerAwardsCard(id, has)}
-    ${table('bat', BATC)}${table('pit', PITC)}
-    ${has.length > 1 ? `<div class="card" style="margin-top:16px"><h2>Development</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th><th class="num">OVR</th>${keys.map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>${has.map((yr, i) => { const e = playerIndex(L.seasons[yr]).get(id), q = current(e.p, e.ros, L.seasons[yr].teams[e.school]); const pr = i ? (x => overall(current(x.p, x.ros, L.seasons[has[i - 1]].teams[x.school])))(playerIndex(L.seasons[has[i - 1]]).get(id)) : null, dl = pr === null ? 0 : overall(q) - pr; return `<tr><td>${yr}</td><td>${team(e.school, { rank: false, size: 16 })}</td><td>${CLASS[e.p.cls]}</td><td class="num"><b>${overall(q)}</b>${dl ? ` <span class="${dl > 0 ? 'good' : 'bad'} small">${dl > 0 ? '+' : ''}${dl}</span>` : ''}</td>${keys.map(k => `<td class="num">${q[k] ?? ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>` : ''}
+    ${table('bat', BATC)}${table('pit', PITC)}${splitCard()}
+    ${has.length > 1 ? `<div class="card" style="margin-top:16px"><h2>Development</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th><th class="num">OVR</th>${keys.map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>${has.map((yr, i) => { const e = playerIndex(L.seasons[yr]).get(id), q = current(e.p, e.ros, L.seasons[yr].teams[e.school]); const pr = i ? (x => overall(current(x.p, x.ros, L.seasons[has[i - 1]].teams[x.school])))(playerIndex(L.seasons[has[i - 1]]).get(id)) : null, dl = pr === null ? 0 : overall(q) - pr; return `<tr><td>${yr}</td><td>${team(e.school, { rank: false, size: 16 })}</td><td>${classOf(e.p)}</td><td class="num"><b>${overall(q)}</b>${dl ? ` <span class="${dl > 0 ? 'good' : 'bad'} small">${dl > 0 ? '+' : ''}${dl}</span>` : ''}</td>${keys.map(k => `<td class="num">${q[k] ?? ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>` : ''}
     ${per.some(x => x.bat?.pa || x.pit?.bf) ? '' : '<div class="card"><p class="muted" style="margin:0">Hasn\'t played in a game yet.</p></div>'}
     ${log.length ? `<div class="card" style="margin-top:16px"><h2>${y} game log</h2><div class="table-wrap"><table class="stat-table glog"><thead><tr><th>Game</th><th>Opponent</th><th>Result</th>${log.some(([, x]) => x.bat) ? '<th>Batting</th>' : ''}${log.some(([, x]) => x.pit) ? '<th>Pitching</th>' : ''}</tr></thead><tbody>${log.map(([g, x]) => { const opp = g.home === school ? g.away : g.home, my = g.home === school ? g.homeR : g.awayR, th = g.home === school ? g.awayR : g.homeR, w = winnerOf(g) === school; return `<tr data-g="${g.id}" tabindex="0"><td class="muted small">${esc(weekName(g.week, s))} ${esc(g.day)}</td><td><span class="muted small">${g.neutral ? 'vs' : g.home === school ? 'vs' : 'at'}</span> ${esc(opp)}</td><td><b class="${w ? 'good' : 'bad'}">${w ? 'W' : 'L'}</b> ${my}–${th}</td>${log.some(([, z]) => z.bat) ? `<td>${batText(x.bat)}</td>` : ''}${log.some(([, z]) => z.pit) ? `<td>${pitText(x.pit, x.dec)}</td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>` : ''}
     ${s.teams[school] ? `<div class="card" style="margin-top:16px"><h2>Commissioner edits</h2><div class="row"><label class="field" style="flex:1;min-width:180px">Name <input type="text" id="pl-name" value="${esc(p.name)}"></label><label class="field" style="width:80px">No. <input type="number" id="pl-num" min="0" max="99" value="${p.num}"></label>

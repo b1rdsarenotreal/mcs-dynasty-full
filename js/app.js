@@ -1,15 +1,16 @@
 // App shell: loading the dynasty, the top bar, and page routing.
 
-import { loadLeague, saveLeague } from './store.js?v=20261224153240';
-import { loadLogoTable } from './logos.js?v=20261224153240';
-import { newLeague, afterChange, migrateLeague } from './league.js?v=20261224153240';
-import { ctx, app, cache, persist, esc } from './ui.js?v=20261224153240';
-import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261224153240';
-import { renderRecords } from './views-records.js?v=20261224153240';
-import { renderAwards } from './views-awards.js?v=20261224153240';
-import { renderBrackets } from './views-brackets.js?v=20261224153240';
-import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261224153240';
-import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261224153240';
+import { loadLeague, saveLeague } from './store.js?v=20261224161456';
+import { loadLogoTable } from './logos.js?v=20261224161456';
+import { newLeague, afterChange, migrateLeague } from './league.js?v=20261224161456';
+import { ctx, app, cache, persist, esc } from './ui.js?v=20261224161456';
+import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261224161456';
+import { bindSearch } from './search.js?v=20261224161456';
+import { renderRecords } from './views-records.js?v=20261224161456';
+import { renderAwards } from './views-awards.js?v=20261224161456';
+import { renderBrackets } from './views-brackets.js?v=20261224161456';
+import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261224161456';
+import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261224161456';
 
 const VIEWS = { home: 'Home', schedule: 'Schedule', standings: 'Standings', rankings: 'Rankings', postseason: 'Postseason', offseason: 'Offseason', teams: 'Teams', stats: 'Stats', coaches: 'Coaches', conferences: 'Conferences', history: 'History', records: 'Records', settings: 'Settings' };
 const SUBVIEWS = { team: 'teams', conference: 'conferences', coach: 'coaches', player: 'stats', awards: 'stats', brackets: 'conferences' };
@@ -58,7 +59,7 @@ window.addEventListener('hashchange', () => {
   if (returning) here = at; else { here++; history.replaceState({ page: here }, ''); }
   markPage();
   const v = currentView(), y = returning ? spots[here] || 0 : null;
-  document.getElementById('modal').close?.();
+  document.getElementById('modal').close?.(); document.getElementById('search')?.close();
   render();
   if (y !== null) window.scrollTo(0, y); else if (v !== lastView) window.scrollTo(0, 0);
   lastView = v;
@@ -68,7 +69,7 @@ async function boot() {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (history.state?.page === undefined) history.replaceState({ page: 0 }, '');
   here = history.state.page; lastView = currentView(); markPage();
-  ctx.render = render;
+  ctx.render = render; bindSearch();
   let league = await loadLeague();
   if (!league || !league.seasons) {
     league = newLeague();

@@ -212,6 +212,30 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
     assert.equal(JSON.stringify(s.awards), raw, 'what the numbers said is untouched');
     s.phase = 'mcws'; assert.throws(() => setAwardCall(s, 'player', a.nat.teams[1][3].id), /champion/); s.phase = 'complete';
   }
+  // Splits add up to the season line, on both sides, for everybody.
+  {
+    const { seasonSplits } = await import('../js/stats.js'), { platoon, batSide } = await import('../js/roster.js'), x = seasonSplits(s), KS = ['ab', 'h', 'd', 't', 'hr', 'rbi', 'bb', 'k', 'hbp', 'sf', 'sh'];
+    let n = 0; const add = (l, k) => (l?.L?.[k] || 0) + (l?.R?.[k] || 0);
+    for (const b of Object.values(st.bat)) if (b.pa) { n++; for (const k of KS) assert.equal(add(x.bat[b.id], k), b[k], `${b.id} ${k}: ${add(x.bat[b.id], k)} not ${b[k]}`); }
+    for (const p of Object.values(st.pit)) { for (const k of ['h', 'bb', 'k', 'hr', 'hbp']) assert.equal(add(x.pit[p.id], k), p[k], `${p.id} allowed ${k}`); assert.equal(add(x.pit[p.id], 'pa'), p.bf); }
+    assert.ok(n > 500); const id = Object.keys(x.bat)[5]; assert.deepEqual(seasonSplits(s, id).bat[id], x.bat[id], 'one player at a time gives the same');
+    // The other hand helps, the same hand hurts, and it evens out over a normal mix.
+    const P = h => ({ throws: h }), all = Object.values(s.rosters).flatMap(r => r.players), arms = all.filter(p => p.stf !== undefined), bats = all.filter(p => p.con !== undefined);
+    for (const b of bats) if (b.bats !== 'S') assert.ok(platoon(b, P(b.bats === 'L' ? 'R' : 'L')) > platoon(b, P(b.bats))); else assert.equal(batSide(b, P('L')), 'R');
+    const lefty = arms.filter(p => p.throws === 'L').length / arms.length; for (const h of ['L', 'R']) { const l = bats.filter(b => b.bats === h), v = l.reduce((t, b) => t + platoon(b, P('L')) * lefty + platoon(b, P('R')) * (1 - lefty), 0) / l.length; assert.ok(Math.abs(v) < 0.5, `${h} hitters gain ${v}`); }
+  }
+  // Coach of the Year.
+  {
+    const { coachWon, awardChoices, setAwardCall, numbersPick, awardsOf: of } = await import('../js/awards.js'), c = of(s).coach, coachOf = t => s.teams[t].coachId;
+    assert.ok(c.nat && coachOf(c.nat.school) === c.nat.id && c.nat.w > c.nat.l); for (const [k, w] of Object.entries(c.conf)) if (w) assert.ok(s.teams[w.school].conference === k && w.w > w.l && coachWon(s, w.id).some(x => x.conf === k));
+    const l = awardChoices(s, 'coach'); assert.equal(l[0].id, c.nat.id); assert.ok(l.length > 5 && l.every(x => x.w > x.l));
+    setAwardCall(s, 'coach', l[4].id); assert.equal(of(s).coach.nat.id, l[4].id); assert.ok(coachWon(s, l[4].id).some(x => x.big) && !coachWon(s, c.nat.id).some(x => x.big)); assert.equal(numbersPick(s, 'coach').id, c.nat.id);
+    setAwardCall(s, 'coach', null); assert.equal(s.awardCalls, undefined); assert.equal(of(s).coach.nat.id, c.nat.id);
+    // Seasons finished before this award existed gain it, and their players' awards don't move.
+    const z = structuredClone(s), was = JSON.stringify([z.awards.nat, z.awards.conf, z.awards.ws]); delete z.awards.coach; assert.deepEqual(of(z).coach, c); assert.equal(JSON.stringify([z.awards.nat, z.awards.conf, z.awards.ws]), was);
+    // A finished season keeps its winner whoever coaches the school now.
+    z.teams[c.nat.school].coachId = 'someone'; assert.equal(of(z).coach.nat.id, c.nat.id);
+  }
   // Same line against better opponents is worth more.
   const by = [...all].filter(x => x.okPit).sort((x, y) => x.sched - y.sched); assert.ok(by[0].sched < 0 && by[by.length - 1].sched > 0, 'who you play counts');
   assert.ok(playerAwards(s, a.nat.player.id).some(x => x.text === 'National Player of the Year' && x.big));
@@ -228,7 +252,7 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
 
 const s2 = startNextSeason(L), i1 = playerIndex(s), i2 = playerIndex(s2);
 let stayed = 0;
-for (const [id, { p }] of i1) { const n = i2.get(id)?.p; if (p.cls === 4) assert.ok(!n, 'seniors leave'); else if (n) { stayed++; assert.equal(n.cls, p.cls + 1); assert.equal(n.name, p.name); } }
+for (const [id, { p }] of i1) { const n = i2.get(id)?.p; if (p.cls === 4) assert.ok(!n, 'seniors leave'); else if (n) { stayed++; assert.equal(n.cls, p.cls + (n.rs && n.rs !== p.rs ? 0 : 1)); assert.equal(n.name, p.name); } }
 assert.ok(stayed > 700, `${stayed} players came back`);
 for (const [school, ros] of Object.entries(s2.rosters)) { assert.ok(ros.players.length >= 25 && ros.players.length <= 28, `${school}: ${ros.players.length} players`); assert.equal(new Set(ros.players.map(p => p.num)).size, ros.players.length, `${school} numbers`); }
 

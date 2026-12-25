@@ -10,8 +10,8 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261224153240';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current } from './roster.js?v=20261224153240';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261224161456';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261224161456';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 const BASE = { k: 0.19, bb: 0.073, hbp: 0.016, hr: 0.0203, tri: 0.0055, dbl: 0.043, sgl: 0.149, err: 0.03 };
@@ -64,8 +64,8 @@ function paProbs(bs, b, fs, p, home, vol, tiredBf) {
   const off = bs.team.off, pit = fs.team.pit, def = fs.team.def;
   const t = (off - pit) / TALENT / vol, d = (def - 70) / TALENT / vol;
   // How far this batter and pitcher are from their team ratings, in tens.
-  const v = 1 / Math.sqrt(vol);
-  const con = ((b.con ?? off) - off) / 10 * v, pow = ((b.pow ?? off) - off) / 10 * v, eye = ((b.eye ?? off) - off) / 10 * v, spd = ((b.spd ?? 65) - 68) / 10;
+  const v = 1 / Math.sqrt(vol), side = platoon(b, p);
+  const con = ((b.con ?? off) - off + side) / 10 * v, pow = ((b.pow ?? off) - off + side) / 10 * v, eye = ((b.eye ?? off) - off + side) / 10 * v, spd = ((b.spd ?? 65) - 68) / 10;
   const wear = (fs.tired[p.id] || 0) * 0.5 + tiredBf;
   const stf = (p.stf - pit - wear) / 10 * v, ctl = (p.ctl - pit - wear) / 10 * v, mov = (p.mov - pit - wear) / 10 * v;
   const hitDef = Math.exp(-0.07 * d) * (home ? 1.02 : 1);
@@ -209,8 +209,10 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
       if (usable && cur.bat < bs.mid) {
         const p = (inn <= 3 ? 0.03 : inn === 4 ? 0.05 : inn === 5 ? 0.14 : inn === 6 ? 0.17 : 0.19) * (lead() < 0 ? 1.35 : lead() === 0 ? 0.95 : 0.6) * bs.style.ph;
         if (r() < p) {
-          const c = [...b.bench].sort((x, y) => bs.P.get(y).bat - bs.P.get(x).bat).slice(0, 3), id = c[Math.floor(r() * r() * c.length)];
-          if (bs.P.get(id).bat > cur.bat - 9) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'ph'; log.push(['ph', b.i, id]); }
+          // He looks for a bat from the other side of the plate.
+          const arm = fs.P.get(f.pit), worth = q => q.bat + platoon(q, arm);
+          const c = [...b.bench].sort((x, y) => worth(bs.P.get(y)) - worth(bs.P.get(x))).slice(0, 3), id = c[Math.floor(r() * r() * c.length)];
+          if (worth(bs.P.get(id)) > worth(cur) - 9) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'ph'; log.push(['ph', b.i, id]); }
         }
       }
     }

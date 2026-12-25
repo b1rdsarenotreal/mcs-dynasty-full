@@ -117,6 +117,20 @@ assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recru
   assert.equal(b.seasons, 3); for (const k of ['game', 'season', 'career']) for (const s of ['bat', 'pit']) for (const [c, rows] of b[k][s]) assert.ok(rows.length <= 10 && (rows.length === 10 || k === 'career' || c[0] === 't'), `${k} ${c[1]} ${rows.length}`);
   const seasons = Object.values(M.seasons), hits = seasons.flatMap(s => s.games).filter(g => g.box).flatMap(g => [...g.box.home.bat, ...g.box.away.bat].map(x => x[BAT.H]));
   assert.equal(b.game.bat.find(x => x[0][0] === 'h')[1][0].v, Math.max(...hits), 'most hits in a game');
+  // Redshirts: same class a year later, inside the limits, once in a career.
+  { const { canRedshirt, REDSHIRT } = await import('../js/offseason.js'), { seasonStats } = await import('../js/stats.js'), { offseasonPlan } = await import('../js/league.js'), yy = Object.keys(M.seasons).map(Number); let total = 0, again = 0;
+    for (const y of yy.slice(1)) { const now = playerIndex(M.seasons[y]), was = M.seasons[y - 1], st = seasonStats(was), old = playerIndex(was), team = {};
+      for (const [id, e] of now) { const o = old.get(id); if (!o) { assert.ok(!e.p.rs); continue; }
+        if (e.p.rs === y - 1) { total++; assert.ok(canRedshirt(o.p, st)); assert.equal(e.p.cls, o.p.cls); assert.equal(e.school, o.school, 'he stays'); team[e.school] = (team[e.school] || 0) + 1; } else { assert.equal(e.p.cls, o.p.cls + 1); if (o.p.rs) { again++; assert.equal(e.p.rs, o.p.rs, 'kept for his career'); } } }
+      assert.ok(Object.values(team).every(n => n <= REDSHIRT.team)); }
+    assert.ok(total / (yy.length - 1) > 12 && total / (yy.length - 1) < 48, `${total} redshirts in ${yy.length - 1} offseasons`); assert.ok(again > 5);
+    // The commissioner's say, and the switch.
+    const Z = structuredClone(M); simGames(currentSeason(Z), () => true, { autoLock: true }); beginOffseason(Z); let p = offseasonPlan(Z); const [school, x] = Object.entries(p.redshirts).find(([, v]) => v.picked.length && v.pool.length > v.picked.length + 1), others = x.pool.filter(id => !x.picked.includes(id));
+    Z.draft.calls.redshirt = { [x.picked[0]]: false, [others[0]]: true }; p = syncOffseason(Z); assert.ok(!p.redshirts[school].picked.includes(x.picked[0]) && p.redshirts[school].picked.includes(others[0])); assert.equal(p.rosters[school].players.find(q => q.id === others[0]).rs, Z.currentYear);
+    Z.draft.calls.redshirt = Object.fromEntries(x.pool.map(id => [id, true])); p = syncOffseason(Z); assert.equal(p.redshirts[school].picked.length, REDSHIRT.team, 'never more than the limit');
+    currentSeason(Z).settings.redshirts = false; p = syncOffseason(Z); assert.ok(Object.values(p.rosters).every(r => r.players.every(q => q.rs !== Z.currentYear))); }
+  // Ratings move because one team did better than another, never the whole league at once.
+  for (const se of Object.values(M.seasons)) for (const k of ['off', 'pit', 'def']) { const T = Object.values(se.teams), d = T.reduce((n, t) => n + t[k] - t.base[k], 0) / T.length; assert.ok(Math.abs(d) < 0.35, `${se.year} ${k} moved ${d.toFixed(2)}`); }
   // Previous schools: this year's transfers, and earlier ones who are still around.
   const { previousSchools } = await import('../js/roster.js'), y1 = M.currentYear, ys = Object.keys(M.seasons).map(Number); let fresh = 0, older = 0;
   for (const [school, ros] of Object.entries(M.seasons[y1].rosters)) for (const p of ros.players) {

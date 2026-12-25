@@ -1,8 +1,8 @@
 // Player and team statistics, added up from every game's box score.
 
-import { BAT, PIT } from './game.js?v=20261224153240';
-import { playerIndex } from './roster.js?v=20261224153240';
-import { isFinal } from './standings.js?v=20261224153240';
+import { BAT, PIT } from './game.js?v=20261224161456';
+import { playerIndex, batSide } from './roster.js?v=20261224161456';
+import { isFinal } from './standings.js?v=20261224161456';
 
 const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, sh: 0, e: 0, war: 0 });
 const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0, np: 0, wp: 0, war: 0 });
@@ -72,6 +72,37 @@ export function seasonStats(season, filter = null) {
   const st = { bat, pit, teams, games };
   addWar(season, st, filter);
   return st;
+}
+
+// ---------- left/right splits ----------
+// Read from the plays of every game, so they go back as far as the box scores
+// do. { bat: { id: { L, R } }, pit: { id: { L, R } } }: a hitter's lines against
+// left- and right-handed pitchers, and what left- and right-handed batters did
+// against a pitcher. `only` is one player, to skip the games he wasn't in.
+const PA_KIND = new Set(['k', 'go', 'fo', 'po', 'lo', 'fc', 'dp', 'sf', 'sh', 'bb', 'ibb', 'hbp', 'sgl', 'dbl', 'tri', 'hr', 'err']);
+const HIT_KEY = { sgl: null, dbl: 'd', tri: 't', hr: 'hr' };
+export function seasonSplits(season, only = null, filter = null) {
+  const ix = playerIndex(season), bat = {}, pit = {};
+  const line = (o, id, hand) => ((o[id] ||= {})[hand] ||= Object.assign(newBat(), { id }));
+  for (const g of season.games) {
+    const B = g.box; if (!B || !isFinal(g) || (filter && !filter(g)) || (only && !B.ids.includes(only))) continue;
+    const who = B.ids.map(id => ix.get(id)?.p || null);
+    for (const half of B.plays) for (const [kind, i, j, , scored] of half) {
+      if (!PA_KIND.has(kind)) continue;
+      const b = who[i], p = who[j]; if (!b || !p || (only && b.id !== only && p.id !== only)) continue;
+      const lines = [];
+      if (!only || b.id === only) lines.push(line(bat, b.id, p.throws === 'L' ? 'L' : 'R'));
+      if (!only || p.id === only) lines.push(line(pit, p.id, batSide(b, p)));
+      for (const x of lines) {
+        if (kind === 'bb' || kind === 'ibb') x.bb++; else if (kind === 'hbp' || kind === 'sf' || kind === 'sh') x[kind]++; else x.ab++;
+        if (kind === 'k') x.k++;
+        if (kind in HIT_KEY) { x.h++; if (HIT_KEY[kind]) x[HIT_KEY[kind]]++; }
+        if (kind !== 'err' && kind !== 'dp') x.rbi += scored.length;
+      }
+    }
+  }
+  for (const o of [bat, pit]) for (const x of Object.values(o)) for (const l of Object.values(x)) rates(l);
+  return { bat, pit };
 }
 
 // ---------- WAR ----------

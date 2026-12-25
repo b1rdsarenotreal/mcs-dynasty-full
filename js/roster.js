@@ -10,13 +10,15 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261224153240';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261224153240';
-import { worldName, worldHome } from './names-world.js?v=20261224153240';
-import { cityPoint, miles } from './geo.js?v=20261224153240';
-import { playerName } from './names.js?v=20261224153240';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261224161456';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261224161456';
+import { worldName, worldHome } from './names-world.js?v=20261224161456';
+import { cityPoint, miles } from './geo.js?v=20261224161456';
+import { playerName } from './names.js?v=20261224161456';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
+// His class, with R- once he has redshirted.
+export const classOf = p => `${p.rs ? 'R-' : ''}${CLASS[p.cls]}`;
 export const FIELD = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 export const ROSTER_SIZE = 25, HITTERS = 17, PITCHERS = 8;
 export const BAT_KEYS = ['con', 'pow', 'eye'], ARM_KEYS = ['stf', 'ctl', 'mov'];
@@ -39,6 +41,24 @@ export function current(p, ros, t) {
   if (p.fld !== undefined) out.fld = p.fld + dD;
   return out;
 }
+
+// ---------- left and right ----------
+// A batter sees the ball better from a pitcher who throws with the other hand.
+// `platoon(b, p)` is the rating points that adds to (or takes from) his contact,
+// power and plate discipline against this pitcher. It averages out to nothing for
+// every kind of hitter and pitcher over a normal mix of opponents (MIX), so a
+// rating means the same for a lefty as for a righty, and a team's too. How much
+// it matters differs from hitter to hitter and stays with him for his career.
+const PLATOON = 4.5, MIX = { arms: { R: 0.78, L: 0.22 }, bats: { R: 0.557, L: 0.375, S: 0.068 } };
+const other = (b, p) => (b === 'S' || b !== p ? 1 : 0);
+const EDGE = {};
+{ const bm = b => MIX.arms.R * other(b, 'R') + MIX.arms.L * other(b, 'L'), pm = p => Object.keys(MIX.bats).reduce((n, b) => n + MIX.bats[b] * other(b, p), 0), all = MIX.arms.R * pm('R') + MIX.arms.L * pm('L');
+  for (const b of ['R', 'L', 'S']) for (const p of ['R', 'L']) EDGE[b + p] = other(b, p) - bm(b) - pm(p) + all; }
+const own = new Map();
+const splitSize = id => { let v = own.get(id); if (v === undefined) own.set(id, v = clamp(1 + normal(rng(hashStr(`split|${id}`))) * 0.4, 0.15, 2)); return v; };
+export const platoon = (b, p) => PLATOON * (EDGE[(b.bats || 'R') + (p.throws || 'R')] || 0) * splitSize(b.id);
+// The side a batter hits from against this pitcher (switch hitters turn around).
+export const batSide = (b, p) => (b.bats === 'S' ? (p.throws === 'L' ? 'R' : 'L') : b.bats || 'R');
 
 // ---------- making players ----------
 

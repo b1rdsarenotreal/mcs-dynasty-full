@@ -7,9 +7,9 @@
 // season cool it. These are suggestions only: nothing changes until the
 // commissioner fires someone.
 
-import { records, rpi, rating, indexName, usesNpi, confStandings, regSeasonChamps, isIndependent } from './standings.js?v=20261224153240';
-import { wsTeams } from './postseason.js?v=20261224153240';
-import { ovr } from './sim.js?v=20261224153240';
+import { records, rpi, rating, indexName, usesNpi, confStandings, regSeasonChamps, isIndependent } from './standings.js?v=20261224161456';
+import { wsTeams } from './postseason.js?v=20261224161456';
+import { ovr } from './sim.js?v=20261224161456';
 
 export const HEAT = {
   fire: { label: 'Fire suggested', min: 2.6 },
@@ -36,19 +36,24 @@ function seasonFacts(season, memo) {
   const field = new Set((season.post?.field || []).map(f => f.team));
   const ws = new Set(wsTeams(season));
   const confT = new Set(Object.values(season.post?.confT || {}).map(ev => ev.champion).filter(Boolean));
-  // Fit winning percentage to preseason OVR across the league this season, so
-  // "expected" means what teams with that roster actually did this year.
-  const pts = Object.keys(pre).filter(k => all[k] && all[k].w + all[k].l).map(k => [pre[k], pct(all[k].w, all[k].l)]);
-  const mx = pts.reduce((a, p) => a + p[0], 0) / (pts.length || 1), my = pts.reduce((a, p) => a + p[1], 0) / (pts.length || 1);
-  const sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), sxy = pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0);
-  const slope = sxx ? clamp(sxy / sxx, 0.005, 0.06) : 0.025;
-  const f = { all, pre, avg, fit: { mx, my, slope }, confPlace, regTitle, field, ws, confT, champion: season.post?.champion || null };
+  // See fitExpected.
+  const f = { all, pre, avg, fit: fitExpected(pre, all), confPlace, regTitle, field, ws, confT, champion: season.post?.champion || null };
   memo.set(season, f);
   return f;
 }
 
+// Winning percentage fitted to preseason OVR across the league, so
+// "expected" means what teams with that roster actually did this year.
+export function fitExpected(pre, all) {
+  const pts = Object.keys(pre).filter(k => all[k] && all[k].w + all[k].l).map(k => [pre[k], pct(all[k].w, all[k].l)]);
+  const mx = pts.reduce((a, p) => a + p[0], 0) / (pts.length || 1), my = pts.reduce((a, p) => a + p[1], 0) / (pts.length || 1);
+  const sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), sxy = pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0);
+  const slope = sxx ? clamp(sxy / sxx, 0.005, 0.06) : 0.025;
+  return { mx, my, slope };
+}
+
 // Expected winning percentage from preseason OVR, on that season's fit.
-const expectedPct = (f, team) => clamp(f.fit.my + (f.pre[team] - f.fit.mx) * f.fit.slope, 0.05, 0.95);
+export const expectedPct = (f, team) => clamp(f.fit.my + (f.pre[team] - f.fit.mx) * f.fit.slope, 0.05, 0.95);
 
 // The hot-seat list for the season just finished. Returns one entry per
 // coach with heat > 0, hottest first:

@@ -23,11 +23,14 @@
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261224153240';
-import { playerIndex } from './roster.js?v=20261224153240';
-import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261224153240';
-import { records, isFinal, isIndependent } from './standings.js?v=20261224153240';
-import { hashStr, wsShort } from './util.js?v=20261224153240';
+import { BAT, PIT } from './game.js?v=20261224161456';
+import { playerIndex } from './roster.js?v=20261224161456';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261224161456';
+import { records, isFinal, isIndependent, rating, regSeasonChamps } from './standings.js?v=20261224161456';
+import { wsTeams } from './postseason.js?v=20261224161456';
+import { fitExpected, expectedPct } from './hotseat.js?v=20261224161456';
+import { ovr } from './sim.js?v=20261224161456';
+import { hashStr, wsShort } from './util.js?v=20261224161456';
 
 // Raise this when the formula changes. Finished seasons keep their winners
 // unless they were picked before version REPICK: the owner asked for every award
@@ -179,6 +182,39 @@ function worldSeries(season) {
   return { mop: { id: mop.id, arm: isArm(mop) }, team: team.map(x => ({ id: x.id, pos: isArm(x) ? 'P' : x.pos === 'DP' || !x.pos ? 'DP/UT' : x.pos })) };
 }
 
+// ---------- Coach of the Year ----------
+// Winning, and above all winning more than his roster should have: preseason
+// ratings set an expected winning percentage (as for the hot seat), and what he
+// did beyond it counts one and a half times. Titles add a little. He needs a
+// winning record. Conference awards count the regular season and conference
+// tournament; the national one counts everything. A list, best case first:
+// [{ id, school, w, l, exp, worth }].
+const BEYOND = 1.5, COACH_GAMES = 10;
+function coachCases(season, filter = null, conf = null) {
+  const recs = records(season, filter || undefined), pre = Object.fromEntries(Object.values(season.teams).map(t => [t.school, ovr(t.base || t)])), f = { pre, fit: fitExpected(pre, recs) };
+  const T = Object.values(season.teams).filter(t => t.coachId && (!conf || t.conference === conf)), ws = new Set(wsTeams(season)), titles = new Set(), regs = new Set();
+  const reg = records(season, g => g.type === 'regular'), r = rating(season, g => g.type === 'regular');
+  if (confFinal(season) || season.phase === 'conf') for (const c of new Set(T.map(t => t.conference))) if (!isIndependent(c)) { for (const t of regSeasonChamps(season, c, reg, r)) regs.add(t); const w = season.post?.confT?.[c]?.champion; if (w) titles.add(w); }
+  const out = [];
+  for (const t of T) {
+    const x = recs[t.school]; if (!x || x.w + x.l < COACH_GAMES || x.w <= x.l) continue;
+    const p = x.w / (x.w + x.l), exp = expectedPct(f, t.school);
+    const extra = conf ? (regs.has(t.school) ? 0.08 : 0) + (titles.has(t.school) ? 0.03 : 0) : (regs.has(t.school) ? 0.03 : 0) + (titles.has(t.school) ? 0.02 : 0) + (ws.has(t.school) ? 0.04 : 0) + (season.post?.champion === t.school ? 0.08 : 0);
+    out.push({ id: t.coachId, school: t.school, w: x.w, l: x.l, exp, worth: p + BEYOND * (p - exp) + extra });
+  }
+  return out.sort((a, b) => b.worth - a.worth || (a.id < b.id ? -1 : 1));
+}
+// Kept in season.awards.coach = { nat, conf }. Like the players' awards, a
+// finished season keeps its winner and conference awards settle when the
+// conference tournaments end.
+function coachAwards(season, a, old, body, confSig) {
+  const key = `${body}|${hashStr(Object.values(season.teams).map(t => `${t.school}:${t.coachId}`).sort().join('|'))}`;
+  if (old && (old.key === key || (old.final && old.body === body))) return old;
+  const top = l => (l[0] ? { id: l[0].id, school: l[0].school, w: l[0].w, l: l[0].l, exp: Math.round(l[0].exp * 1000) / 1000 } : null);
+  const conf = confFinal(season) && old?.settled === confSig ? old.conf : Object.fromEntries(Object.keys(a.conf).map(c => [c, top(coachCases(season, confGames, c))]));
+  return { key, body, nat: top(coachCases(season)), conf, ...(confFinal(season) ? { settled: confSig } : {}), ...(natFinal(season) ? { final: true } : {}) };
+}
+
 // Conference awards are settled once every conference tournament is over,
 // national ones once there's a champion. Before that they show who's in front.
 export const confFinal = s => !['regular', 'conf'].includes(s.phase);
@@ -194,24 +230,26 @@ function workedOut(season) {
   }
   if (!n) return null;
   const who = hashStr(Object.values(season.teams).map(t => `${t.school}:${t.conference}`).sort().join('|'));
-  const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards;
+  const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards, confSig = `${VERSION}|${conf}|${who}`;
   // A finished season keeps its winners if the formula changes later on.
   if (had && (had.sig === sig || (natFinal(season) && parseInt(had.sig) >= REPICK && had.sig.slice(had.sig.indexOf('|') + 1) === body))) {
     // Seasons finished before the MCWS awards existed gain them; nothing else moves.
     if (had.ws === undefined) had.ws = worldSeries(season);
+    had.coach = coachAwards(season, had, had.coach, body, confSig);
     return had;
   }
   // Settled conference awards stay settled while the NCAA tournament goes on
   // (it moves the ratings that strength of schedule uses), unless one of the
   // games they count is changed.
-  const confSig = `${VERSION}|${conf}|${who}`, keep = confFinal(season) && had?.settled === confSig ? had.conf : null;
+  const keep = confFinal(season) && had?.settled === confSig ? had.conf : null;
   season.awards = { sig, ...compute(season, keep), ws: worldSeries(season) };
   if (confFinal(season)) season.awards.settled = confSig;
+  season.awards.coach = coachAwards(season, season.awards, had?.coach, body, confSig);
   return season.awards;
 }
 // ---------- the commissioner's picks ----------
 // `season.awardCalls[kind] = { id, pos }` replaces a national winner: player,
-// pitcher, freshman or mop. `season.awards` is left as it was worked out, so a
+// pitcher, freshman or mop, or coach (its id is a coach's). `season.awards` is left as it was worked out, so a
 // pick can be taken back and survives awards being worked out again. A pick only
 // counts while the season is over and he's still on a roster.
 export const CALLS = ['player', 'pitcher', 'freshman', 'mop'];
@@ -219,7 +257,7 @@ const applied = new WeakMap();
 function withCalls(season, a) {
   const calls = season.awardCalls;
   if (!a || !calls || !natFinal(season)) return a;
-  const key = JSON.stringify([calls, !!a.ws]), had = applied.get(a);
+  const key = JSON.stringify([calls, !!a.ws, a.coach?.key]), had = applied.get(a);
   if (had?.key === key) return had.out;
   const ix = playerIndex(season), use = CALLS.filter(k => calls[k] && ix.has(calls[k].id) && (k !== 'mop' || a.ws)), out = { ...a, nat: { ...a.nat }, ws: a.ws && { ...a.ws } };
   const won = k => ({ id: calls[k].id, arm: calls[k].pos === 'P', call: true });
@@ -229,6 +267,7 @@ function withCalls(season, a) {
   for (const k of ['player', 'pitcher']) if (use.includes(k)) out.nat.teams = putFirst(out.nat.teams, calls[k], keep);
   if (use.includes('freshman')) [out.nat.freshmen] = putFirst([out.nat.freshmen], calls.freshman, new Set());
   if (use.includes('mop')) { const arm = x => (x.pos === 'P' ? 'P' : 'bat'), [t] = putFirst([out.ws.team], calls.mop, new Set(), arm); out.ws.team = t; }
+  if (calls.coach && a.coach && season.teams[calls.coach.school]?.coachId === calls.coach.id) out.coach = { ...a.coach, nat: { ...calls.coach, call: true } };
   applied.set(a, { key, out });
   return out;
 }
@@ -254,6 +293,7 @@ function putFirst(teams, { id, pos }, keep, type = x => x.pos) {
 // He has to have played enough, and a pitcher needs a record that isn't a
 // losing one. For Player of the Year, hitters come first and then pitchers.
 export function awardChoices(season, kind) {
+  if (kind === 'coach') return coachCases(season).map(({ worth, ...x }) => x);
   const spot = x => (x.pos === 'DP' || !x.pos ? 'DP/UT' : x.pos), line = (l, f) => [...l].sort((a, b) => f(b) - f(a) || (a.id < b.id ? -1 : 1));
   if (kind === 'mop') { if (!workedOut(season)?.ws) return []; const w = wsCase(season); return line(w.can, w.worth).map(x => ({ id: x.id, pos: w.isArm(x) ? 'P' : spot(x) })); }
   const l = playerValues(season).players, scale = scaleOf(l), arms = l.filter(x => x.okArm), P = x => ({ id: x.id, pos: 'P' });
@@ -262,10 +302,10 @@ export function awardChoices(season, kind) {
   return [...line(l.filter(x => x.okBat), x => hitter(x, scale)).map(x => ({ id: x.id, pos: spot(x) })), ...line(arms.filter(x => !x.okBat), x => x.pit).map(P)];
 }
 // Who the numbers picked, whatever the commissioner did.
-export const numbersPick = (season, kind) => { const a = workedOut(season); return (kind === 'mop' ? a?.ws?.mop : a?.nat[kind]) || null; };
+export const numbersPick = (season, kind) => { const a = workedOut(season); return (kind === 'coach' ? a?.coach?.nat : kind === 'mop' ? a?.ws?.mop : a?.nat[kind]) || null; };
 // Gives a national award to a player, or (id = null) back to the numbers' pick.
 export function setAwardCall(season, kind, id) {
-  if (!CALLS.includes(kind)) throw new Error('That award can\'t be changed.');
+  if (kind !== 'coach' && !CALLS.includes(kind)) throw new Error('That award can\'t be changed.');
   if (!natFinal(season)) throw new Error('National awards can be changed once a champion is crowned.');
   const calls = { ...season.awardCalls };
   if (!id || id === numbersPick(season, kind)?.id) delete calls[kind];
@@ -283,6 +323,13 @@ export function settleAwards(season) {
   if (confFinal(season) && (!season.awards?.settled || natFinal(season))) awardsOf(season);
 }
 
+// The awards a coach won in a season, national first, as for players.
+export function coachWon(season, id) {
+  const a = confFinal(season) ? awardsOf(season)?.coach : null, out = [];
+  if (a && natFinal(season) && a.nat?.id === id) out.push({ text: 'National Coach of the Year', big: true, kind: 'coach', conf: null, school: a.nat.school });
+  if (a) for (const [c, w] of Object.entries(a.conf)) if (w?.id === id) out.push({ text: `${c} Coach of the Year`, big: false, kind: 'coach', conf: c, school: w.school });
+  return out;
+}
 const NTH = ['First', 'Second', 'Third'];
 // Every award a player won in a season, national first: [{ text, big, kind,
 // conf, n }]. `kind` is player, pitcher, freshman, team, freshteam, mop or
