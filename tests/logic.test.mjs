@@ -745,7 +745,18 @@ runFormat({ regionals: 16, perRegional: 2, wsSize: 8 }, se => {
   assert.ok(daysOf('Big 12').every(d => d === 'Fri Sat1 Sat2'), 'Big 12: Friday, then a Saturday doubleheader');
   assert.deepEqual([...new Set(daysOf('Big West'))].sort(), ['Fri Sat1 Sat2', 'Sat1 Sat2 Sun'], 'Big West: mixed');
   assert.ok(daysOf('MAC').every(d => d === 'Fri Sat Sun'), 'MAC: one game a day');
-  assert.ok(s2.games.filter(g => g.type === 'regular' && !g.confGame && g.series && !g.midweek).every(g => !g.dh), 'non-conference series stay one a day');
+  assert.ok(s2.games.filter(g => g.type === 'regular' && !g.confGame && g.series && !g.midweek && g.week < Math.min(...s2.games.filter(x => x.confGame).map(x => x.week))).every(g => !g.dh), 'non-conference series are one a day before conference play');
+  {
+    // Once conference play starts they're done by Saturday, either way round.
+    const { applyEarlyDh } = await import('../js/schedule.js'), n = {}, start = Math.min(...s2.games.filter(g => g.confGame).map(g => g.week));
+    const tally = games => { const by = {}, out = {}; for (const g of games) if (g.type === 'regular' && !g.confGame && g.series && !g.midweek && g.week >= start) (by[g.series] ||= []).push(g); for (const gs of Object.values(by)) { const d = gs.sort((a, b) => a.order - b.order).map(g => g.day + (g.dh || '')).join(' '); out[d] = (out[d] || 0) + 1; } return out; };
+    for (let i = 1; i <= 12; i++) for (const [d, k] of Object.entries(tally(generateSchedule({ year: 2016 + i, teams: s2.teams, settings: s2.settings, games: [], nextId: 1 }, i)))) n[d] = (n[d] || 0) + k;
+    assert.deepEqual(Object.keys(n).sort(), ['Fri Sat1 Sat2', 'Fri1 Fri2 Sat']); const share = n['Fri1 Fri2 Sat'] / (n['Fri1 Fri2 Sat'] + n['Fri Sat1 Sat2']); assert.ok(share > 0.35 && share < 0.65, `Friday doubleheaders ${share}`);
+    // A season already under way: played series keep their days, the rest move once.
+    const old = structuredClone(s2); delete old.earlyDh; const by = {}; for (const g of old.games) if (!g.confGame && g.series && !g.midweek && g.week >= start) (by[g.series] ||= []).push(g);
+    for (const gs of Object.values(by)) gs.forEach((g, i) => Object.assign(g, seriesDays()[i])); const [first] = Object.values(by); first[0].homeR = 3; first[0].awayR = 1; first[0].final = true;
+    assert.equal(applyEarlyDh(old), Object.keys(by).length - 1); assert.deepEqual(first.map(g => g.day), ['Fri', 'Sat', 'Sun']); assert.equal(tally(old.games)['Fri Sat Sun'], 1); assert.equal(applyEarlyDh(old), 0);
+  }
   // Changing the format re-lays unplayed series.
   s2.settings.confWeekend.MAC = 'dh-sun';
   assert.ok(applyConfWeekend(s2, 'MAC') > 0);

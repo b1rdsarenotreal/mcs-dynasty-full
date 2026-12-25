@@ -44,6 +44,7 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
 - Splits: `platoon` in `js/roster.js` (used by `paProbs`, pinch hitting and `gameSetup`'s lineups) averages out to
   zero for each kind of batter and pitcher over `MIX`; re-measure `MIX` if `hands` changes. `seasonSplits` reads
   them from `box.plays`, nothing extra is saved.
+  The owner wants them as tabs on the stat tables (`splitTabs`), not listed in a card of their own.
 - Redshirts: `REDSHIRT` in `js/offseason.js` holds every limit. The owner asked for guardrails, so keep them for the
   commissioner too. `p.rs` is the season he sat; show classes with `classOf(p)`. About 30 a year; at 55 a year
   talent crept up.
@@ -171,6 +172,11 @@ The owner's idea, after the big early events in NCAA softball. `showcasesOf`
 real events' names as defaults. Invitations go by last season's ratings (`prev`),
 not the draft's, so the offseason preview matches the real schedule. Every team
 still plays one or two early tournaments and 42-49 games.
+
+## Non-conference weekends
+
+The owner's rule: from the first week of conference play, a non-conference series is Fri + Sat doubleheader or Fri
+doubleheader + Sat, at random (`'dh-early'` in `seriesDays`). `applyEarlyDh` moved the season already under way.
 
 ## Standings page
 

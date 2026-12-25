@@ -21,9 +21,9 @@
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261224161456';
-import { cityPoint, miles } from './geo.js?v=20261224161456';
-import { rng, shuffle, hashStr } from './util.js?v=20261224161456';
+import { isIndependent } from './standings.js?v=20261224220406';
+import { cityPoint, miles } from './geo.js?v=20261224220406';
+import { rng, shuffle, hashStr } from './util.js?v=20261224220406';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -63,7 +63,9 @@ export function blankGame(season, fields) {
 
 // How a conference plays its weekend series: one game a day, or a Saturday
 // doubleheader with the other game on Friday or Sunday. Set per conference
-// (Standings → Commissioner); non-conference series are always Fri–Sat–Sun.
+// (Standings → Commissioner). Non-conference series are Fri–Sat–Sun until the first
+// week of conference play anywhere; from then on they're 'dh-early', done by
+// Saturday with a doubleheader on Friday or Saturday at random.
 export const CONF_WEEKENDS = [
   ['fss', 'Friday, Saturday, Sunday'],
   ['dh-fri', 'Friday, then a Saturday doubleheader'],
@@ -71,11 +73,12 @@ export const CONF_WEEKENDS = [
   ['dh-mix', 'Saturday doubleheader, plus Friday or Sunday (varies)'],
 ];
 // The three games' days for a series: [{ day, order, dh }]. `dh` is 1 or 2
-// for the games of a Saturday doubleheader.
+// for the games of a doubleheader.
 export function seriesDays(fmt, sid = '') {
   const one = day => ({ day, order: DAY_ORDER[day], dh: 0 });
   const dh = [{ day: 'Sat', order: DAY_ORDER.Sat, dh: 1 }, { day: 'Sat', order: DAY_ORDER.Sat + 0.5, dh: 2 }];
   if (fmt === 'dh-mix') fmt = hashStr(String(sid)) % 2 ? 'dh-fri' : 'dh-sun';
+  if (fmt === 'dh-early') { if (hashStr(`early|${sid}`) % 2) fmt = 'dh-fri'; else return [{ day: 'Fri', order: DAY_ORDER.Fri, dh: 1 }, { day: 'Fri', order: DAY_ORDER.Fri + 0.5, dh: 2 }, one('Sat')]; }
   if (fmt === 'dh-fri') return [one('Fri'), ...dh];
   if (fmt === 'dh-sun') return [...dh, one('Sun')];
   return [one('Fri'), one('Sat'), one('Sun')];
@@ -92,6 +95,22 @@ export function applyConfWeekend(season, conf) {
     gs.sort((a, b) => a.order - b.order || a.id - b.id);
     seriesDays(fmt, sid).forEach((slot, i) => Object.assign(gs[i], slot));
     n++;
+  }
+  return n;
+}
+
+// A season scheduled before non-conference series finished by Saturday once
+// conference play starts: moves the ones nobody has played yet, one time.
+export function applyEarlyDh(season) {
+  if (season.earlyDh) return 0;
+  season.earlyDh = true;
+  const reg = season.games.filter(g => g.type === 'regular'), start = Math.min(Infinity, ...reg.filter(g => g.confGame).map(g => g.week)), by = {};
+  for (const g of reg) if (!g.confGame && g.series && !g.midweek && g.week >= start) (by[g.series] ||= []).push(g);
+  let n = 0;
+  for (const [sid, gs] of Object.entries(by)) {
+    if (gs.length !== 3 || gs.some(g => g.final || g.homeR != null)) continue;
+    gs.sort((a, b) => a.order - b.order || a.id - b.id);
+    seriesDays('dh-early', sid).forEach((slot, i) => Object.assign(gs[i], slot)); n++;
   }
   return n;
 }
@@ -300,7 +319,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   };
   const addSeries = (week, home, away, conf) => {
     const sid = `${season.year}-${seriesNo++}`;
-    const fmt = conf ? season.settings?.confWeekend?.[teams[home].conference] : null;
+    const fmt = conf ? season.settings?.confWeekend?.[teams[home].conference] : week >= confStart ? 'dh-early' : null;
     for (const slot of seriesDays(fmt, sid)) {
       games.push(blankGame(season, { week, ...slot, home, away, confGame: conf, series: sid }));
     }
@@ -327,6 +346,9 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const first = REG - rounds.length + 1;
     rounds.forEach((pairs, i) => { (weekPairs[first + i] ||= []).push(...pairs.filter(([a, b]) => a && b).map(p => [...p, conf])); });
   }
+
+  const confStart = Math.min(Infinity, ...Object.keys(weekPairs).filter(w => weekPairs[w].length).map(Number));
+  season.earlyDh = true;
 
   // ---- early-season tournaments: who plays in which week ----
   const TW = Math.max(0, Math.min(season.settings?.tourneyWeeks ?? DEFAULT_TOURNEY_WEEKS, REG));

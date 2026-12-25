@@ -280,11 +280,14 @@ try:
         assert coy0 in look(coy0.split()[-1].lower())
         who = pg.evaluate("(async () => { const m = await import('./js/store.js'); const s = (await m.loadLeague()).seasons[2016]; const p = s.rosters.Texas.players[3]; return [p.name, p.id]; })()")
         assert look(who[0].split()[-1] + " texas")[0] == who[0]; pg.keyboard.press("Enter"); pg.wait_for_selector(".team-hero"); assert pg.url.endswith("#/player/" + who[1]) and who[0] in pg.inner_text(".team-hero") and pg.locator("#search[open]").count() == 0
-        look("zzqx"); assert "Nothing found" in pg.inner_text("#sr-list"); pg.keyboard.press("Escape")
+        look("zzqx"); assert "Nothing found" in pg.inner_text("#sr-list"); pg.keyboard.press("Escape"); pg.wait_for_timeout(50); assert pg.locator("#search[open]").count() == 0, "one Esc closes it"
         # Left/right splits: on his page and on Stats.
-        assert pg.locator(".split-card tbody tr").count() >= 2 and "Righty pitchers" in pg.inner_text(".split-card"); pg.locator(".split-card").screenshot(path=f"{OUT}/21-splits.png")
-        pg.goto(url + "#/stats"); pg.click("[data-stab=batting]"); pg.select_option("#st-split", "L"); pg.wait_for_timeout(150); n = pg.locator("#st-table tbody tr").count(); assert n > 20; pg.screenshot(path=f"{OUT}/21-split-stats.png")
-        pg.click("[data-stab=teampit]"); assert pg.locator("#st-table tbody tr").count() == 46; pg.click("[data-stab=pitching]"); assert pg.locator("#st-table th.sorted").inner_text().startswith("OPS") and pg.locator("#st-table tbody tr").count() > 10; pg.select_option("#st-split", ""); pg.click("[data-stab=leaders]")
+        pa = lambda: int(pg.locator(".stat-table").first.evaluate("t => t.querySelector('tr.tot').cells[3 + [...t.querySelectorAll('thead th')].slice(3).findIndex(x => x.textContent === 'AB')].textContent"))
+        ab = pa(); pg.click("[data-plsplit=bat][data-h=R]"); assert "Against right-handed pitchers" in pg.inner_text("#app"); rt = pa(); pg.screenshot(path=f"{OUT}/21-splits.png"); pg.click("[data-plsplit=bat][data-h=L]"); assert rt + pa() == ab > 0, "both sides add up"
+        assert pg.evaluate("document.activeElement.dataset.h") == "L"; pg.click("[data-plsplit=bat][data-h='']"); assert pa() == ab
+        pg.goto(url + "#/team/Texas"); pg.wait_for_selector(".team-hero"); pg.click("[data-ttab=stats]"); pg.click("[data-tmsplit=pit][data-h=L]"); pg.wait_for_timeout(100); assert pg.locator("#ros-pit tbody tr").count() > 2; pg.screenshot(path=f"{OUT}/21-team-splits.png"); pg.click("[data-tmsplit=pit][data-h='']")
+        pg.goto(url + "#/stats"); pg.click("[data-stab=batting]"); pg.click("[data-stsplit][data-h=L]"); pg.wait_for_timeout(150); n = pg.locator("#st-table tbody tr").count(); assert n > 20; pg.screenshot(path=f"{OUT}/21-split-stats.png")
+        pg.click("[data-stab=teampit]"); assert pg.locator("#st-table tbody tr").count() == 46; pg.click("[data-stab=pitching]"); assert pg.locator("#st-table th.sorted").inner_text().startswith("OPS") and pg.locator("#st-table tbody tr").count() > 10; pg.click("[data-stsplit][data-h='']"); pg.click("[data-stab=leaders]")
         # Standings: three conferences to a row on a laptop, and nothing cut off.
         pg.goto(url + "#/standings"); pg.wait_for_selector(".st-grid")
         for w, k in ((1400, 3), (1280, 3), (1000, 2), (390, 1)):
