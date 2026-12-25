@@ -1,19 +1,19 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261225144420';
-import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261225144420';
-import { simulate, simulateLine } from './lineups.js?v=20261225144420';
-import { ensureRosters, usedNames } from './roster.js?v=20261225144420';
-import { estimateHitsErrors } from './sim.js?v=20261225144420';
-import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261225144420';
-import { awardsOf, settleAwards } from './awards.js?v=20261225144420';
-import { seasonStats } from './stats.js?v=20261225144420';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261225144420';
-import { replayRatings, ensureBase } from './ratings.js?v=20261225144420';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261225144420';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261225144420';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261225144420';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261225145614';
+import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261225145614';
+import { simulate, simulateLine } from './lineups.js?v=20261225145614';
+import { ensureRosters, usedNames } from './roster.js?v=20261225145614';
+import { estimateHitsErrors } from './sim.js?v=20261225145614';
+import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261225145614';
+import { awardsOf, settleAwards } from './awards.js?v=20261225145614';
+import { seasonStats } from './stats.js?v=20261225145614';
+import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261225145614';
+import { replayRatings, ensureBase } from './ratings.js?v=20261225145614';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261225145614';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261225145614';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261225145614';
 
 export const SCHEMA_VERSION = 4;
 
@@ -27,7 +27,7 @@ export function defaultSettings() {
 export function newSeason(year, teams, settings = defaultSettings(), prev = null, seed = undefined) {
   const season = {
     year, teams, games: [], polls: {}, post: {}, phase: 'regular', nextId: 1, evenForm: true,
-    settings: JSON.parse(JSON.stringify(settings)), overrides: { regChamps: {}, autoBids: {} }, carryPoll: null,
+    settings: JSON.parse(JSON.stringify(settings)), overrides: { regChamps: {}, autoBids: {} }, carryPoll: null, pollRules: POLL_RULES,
   };
   season.games = generateSchedule(season, seed, prev);
   pickConfHosts(season, prev);
@@ -634,7 +634,7 @@ export function migrateLeague(league) {
   for (const teams of [...Object.values(league.seasons || {}).map(se => se.teams), ...(league.draft ? [league.draft.teams] : [])]) for (const t of Object.values(teams || {})) fillSite(t);
   // Regionals and super regionals are named after the host's city.
   for (const se of Object.values(league.seasons || {})) citySiteNames(se);
-  if (league.seasons?.[league.currentYear]) applyEarlyDh(league.seasons[league.currentYear]);
+  if (league.seasons?.[league.currentYear]) { applyEarlyDh(league.seasons[league.currentYear]); refreshPolls(league.seasons[league.currentYear]); }
   const v = league.schema || 1;
   if (v >= SCHEMA_VERSION) return league;
   if (v < 4) {

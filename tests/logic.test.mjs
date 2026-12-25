@@ -364,6 +364,27 @@ assert.ok(Math.max(...spread) < 4 && Math.max(...spread) > 0, 'voters disagree a
     }
   }
 }
+// A move fits the week: one loss in a winning week costs a few spots, not eight, and nobody leaps on a week with two losses.
+{
+  const { generatePoll, refreshPolls } = await import('../js/polls.js'), ws = Object.keys(s.polls).filter(k => k !== 'final').map(Number).sort((a, b) => a - b), drops = [];
+  for (let i = 1; i < ws.length; i++) {
+    const a = s.polls[ws[i - 1]].ranks.map(x => x.team), b = s.polls[ws[i]].ranks.map(x => x.team);
+    a.forEach((t, k) => {
+      let w = 0, l = 0; for (const g of s.games) if (g.week === ws[i] && isFinal(g) && (g.home === t || g.away === t)) (g.home === t) === (g.homeR > g.awayR) ? w++ : l++;
+      const d = (b.includes(t) ? b.indexOf(t) : a.length) - k;
+      if (l === 1 && w >= 2) drops.push(d);
+      if (l >= 2 && w <= l + 1) assert.ok(d >= -6, `week ${ws[i]}: ${t} climbed ${-d} after going ${w}-${l}`);
+    });
+  }
+  console.log('one loss in a winning week: biggest drop', Math.max(...drops), 'of', drops.length); assert.ok(drops.filter(d => d >= 7).length <= 1 && Math.max(...drops) <= 9);
+  // No. 1 loses once to No. 10 and wins three: still in the top five.
+  const L1 = newLeague(), s1 = currentSeason(L1); s1.games = []; const T = s1.polls[0].ranks.map(x => x.team), out = Object.keys(s1.teams).filter(t => !T.includes(t)); let id = 1;
+  const play = (w, l, hr, ar) => s1.games.push({ id: id++, week: 1, day: 'Fri', order: id, type: 'regular', home: w, away: l, homeR: hr, awayR: ar, homeLine: [hr], awayLine: [ar], final: true, neutral: true });
+  play(T[9], T[0], 11, 3); for (let k = 0; k < 3; k++) play(T[0], out[k], 5, 2); for (let k = 1; k < T.length; k++) if (k !== 9) for (let j = 0; j < 3; j++) play(T[k], out[3 + (k + j) % (out.length - 3)], 4, 2);
+  const at = p => p.ranks.findIndex(x => x.team === T[0]) + 1, p1 = generatePoll(s1, 1); assert.ok(at(p1) <= 5, `No. 1 fell to ${at(p1)}`);
+  // An older save's polls are redone once, bar edited ones.
+  s1.polls[1] = { ...p1, ranks: [...p1.ranks].reverse() }; delete s1.pollRules; refreshPolls(s1); assert.equal(at(s1.polls[1]), at(p1)); s1.polls[1] = { ...p1, edited: true, ranks: [] }; delete s1.pollRules; refreshPolls(s1); assert.equal(s1.polls[1].ranks.length, 0);
+}
 // By the end of the regular season the poll tracks the résumé: the top 5 are all top-12 RPI teams.
 {
   const lastW = Math.max(...Object.keys(s.polls).filter(k => k !== 'final').map(Number).filter(w => w <= 12));

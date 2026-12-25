@@ -16,8 +16,8 @@
 // Each week also counts on its own: what the week's results did to a
 // résumé, and head to head (a ranked team that beats a ranked team a few
 // spots above it goes above it).
-import { rng, normal, hashStr, clamp } from './util.js?v=20261225144420';
-import { records, rpi, rating, indexName, usesNpi, isFinal, winnerOf } from './standings.js?v=20261225144420';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261225145614';
+import { records, rpi, rating, indexName, usesNpi, isFinal, winnerOf } from './standings.js?v=20261225145614';
 
 export const DEFAULT_POLL_SIZE = 15;
 export const POLL_SIZES = [10, 15, 20, 25];
@@ -281,6 +281,7 @@ export function generatePoll(season, week, { final = false, postBonus = null } =
     weekW[w] = (weekW[w] || 0) + 1; weekL[l] = (weekL[l] || 0) + 1;
   }
 
+  const reach = !final && week > 0 ? weekReach(season, week, prevRank, prevSize) : null;
   const pts = {}, fp = {}, ballots = {};
   const panel = votersOf(season);
   for (const v of panel) {
@@ -307,7 +308,7 @@ export function generatePoll(season, week, { final = false, postBonus = null } =
       return [t, sc];
     }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
     // No voter moves a ranked team up after a losing week.
-    const ballot = holdLosers(applyHeadToHead(full, h2h), prevRank, weekW, weekL);
+    const ballot = holdLosers(applyHeadToHead(reach ? within(full, prevRank, prevSize, reach) : full, h2h, prevRank, reach), prevRank, weekW, weekL);
     // Losing records last (they still fill the poll in a small sport).
     ballot.sort((a, b) => barred.has(a) - barred.has(b));
     ballot.splice(size);
@@ -332,6 +333,36 @@ export function generatePoll(season, week, { final = false, postBonus = null } =
     ranks: order.slice(0, size).map(t => ({ team: t, pts: pts[t], fp: fp[t] || 0, record: rec(t) })),
     others: order.slice(size).filter(t => pts[t] > 0).map(t => ({ team: t, pts: pts[t], record: rec(t) })),
   };
+}
+
+// How far a week can move a team (the owner: No. 1 LSU went 3-1, losing only to
+// No. 10, and fell to No. 9). A team falls about two spots for a loss to a
+// team ranked above it, three to one ranked below and four to an unranked team,
+// less one for each win over a ranked team; it climbs two spots plus three for
+// each win over a team ranked above it and one for one ranked below, less one
+// for each loss.
+const LOSS = { above: 2, below: 3, out: 4 }, WIN = { above: 3, below: 1 };
+function weekReach(season, week, prevRank, size) {
+  const out = {}, of = t => (out[t] ||= { down: 0, up: 2, w: 0, l: 0 });
+  for (const g of season.games) {
+    if (g.week !== week || !isFinal(g)) continue;
+    const w = winnerOf(g), l = w === g.home ? g.away : g.home; if (!w) continue;
+    const rw = prevRank[w], rl = prevRank[l], a = of(w), b = of(l);
+    a.w++; b.l++; b.up--;
+    if (rl) { a.down--; a.up += rl < (rw || size + 1) ? WIN.above : WIN.below; }
+    b.down += !rw ? LOSS.out : rw < (rl || size + 1) ? LOSS.above : LOSS.below;
+  }
+  for (const x of Object.values(out)) { x.down = x.l ? Math.max(x.w > x.l ? 2 : 3, x.down) : 0; x.up = Math.max(x.w > x.l ? 1 : 0, x.up); }
+  return out;
+}
+// A ballot with every team kept within its reach of last week's spot. Teams
+// that weren't ranked start just below the poll.
+function within(full, prevRank, size, reach) {
+  const at = new Map(full.map((t, i) => {
+    const old = prevRank[t] || size + 3, x = reach[t] || { down: 1, up: 1 };
+    return [t, prevRank[t] || i < old ? clamp(i + 1, old - x.up, old + x.down) + (i + 1) / 1000 : i + 1];
+  }));
+  return [...full].sort((a, b) => at.get(a) - at.get(b));
 }
 
 // A team ranked last week that lost more games than it won this week can't
@@ -376,6 +407,16 @@ export function releaseDuePolls(season, lastPollWeek) {
   return released;
 }
 
+// The season being played when the poll rules changed gets its weekly polls
+// again, in order; polls the commissioner edited and finished seasons stay.
+export const POLL_RULES = 2;
+export function refreshPolls(season) {
+  if (season.pollRules === POLL_RULES) return;
+  season.pollRules = POLL_RULES;
+  if (!season.polls || season.polls.final) return;
+  for (const w of Object.keys(season.polls).map(Number).filter(w => w > 0).sort((a, b) => a - b)) if (!season.polls[w].edited) season.polls[w] = generatePoll(season, w);
+}
+
 export function latestPoll(season) {
   if (season.polls?.final) return season.polls.final;
   const weeks = Object.keys(season.polls || {}).filter(k => k !== 'final').map(Number);
@@ -407,11 +448,14 @@ function headToHead(season, week, prevRank, final) {
   }
   return out;
 }
-function applyHeadToHead(order, pairs) {
+// Only when the two are close on the ballot, too, and never past what the week
+// allows: a 3-2 team ranked 12th isn't lifted to 4th because the team it beat
+// had a big week.
+function applyHeadToHead(order, pairs, prevRank, reach) {
   const list = [...order];
   for (const [win, lose] of pairs) {
     const i = list.indexOf(win), j = list.indexOf(lose);
-    if (i > j && j >= 0) { list.splice(i, 1); list.splice(j, 0, win); }
+    if (i > j && j >= 0 && i - j <= H2H_GAP && (!reach || j + 1 >= prevRank[win] - (reach[win]?.up ?? 0))) { list.splice(i, 1); list.splice(j, 0, win); }
   }
   return list;
 }

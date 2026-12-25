@@ -145,10 +145,13 @@ tournament hasn't started; a new season picks up the latest version.
 
 ## Polls
 
-`js/polls.js` is the original MCS Dynasty poll, line for line. For a while
-(December 2026) it used dials fitted to the real NFCA poll, from NCAA Softball
-Dynasty; the owner had them taken out because teams moved too little. Don't
-bring them back. Ranked teams move about 1.6 spots a week (2.0 early, 1.3 late).
+`js/polls.js` is the original MCS Dynasty poll plus limits on how far a week can move a team. For a while
+(December 2026) it used dials fitted to the real NFCA poll, from NCAA Softball Dynasty; the owner had them taken out
+because teams moved too little. Don't bring them back. Then the original moved teams too much: No. 1 LSU went 3-1,
+losing only to No. 10, and fell to No. 9, while a 3-2 Robert Morris rose eight. `weekReach` and `within` keep each
+ballot's moves in line with the week's results, and head to head (`applyHeadToHead`) only counts when the two teams are
+close on the ballot too. Ranked teams move about 1.5 spots a week (2.0 early, 1.1 late). `refreshPolls` redoes the season
+under way once when `POLL_RULES` goes up, never edited polls.
 
 ## Schedule page (December 2026)
 
