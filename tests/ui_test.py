@@ -328,6 +328,9 @@ try:
         # NCAA tournament editor: 16 two-team regionals, super regionals, 8-team MCWS for next season
         pg.goto(url + "#/settings"); pg.wait_for_selector("#n-ws")
         # Neutral-site tournaments can be changed, added and removed.
+        assert pg.locator("[data-mid]:checked").count() == 5; pg.uncheck("[data-mid=split]"); pg.wait_for_timeout(150); pg.uncheck("[data-mid=dh-tue]"); pg.wait_for_timeout(500); pg.locator(".mid-kinds").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/18-midweek.png")
+        pg.reload(); pg.wait_for_selector(".mid-kinds"); assert pg.locator("[data-mid]:checked").evaluate_all("l => l.map(x => x.dataset.mid)") == ["dh-wed", "one-tue", "one-wed"], "midweek choices are saved"
+        for k in ("split", "dh-tue"): pg.check(f"[data-mid={k}]"); pg.wait_for_timeout(150)
         assert pg.locator(".show-set").count() == 3; pg.locator("#showcases").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/18-showcases.png")
         pg.fill("[data-sc='0'][data-k='name']", "Sunshine Cup"); pg.press("[data-sc='0'][data-k='name']", "Tab"); pg.wait_for_timeout(200); pg.select_option("[data-sc='0'][data-k='games']", "6"); pg.wait_for_timeout(200)
         pg.click("#sc-add"); pg.wait_for_timeout(200); assert pg.locator(".show-set").count() == 4; pg.locator("[data-scdel]").nth(1).click(); pg.wait_for_timeout(500)

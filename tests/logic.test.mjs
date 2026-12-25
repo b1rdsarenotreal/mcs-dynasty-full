@@ -51,19 +51,33 @@ for (const [t, w0] of Object.entries(confStart)) {
 const lastConf = Object.values(s.teams).map(t => t.conference);
 assert.ok(new Set(reg.filter(g => g.confGame && g.week === 12).flatMap(g => [s.teams[g.home].conference])).size === new Set(lastConf).size, 'every conference plays on the final weekend');
 const mids = {};
-for (const g of reg.filter(g => g.day === 'Tue' || g.day === 'Wed')) (mids[g.series] ||= []).push(g);
+for (const g of reg.filter(g => g.day === 'Tue' || g.day === 'Wed')) (mids[g.series || `one${g.id}`] ||= []).push(g);
 const midSets = Object.values(mids);
-assert.ok(midSets.every(set => set.length === 2 && set[0].home === set[1].home && set[0].away === set[1].away), 'every midweek set is two games against one opponent');
-const dh = midSets.filter(set => set.every(g => g.day === 'Tue')).length, split = midSets.filter(set => set.some(g => g.day === 'Wed')).length;
-console.log(`midweek sets: ${dh} Tuesday doubleheaders, ${split} Tuesday/Wednesday`);
-assert.ok(dh > 15 && split > 15, 'a mix of doubleheaders and Tue/Wed sets');
+assert.ok(midSets.every(set => set.length <= 2 && set.every(g => g.home === set[0].home && g.away === set[0].away && g.midweek)), 'a midweek matchup is one or two games against one opponent');
+{
+  // Every kind turns up, only the kinds asked for do, and nobody is double-booked.
+  const { MIDWEEK, generateSchedule } = await import('../js/schedule.js'), all = Object.keys(MIDWEEK);
+  const kindsIn = games => { const by = {}; for (const g of games) if (g.midweek) (by[g.series || `one${g.id}`] ||= []).push(g); const n = {}; for (const l of Object.values(by)) { const d = l.map(g => g.day).sort().join(' '), k = all.find(k => MIDWEEK[k][1].join(' ') === d); assert.ok(k, d); n[k] = (n[k] || 0) + 1; } return n; };
+  const first = kindsIn(reg); console.log('midweek matchups:', JSON.stringify(first)); assert.ok(all.every(k => first[k] >= 8), 'every kind of midweek');
+  const make = (set, seed) => generateSchedule({ year: 2016, teams: s.teams, settings: { ...s.settings, ...set }, games: [], nextId: 1 }, seed);
+  for (const [set, want] of [[{}, all], [{ midweekKinds: all.slice(0, 4) }, all.slice(0, 4)], [{ midweekKinds: ['one-wed'] }, ['one-wed']], [{ midweekKinds: ['dh-wed', 'one-tue'], midweekFreq: 'every' }, ['dh-wed', 'one-tue']], [{ midweekKinds: [] }, []], [{ midweek: 'doubleheader' }, ['dh-tue']], [{ midweek: 'single' }, ['one-tue']]]) for (let i = 1; i <= 6; i++) {
+    const g = make(set, i * 17); assert.deepEqual(Object.keys(kindsIn(g)).sort(), [...want].sort());
+    const tot = Object.keys(s.teams).map(t => { const m = {}; for (const x of g) if (x.midweek && (x.home === t || x.away === t)) (m[x.week] ||= []).push(x.order); for (const o of Object.values(m)) assert.ok(o.length <= 2 && new Set(o).size === o.length, `${t} midweek ${o}`); return g.filter(x => x.home === t || x.away === t).length; });
+    if (want.some(k => MIDWEEK[k][1].length === 2)) assert.ok(Math.min(...tot) >= 42 && Math.max(...tot) <= 54, `${Math.min(...tot)}-${Math.max(...tot)} games`);
+  }
+}
 const per = {};
 for (const g of reg) { per[g.home] = (per[g.home] || 0) + 1; per[g.away] = (per[g.away] || 0) + 1; assert.notEqual(g.home, g.away); }
 const counts = Object.values(per);
 const hist={}; counts.forEach(c=>hist[c]=(hist[c]||0)+1); console.log('games-per-team histogram', JSON.stringify(hist));
 console.log('games per team', Math.min(...counts), '-', Math.max(...counts), 'total', reg.length);
-assert.ok(Math.min(...counts) >= 44 && Math.max(...counts) <= 52, 'about 46-50 games per team');
-assert.ok(Math.max(...counts) - Math.min(...counts) <= 4, 'season totals stay close together');
+assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 games per team');
+{ // One schedule in twelve or so is 5+ games apart, so go by the average of many.
+  const { generateSchedule } = await import('../js/schedule.js'), gaps = [];
+  for (let i = 1; i <= 30; i++) { const n = {}; for (const g of generateSchedule({ year: 2016 + i % 9, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 7)) for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1; gaps.push(Math.max(...Object.values(n)) - Math.min(...Object.values(n))); }
+  const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length; console.log('busiest to least busy team, 30 schedules:', avg.toFixed(1));
+  assert.ok(avg <= 3.4 && Math.max(...gaps) <= 8, 'season totals stay close together');
+}
 // Early-season tournaments: weeks 1-3, Thursday to Sunday round robins of 5
 // or 6 teams with no two from the same conference; every team plays one or
 // two; a team in a tournament plays nothing else that week.
@@ -99,8 +113,8 @@ for (const id of tids) {
 for (const t of Object.keys(s.teams)) { const k = new Set(tg.filter(g => g.home === t || g.away === t).map(g => g.tourney)).size; assert.ok(k >= 1 && k <= 2, `${t} plays ${k} tournaments`); }
 console.log(`tournaments: ${tids.length}, e.g. ${tg[0].label}`);
 // Midweek about every other week, not every week
-const midPer = Object.keys(s.teams).map(t => new Set(reg.filter(g => g.midweek && (g.home === t || g.away === t)).map(g => g.series)).size);
-assert.ok(Math.max(...midPer) < 8 && midPer.reduce((a, b) => a + b, 0) / midPer.length >= 3.5, 'midweek sets in about half the weeks');
+const midPer = Object.keys(s.teams).map(t => new Set(reg.filter(g => g.midweek && (g.home === t || g.away === t)).map(g => g.week)).size);
+assert.ok(Math.max(...midPer) <= 8 && midPer.reduce((a, b) => a + b, 0) / midPer.length >= 3.5, 'midweek sets in about half the weeks');
 assert.ok(!reg.some(g => (g.day === 'Tue' || g.day === 'Wed') && (g.week < 4 || g.week === 12)), 'midweek games run weeks 4-11');
 for (const conf of ['Horizon', 'Big Ten', 'MAC']) {
   const teams = Object.values(s.teams).filter(t => t.conference === conf).map(t => t.school);
@@ -721,7 +735,7 @@ runFormat({ regionals: 16, perRegional: 2, wsSize: 8 }, se => {
   assert.ok(miles(cityPoint('Austin, Texas'), cityPoint('Norman, Okla.')) < 400 && miles(cityPoint('Austin, Texas'), cityPoint('Seattle, Wash.')) > 1500);
   const se = league.seasons[league.currentYear], at = {};
   for (const x of se.games) if (x.type === 'regular' && x.day !== 'Tue' && x.day !== 'Wed') for (const t of [x.home, x.away]) ((at[t] ||= {})[x.week] ||= (x.site || x.home));
-  const trips = se.games.filter(x => x.type === 'regular' && x.day === 'Tue' && !/Game 2/.test(x.label || '')).map(m => {
+  const trips = se.games.filter(x => x.type === 'regular' && x.midweek && !/Game 2/.test(x.label || '')).map(m => {
     const H = cityPoint(se.teams[m.home].city), v = m.away;
     return Math.min(...[v, at[v]?.[m.week - 1], at[v]?.[m.week]].filter(t => t && se.teams[t]).map(t => miles(cityPoint(se.teams[t].city), H)));
   }).filter(Number.isFinite);

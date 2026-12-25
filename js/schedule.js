@@ -3,10 +3,9 @@
 // three games each). A conference's size sets when its conference play
 // starts: one week per round of its round robin, up to 9 weeks, all ending on
 // the final weekend. The weeks before are non-conference weekend series. From week 4
-// (a setting) until the week before the last, every team also plays a
-// two-game midweek set: a Tuesday doubleheader or a
-// Tuesday and Wednesday game against the same opponent (or, in older
-// seasons, a single Tuesday game). Teams without a conference series in a
+// (a setting) until the week before the last, there are midweek
+// games on Tuesdays and Wednesdays, single or two at a time: each matchup is one
+// of the kinds in MIDWEEK that the settings allow, at random. Teams without a conference series in a
 // week get a non-conference series.
 // When `prev` (last season) is given, conference opponents who met last year
 // swap home and away.
@@ -17,13 +16,13 @@
 // each, hosted by one of them. Every team plays one or two of them.
 // Before those are drawn, the big neutral-site tournaments (showcases, a
 // setting) invite their teams: see `showcasesOf` and `showcaseWeek`.
-// Midweek sets come about every other week (a setting; or every week), with
+// Teams play midweek about every other week (a setting; or every week), with
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261224230822';
-import { cityPoint, miles } from './geo.js?v=20261224230822';
-import { rng, shuffle, hashStr } from './util.js?v=20261224230822';
+import { isIndependent } from './standings.js?v=20261224232433';
+import { cityPoint, miles } from './geo.js?v=20261224232433';
+import { rng, shuffle, hashStr } from './util.js?v=20261224232433';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -40,7 +39,22 @@ export const SHOWCASE_LIMITS = { weeks: 4, teams: [8, 10, 12, 14, 16, 18, 20, 24
 export const showcasesOf = settings => settings?.showcases ?? DEFAULT_SHOWCASES;
 const SHOWCASE_DAYS = { 4: [['Thu', 0], ['Fri', 0], ['Sat', 0], ['Sun', 0]], 5: [['Thu', 0], ['Fri', 0], ['Sat', 0], ['Sat', 0.5], ['Sun', 0]], 6: [['Thu', 0], ['Fri', 0], ['Fri', 0.5], ['Sat', 0], ['Sat', 0.5], ['Sun', 0]] };
 const TOURNEY_NAMES = ['Classic', 'Invitational', 'Challenge', 'Showcase', 'Kickoff', 'Tournament'];
-export const MIDWEEK = { single: 'One game on Tuesday', doubleheader: 'Tuesday doubleheader', split: 'Tuesday and Wednesday', mixed: 'Mix of both' };
+// The kinds of midweek matchup: label, days, games. Each one is drawn at random
+// from the kinds switched on (settings.midweekKinds; every kind to begin with,
+// none = no midweek games). settings.midweek is from before that.
+export const MIDWEEK = {
+  'dh-tue': ['Tuesday doubleheader', ['Tue', 'Tue']], 'dh-wed': ['Wednesday doubleheader', ['Wed', 'Wed']],
+  'one-tue': ['Single game Tuesday', ['Tue']], 'one-wed': ['Single game Wednesday', ['Wed']], split: ['One game Tuesday, one Wednesday', ['Tue', 'Wed']],
+};
+const OLD_MIDWEEK = { single: ['one-tue'], doubleheader: ['dh-tue'], split: ['split'] };
+export const midweekKinds = settings => Object.keys(MIDWEEK).filter(k => (settings?.midweekKinds ?? OLD_MIDWEEK[settings?.midweek] ?? Object.keys(MIDWEEK)).includes(k));
+// Midweek games a team plays on average in a week it has a matchup, and in a
+// season of `weeks` midweeks. The total is the same with single games mixed in:
+// teams just play midweek more often.
+export function midweekPlan(settings, weeks) {
+  const kinds = midweekKinds(settings), sizes = kinds.map(k => MIDWEEK[k][1].length), avg = sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : 0;
+  return { kinds, avg, total: (settings?.midweekFreq ?? 'half') === 'every' ? weeks * avg : Math.min(weeks * avg, weeks * 0.6 * Math.max(0, ...sizes)) };
+}
 
 // Conference weeks for a season of `regWeeks` weeks whose largest
 // conference round robin needs `rounds` weeks.
@@ -328,7 +342,6 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   };
 
   const REG = season.settings?.regWeeks ?? DEFAULT_REG_WEEKS;
-  const midweek = season.settings?.midweek ?? 'mixed';
   const midStart = season.settings?.midweekStart ?? DEFAULT_MIDWEEK_START;
   const midSkipLast = season.settings?.midweekSkipLast ?? true;
   season.regWeeks = REG;
@@ -495,12 +508,12 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const midWeeks = [];
   for (let w = midStart; w <= REG - (midSkipLast ? 1 : 0); w++) midWeeks.push(w);
   const freq = season.settings?.midweekFreq ?? 'half';
-  const perSet = midweek === 'single' ? 1 : 2;
-  // Sets each team should play: every week, or about half the weeks with
-  // more for teams that played fewer weekend games (and fewer for more).
+  const { kinds, avg: perSet, total: midTotal } = midweekPlan(season.settings, midWeeks.length);
+  if (!kinds.length) return games;
+  // Midweek games each team should play: more for teams that played fewer on
+  // weekends, and fewer for more.
   const avgWeekend = names.reduce((a, n) => a + played[n], 0) / (names.length || 1);
-  const need = Object.fromEntries(names.map(n => [n, freq === 'every' ? midWeeks.length
-    : Math.max(0, Math.min(midWeeks.length, Math.round(midWeeks.length * 0.6 + (avgWeekend - played[n]) / perSet)))]));
+  const need = Object.fromEntries(names.map(n => [n, Math.max(0, Math.round(midTotal + avgWeekend - played[n]))]));
   let midNo = 1;
   const satMid = {};
   // Where each team is around a midweek: its home, where it played last
@@ -534,25 +547,28 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   };
   midWeeks.forEach((week, i) => {
     const weeksLeft = midWeeks.length - i;
-    const pool = freq === 'every' ? names : names.filter(n => need[n] > 0 && (need[n] >= weeksLeft || r() < need[n] / weeksLeft));
-    const cost = near(week);
-    const { pairs: mids } = nearPairs(pool, teams, metMid, r, played, satMid, cost);
-    for (const [a, b] of mids) {
-      const [h, aw] = cost.host(a, b);
-      const fmt = midweek === 'mixed' ? (r() < 0.5 ? 'doubleheader' : 'split') : midweek;
-      if (fmt === 'single') {
-        games.push(blankGame(season, { week, day: 'Tue', order: DAY_ORDER.Tue, home: h, away: aw }));
-        homeCount[h]++; played[a]++; played[b]++;
-      } else {
-        const sid = `${season.year}-m${midNo++}`;
-        const two = fmt === 'doubleheader'
-          ? [{ day: 'Tue', order: DAY_ORDER.Tue, label: 'Doubleheader · Game 1' }, { day: 'Tue', order: DAY_ORDER.Tue + 0.5, label: 'Doubleheader · Game 2' }]
-          : [{ day: 'Tue', order: DAY_ORDER.Tue }, { day: 'Wed', order: DAY_ORDER.Wed }];
-        for (const x of two) games.push(blankGame(season, { week, home: h, away: aw, series: sid, midweek: fmt, ...x }));
-        homeCount[h] += 2; played[a] += 2; played[b] += 2;
-      }
-      need[a]--; need[b]--;
-      metMid.add(key(a, b));
+    const pool = freq === 'every' ? names : names.filter(n => need[n] > 0 && (need[n] / perSet >= weeksLeft || r() < need[n] / perSet / weeksLeft));
+    const cost = near(week), on = {}; // on: the day of a team's only game so far this midweek
+    const place = (a, b, kind) => {
+      const [h, aw] = cost.host(a, b), days = MIDWEEK[kind][1], n = days.length, dh = n === 2 && days[0] === days[1], sid = n > 1 ? `${season.year}-m${midNo++}` : null;
+      days.forEach((day, k) => games.push(blankGame(season, { week, home: h, away: aw, series: sid, midweek: dh ? 'doubleheader' : n > 1 ? 'split' : 'single', day, order: DAY_ORDER[day] + (dh && k ? 0.5 : 0), ...(dh ? { label: `Doubleheader · Game ${k + 1}` } : {}) })));
+      homeCount[h] += n; metMid.add(key(a, b));
+      for (const t of [a, b]) { played[t] += n; need[t] -= n; on[t] = n === 1 ? days[0] : null; }
+    };
+    for (const [a, b] of nearPairs(pool, teams, metMid, r, played, satMid, cost).pairs) {
+      // Teams that are close to their total get a single game if there is one.
+      // Playing every week, single games also keep the totals together.
+      const left = (need[a] + need[b]) / 2, one = kinds.filter(k => MIDWEEK[k][1].length === 1), two = kinds.filter(k => MIDWEEK[k][1].length === 2);
+      let from = kinds;
+      if (one.length && two.length) { if (left < 1.5 || Math.min(need[a], need[b]) < 1) from = one; else if (freq === 'every') from = r() < left / weeksLeft - 1 ? two : one; }
+      place(a, b, from[Math.floor(r() * from.length)]);
+    }
+    // Some teams with one game play somebody else on the other day, and so does
+    // anyone who would run out of weeks.
+    const only = { ...on };
+    if (freq !== 'every') for (const [had, other] of [['Tue', 'one-wed'], ['Wed', 'one-tue']]) if (kinds.includes(other)) {
+      const again = names.filter(n => only[n] === had && need[n] > 0 && (r() < 0.35 || need[n] > (weeksLeft - 1) * perSet));
+      for (const [a, b] of nearPairs(again, teams, metMid, r, null, null, cost).pairs) place(a, b, other);
     }
   });
   return games;

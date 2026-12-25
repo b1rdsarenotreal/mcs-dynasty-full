@@ -1451,3 +1451,5 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
 .st-grid .st-foot { align-items: center; flex-wrap: wrap; } .st-grid .st-commish:not([open]) { flex: 0 0 auto; order: 2; }
 .st-grid .st-foot .spacer { min-width: 0; }
 @media (max-width: 640px) { .topbar { gap: 8px; } .brand { font-size: 17px; white-space: nowrap; } .brand-mark { display: none; } .season-picker { margin-left: auto; } }
+
+.mid-kinds { border: 0; padding: 0; margin: 0; display: grid; gap: 7px; } .mid-kinds legend { font-size: 12px; font-weight: 500; color: var(--muted); padding: 0; margin-bottom: 7px; } .mid-kinds p { margin: 0; }

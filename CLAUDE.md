@@ -179,6 +179,11 @@ still plays one or two early tournaments and 42-49 games.
 The owner's rule: from the first week of conference play, a non-conference series is Fri + Sat doubleheader or Fri
 doubleheader + Sat, at random (`'dh-early'` in `seriesDays`). `applyEarlyDh` moved the season already under way.
 
+## Midweek games
+
+The owner wants them free flowing: `MIDWEEK` in `js/schedule.js` lists the kinds and `midweekKinds` which are on
+(`settings.midweekKinds`; the old `settings.midweek` still works). `need` counts games, not sets, so totals hold.
+
 ## Standings page
 
 The owner wants three conferences to a row (`.st-grid`): three from 1180 px, two from 760. Tables must fit without
