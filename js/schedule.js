@@ -20,9 +20,9 @@
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261224232433';
-import { cityPoint, miles } from './geo.js?v=20261224232433';
-import { rng, shuffle, hashStr } from './util.js?v=20261224232433';
+import { isIndependent } from './standings.js?v=20261224234622';
+import { cityPoint, miles } from './geo.js?v=20261224234622';
+import { rng, shuffle, hashStr } from './util.js?v=20261224234622';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -278,12 +278,12 @@ const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const rival = (teams, a, b) => teams[a].conference === teams[b].conference && !isIndependent(teams[a].conference);
 
 // `k` rounds in which every team plays once, never a conference rival or the
-// same team twice. Teams of about the same strength are paired when they can be.
-function showcaseRounds(teams, list, k, met, strong, r) {
+// same team twice. Otherwise a random draw, not by ratings.
+function showcaseRounds(teams, list, k, met, r) {
   for (let attempt = 0; attempt < 60; attempt++) {
     const seen = new Set(), rounds = [];
     while (rounds.length < k) {
-      const cost = new Map(), c = (a, b) => { const q = key(a, b); if (!cost.has(q)) cost.set(q, Math.abs(strong(a) - strong(b)) + r() * 14 + (met.has(q) ? 40 : 0)); return cost.get(q); };
+      const cost = new Map(), c = (a, b) => { const q = key(a, b); if (!cost.has(q)) cost.set(q, r() + (met.has(q) ? 40 : 0)); return cost.get(q); };
       const pairs = [], left = new Set(shuffle(list, r)); let steps = 0;
       const solve = () => {
         if (!left.size) return true;
@@ -391,7 +391,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
           const n = {}; field = [];
           for (const t of pool) { const c = teams[t].conference; if (field.length < size && (isIndependent(c) || (n[c] || 0) < cap)) { field.push(t); n[c] = (n[c] || 0) + 1; } }
           if (field.length < size) continue;
-          for (let g = k; g >= 4 && !rounds; g--) rounds = showcaseRounds(teams, field, g, metSeries, t => lvl[t], r);
+          for (let g = k; g >= 4 && !rounds; g--) rounds = showcaseRounds(teams, field, g, metSeries, r);
         }
       }
       if (!rounds) continue;
