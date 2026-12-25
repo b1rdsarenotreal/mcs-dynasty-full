@@ -186,6 +186,16 @@ doubleheader + Sat, at random (`'dh-early'` in `seriesDays`). `applyEarlyDh` mov
 The owner wants them free flowing: `MIDWEEK` in `js/schedule.js` lists the kinds and `midweekKinds` which are on
 (`settings.midweekKinds`; the old `settings.midweek` still works). `need` counts games, not sets, so totals hold.
 
+## Travel in the schedule (December 2026)
+
+The owner caught Florida hosting Wisconsin, flying to Fullerton for one Thursday game and hosting Georgia the next
+day. The limits in `js/schedule.js` (`THU_MILES`, `MID_MILES`, `WEEKEND_JITTER`, `BYE_MILES`, `FLIGHT`) come from real
+Division I schedules (2022-2026, PEAR data, as saved in the public `ncaa-softball-dynasty` repo). A lone Thursday game has to
+be within 300 miles of both the next stop and the idle team; no such opponent means the weekend off. Teams with one
+play no midweek games that week. `near` is the cost of a midweek trip; teams behind on games may go farther (`late`,
+`far`). Loosening one of these brings back wild trips; tightening one leaves West Coast teams short of games in the
+45-team start (check both leagues).
+
 ## Standings page
 
 The owner wants three conferences to a row (`.st-grid`): three from 1180 px, two from 760. Tables must fit without

@@ -20,9 +20,9 @@
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261225000722';
-import { cityPoint, miles } from './geo.js?v=20261225000722';
-import { rng, shuffle, hashStr } from './util.js?v=20261225000722';
+import { isIndependent } from './standings.js?v=20261225115723';
+import { cityPoint, miles } from './geo.js?v=20261225115723';
+import { rng, shuffle, hashStr } from './util.js?v=20261225115723';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -202,40 +202,19 @@ export function roundRobin(teams, r) {
   return rounds;
 }
 
-// Pair teams across conferences, avoiding repeat opponents when possible.
-function crossPairs(pool, teams, met, r, played = null, sat = null) {
-  // With an odd number, one team sits out: whoever has played the most,
-  // then whoever has sat out least.
-  let idle = [];
-  if (pool.length % 2 && played) {
-    const most = Math.max(...pool.map(t => played[t]));
-    const top = pool.filter(t => played[t] === most);
-    const fewest = Math.min(...top.map(t => sat?.[t] || 0));
-    const cands = top.filter(t => (sat?.[t] || 0) === fewest);
-    idle = [cands[Math.floor(r() * cands.length)]];
-    pool = pool.filter(t => t !== idle[0]);
-    if (sat) sat[idle[0]] = (sat[idle[0]] || 0) + 1;
-  }
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const left = shuffle(pool, r), pairs = [];
-    let ok = true;
-    while (left.length > 1) {
-      const a = left.shift();
-      let j = left.findIndex(b => !rival(teams, a, b) && !met.has(key(a, b)));
-      if (j < 0 && attempt > 120) j = left.findIndex(b => !rival(teams, a, b));
-      if (j < 0) { ok = false; break; }
-      pairs.push([a, left.splice(j, 1)[0]]);
-    }
-    if (ok) return { pairs, idle: [...idle, ...left] };
-  }
-  return { pairs: [], idle: [...idle, ...pool] };
-}
-// Midweek pairs that make geographic sense when they can: like crossPairs,
-// but each team is matched with the cheapest partner by `cost` (miles, plus
-// a little randomness so it isn't always the nearest school), then pairs
-// are swapped around while that lowers the total. Teams not met yet come first.
+// Pairs of teams from different conferences that make geographic sense: each
+// team is matched with the cheapest partner by `cost` (miles, plus up to
+// `jitter` of luck so it isn't always the nearest school), then pairs are
+// swapped around while that lowers the total. Teams not met yet come first,
+// and nobody is paired when it costs more than `max`. With an odd number, one
+// team sits out: whoever has played the most, then whoever has sat out least.
 const NEAR_JITTER = 350, NEAR_REPEAT = 3000;
-function nearPairs(pool, teams, met, r, played, sat, cost) {
+// Travel, after real Division I schedules (2022-2026, from PEAR's data): a
+// midweek road trip is about 125 miles, 95% are under 850; a non-conference
+// series is about 400; a team hardly ever plays more than 250 miles away the
+// day before another game, or flies across the country for one game.
+const THU_MILES = 300, MID_MILES = 800, WEEKEND_JITTER = 700, BYE_MILES = 1700, FLIGHT = 900;
+function nearPairs(pool, teams, met, r, played, sat, cost, { jitter = NEAR_JITTER, max = Infinity } = {}) {
   let idle = [];
   if (pool.length % 2 && played) {
     const most = Math.max(...pool.map(t => played[t]));
@@ -249,9 +228,10 @@ function nearPairs(pool, teams, met, r, played, sat, cost) {
   const jit = new Map();
   const c = (a, b) => {
     if (rival(teams, a, b)) return Infinity;
-    const k = key(a, b);
-    if (!jit.has(k)) jit.set(k, r() * NEAR_JITTER);
-    return cost(a, b) + jit.get(k) + (met.has(k) ? NEAR_REPEAT : 0);
+    const k = key(a, b), d = cost(a, b);
+    if (d > (typeof max === 'function' ? max(a, b) : max)) return Infinity;
+    if (!jit.has(k)) jit.set(k, r() * jitter);
+    return d + jit.get(k) + (met.has(k) ? NEAR_REPEAT : 0);
   };
   const left = shuffle(pool, r), pairs = [], out = [];
   while (left.length > 1) {
@@ -260,6 +240,16 @@ function nearPairs(pool, teams, met, r, played, sat, cost) {
     left.forEach((b, j) => { const x = c(a, b); if (x < bc) { bc = x; best = j; } });
     if (best < 0) { out.push(a); continue; }
     pairs.push([a, left.splice(best, 1)[0]]);
+  }
+  out.push(...left.splice(0));
+  // Two teams left over that can't play each other (conference rivals, say)
+  // split up another pair, so as many teams as possible get a game.
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    const x = out[i], y = out[j]; let best = null, bc = Infinity;
+    pairs.forEach(([a, b], k) => { for (const [p, q] of [[a, b], [b, a]]) { const d = c(x, p) + c(y, q) - c(a, b); if (d < bc) { bc = d; best = [k, p, q]; } } });
+    if (!best) continue;
+    pairs[best[0]] = [x, best[1]]; pairs.push([y, best[2]]);
+    out.splice(j, 1); out.splice(i, 1); i--; break;
   }
   // Swap partners between two pairs when that lowers their combined cost.
   for (let pass = 0, better = true; better && pass < 6; pass++) {
@@ -474,6 +464,9 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   };
 
   // ---- weekends ----
+  const home = Object.fromEntries(names.map(n => [n, cityPoint(teams[n].city)]));
+  const roadTrip = (a, b) => miles(home[a], home[b]) ?? 600; // no location: neither near nor far
+  const thuWeek = {}; // week -> teams with a lone Thursday game
   const satWeekend = {};
   for (let week = 1; week <= REG; week++) {
     const busy = new Set();
@@ -484,22 +477,29 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const away = showcaseWeek(week, names.filter(n => !busy.has(n)));
     const inTourney = new Set([...away, ...tourneyWeek(week, names.filter(n => !busy.has(n) && !away.has(n)))]);
     const free = names.filter(n => !busy.has(n) && !inTourney.has(n));
-    const { pairs, idle } = crossPairs(free, teams, metSeries, r, played, satWeekend);
+    const { pairs, idle } = nearPairs(free, teams, metSeries, r, played, satWeekend, roadTrip, { jitter: WEEKEND_JITTER, max: week >= confStart ? BYE_MILES : Infinity });
     for (const [a, b] of pairs) { const [h, aw] = orient(a, b); addSeries(week, h, aw, false); }
     // A team without a weekend series (a conference bye with nobody else free,
-    // or the odd team out) plays one Thursday game against a team from
-    // another conference, preferably one it hasn't played and one with
-    // fewer games so far. Teams in a tournament that week are busy Thursday.
-    const thu = new Set();
+    // or the odd team out) plays a Thursday game, but only a short trip: a
+    // neighbor visits, or a team on its way to a series nearby stops by, or
+    // it visits a neighbor that's home that weekend. Otherwise it's off, like
+    // real teams on a bye, and makes up the games midweek.
+    const thu = new Set(), stay = {};
+    for (const g of games) if (g.week === week && !g.tourney) stay[g.home] = stay[g.away] = home[g.home];
+    const close = (p, q) => { const d = miles(p, q); return d !== null && d <= THU_MILES; };
     for (const a of shuffle(idle, r)) {
-      const opts = names.filter(b => b !== a && !thu.has(b) && !idle.includes(b) && !inTourney.has(b) && !rival(teams, a, b));
+      const opts = [];
+      for (const b of names) {
+        if (b === a || thu.has(b) || idle.includes(b) || inTourney.has(b) || !stay[b] || rival(teams, a, b)) continue;
+        if (close(stay[b], home[a])) opts.push([a, b]);
+        if (stay[b] === home[b] && close(home[a], home[b])) opts.push([b, a]);
+      }
       if (!opts.length) continue;
-      const score = b => (metThu.has(key(a, b)) ? 100 : 0) + (metSeries.has(key(a, b)) ? 10 : 0) + played[b] + r();
-      const b = opts.reduce((x, y) => (score(y) < score(x) ? y : x));
-      const [h, aw] = orient(a, b);
+      const score = ([h, aw]) => { const b = h === a ? aw : h; return (metThu.has(key(a, b)) ? 100 : 0) + (metSeries.has(key(a, b)) ? 10 : 0) + played[b] + (homeCount[h] - homeCount[aw]) / 4 + r(); };
+      const at = new Map(opts.map(o => [o, score(o)])), [h, aw] = opts.reduce((x, y) => (at.get(y) < at.get(x) ? y : x)), b = h === a ? aw : h;
       games.push(blankGame(season, { week, day: 'Thu', order: DAY_ORDER.Thu, home: h, away: aw }));
       homeCount[h]++; played[a]++; played[b]++;
-      thu.add(a); thu.add(b); metThu.add(key(a, b));
+      thu.add(a); thu.add(b); metThu.add(key(a, b)); (thuWeek[week] ||= new Set()).add(a).add(b);
     }
   }
 
@@ -514,12 +514,10 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const avgWeekend = names.reduce((a, n) => a + played[n], 0) / (names.length || 1);
   const need = Object.fromEntries(names.map(n => [n, Math.max(0, Math.round(midTotal + avgWeekend - played[n]))]));
   let midNo = 1;
-  const satMid = {};
   // Where each team is around a midweek: its home, where it played last
   // weekend, and where it plays this weekend. A midweek game is at one of
   // the two schools, so the trip is from wherever the visitor is nearest.
-  const home = Object.fromEntries(names.map(n => [n, cityPoint(teams[n].city)]));
-  const weekendAt = {}, weekendVs = new Set();
+  const weekendAt = {}, weekendVs = new Set(), lastMid = {}; // lastMid: a pair's last midweek and its host
   for (const g of games) {
     if (g.day === 'Tue' || g.day === 'Wed') continue;
     const at = g.showcase ? venueAt[g.tourney] : home[g.site || g.home];
@@ -527,18 +525,28 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     weekendVs.add(`${g.week}|${key(g.home, g.away)}`);
   }
   const near = week => {
-    const spots = t => [home[t], weekendAt[t]?.[week - 1], weekendAt[t]?.[week]].filter(Boolean);
-    const trip = (from, to) => (to ? Math.min(...spots(from).map(p => miles(p, to))) : Infinity);
+    // How far out of its way a visitor goes: the trip from home, or a stop
+    // on the road between last weekend's site and this weekend's.
+    const trip = (t, to) => {
+      const from = weekendAt[t]?.[week - 1] || home[t], next = weekendAt[t]?.[week] || home[t], d = miles(home[t], to);
+      if (d === null) return Infinity;
+      return Math.min(d, Math.max(0, miles(from, to) + miles(to, next) - miles(from, next)) / 2 + Math.max(miles(from, to), miles(to, next)) / 4);
+    };
+    // Long flights on either side of a midweek game at `to`, two days apart.
+    const flights = (t, to) => [weekendAt[t]?.[week - 1], weekendAt[t]?.[week]].filter(p => p && miles(p, to) > FLIGHT).length * 500;
+    const visit = (v, h) => { const d = trip(v, home[h]); return Number.isFinite(d) ? d + flights(v, home[h]) + flights(h, home[h]) : d; };
     const cost = (a, b) => {
-      const d = Math.min(trip(a, home[b]), trip(b, home[a]));
+      const d = Math.min(visit(a, b), visit(b, a));
       // Not the team it just played or is about to play on the weekend.
-      const again = weekendVs.has(`${week - 1}|${key(a, b)}`) || weekendVs.has(`${week}|${key(a, b)}`) ? 1500 : 0;
-      return (Number.isFinite(d) ? d : 600) + again; // no location: neither near nor far
+      const again = weekendVs.has(`${week - 1}|${key(a, b)}`) || weekendVs.has(`${week}|${key(a, b)}`) || week - lastMid[key(a, b)]?.week < 4 ? 1500 : 0;
+      return (Number.isFinite(d) ? d : 600) + again;
     };
     // Host: the school the visitor can reach more easily, unless that would
     // tip home games too far one way; otherwise the usual home balance.
     cost.host = (a, b) => {
-      const atA = trip(b, home[a]), atB = trip(a, home[b]);
+      const last = lastMid[key(a, b)]; // a rematch is at the other school
+      if (last) return last.host === a ? [b, a] : [a, b];
+      const atA = visit(b, a), atB = visit(a, b);
       if (Number.isFinite(atA) && Number.isFinite(atB) && Math.abs(atA - atB) > 150 && Math.abs(homeCount[a] - homeCount[b]) <= 4) return atA < atB ? [a, b] : [b, a];
       return orient(a, b);
     };
@@ -546,20 +554,35 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   };
   midWeeks.forEach((week, i) => {
     const weeksLeft = midWeeks.length - i;
-    const pool = freq === 'every' ? names : names.filter(n => need[n] > 0 && (need[n] / perSet >= weeksLeft || r() < need[n] / perSet / weeksLeft));
+    const pool = freq === 'every' ? names.filter(n => !thuWeek[week]?.has(n)) : names.filter(n => !thuWeek[week]?.has(n) && need[n] > 0 && (need[n] / perSet >= weeksLeft || r() < need[n] / perSet / weeksLeft));
     const cost = near(week), on = {}; // on: the day of a team's only game so far this midweek
     const place = (a, b, kind) => {
       const [h, aw] = cost.host(a, b), days = MIDWEEK[kind][1], n = days.length, dh = n === 2 && days[0] === days[1], sid = n > 1 ? `${season.year}-m${midNo++}` : null;
       days.forEach((day, k) => games.push(blankGame(season, { week, home: h, away: aw, series: sid, midweek: dh ? 'doubleheader' : n > 1 ? 'split' : 'single', day, order: DAY_ORDER[day] + (dh && k ? 0.5 : 0), ...(dh ? { label: `Doubleheader · Game ${k + 1}` } : {}) })));
-      homeCount[h] += n; metMid.add(key(a, b));
+      homeCount[h] += n; metMid.add(key(a, b)); lastMid[key(a, b)] = { week, host: h };
       for (const t of [a, b]) { played[t] += n; need[t] -= n; on[t] = n === 1 ? days[0] : null; }
     };
-    for (const [a, b] of nearPairs(pool, teams, metMid, r, played, satMid, cost).pairs) {
+    // Teams running out of weeks for their games go farther, if they must.
+    const late = n => need[n] / perSet / weeksLeft, far = (a, b) => MID_MILES + 2400 * Math.min(1.5, Math.max(0, Math.max(late(a), late(b)) - 0.6));
+    const opts = { jitter: 120, max: far }, { pairs } = nearPairs(pool, teams, metMid, r, null, null, cost, opts);
+    // And anyone still looking calls a neighbor that had the week free.
+    const set = new Set(pairs.flat()), rest = pool.filter(n => !set.has(n)).sort((a, b) => late(b) - late(a));
+    for (const a of rest) {
+      if (set.has(a)) continue;
+      const free = names.filter(b => b !== a && !set.has(b) && !thuWeek[week]?.has(b) && need[b] > 0 && !rival(teams, a, b) && cost(a, b) <= far(a, b));
+      const c = b => cost(a, b) + (metMid.has(key(a, b)) ? 600 : 0) - late(b) * 300;
+      if (free.length) { const b = free.reduce((x, y) => (c(y) < c(x) ? y : x)); pairs.push([a, b]); set.add(a).add(b); }
+    }
+    for (const [a, b] of pairs) {
       // Teams that are close to their total get a single game if there is one.
       // Playing every week, single games also keep the totals together.
       const left = (need[a] + need[b]) / 2, one = kinds.filter(k => MIDWEEK[k][1].length === 1), two = kinds.filter(k => MIDWEEK[k][1].length === 2);
       let from = kinds;
       if (one.length && two.length) { if (left < 1.5 || Math.min(need[a], need[b]) < 1) from = one; else if (freq === 'every') from = r() < left / weeksLeft - 1 ? two : one; }
+      // Back from a long flight, play on Wednesday; before one, on Tuesday.
+      const [h] = cost.host(a, b), flew = w => [a, b].some(t => miles(weekendAt[t]?.[w], home[h]) > FLIGHT), back = flew(week - 1), off = flew(week);
+      const day = back === off ? null : back ? 'Wed' : 'Tue', better = day ? from.filter(k => MIDWEEK[k][1].every(d => d === day)) : from;
+      if (better.length) from = better;
       place(a, b, from[Math.floor(r() * from.length)]);
     }
     // Some teams with one game play somebody else on the other day, and so does
@@ -567,7 +590,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const only = { ...on };
     if (freq !== 'every') for (const [had, other] of [['Tue', 'one-wed'], ['Wed', 'one-tue']]) if (kinds.includes(other)) {
       const again = names.filter(n => only[n] === had && need[n] > 0 && (r() < 0.35 || need[n] > (weeksLeft - 1) * perSet));
-      for (const [a, b] of nearPairs(again, teams, metMid, r, null, null, cost).pairs) place(a, b, other);
+      for (const [a, b] of nearPairs(again, teams, metMid, r, null, null, cost, { jitter: 120, max: MID_MILES }).pairs) place(a, b, other);
     }
   });
   return games;

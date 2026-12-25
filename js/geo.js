@@ -26,6 +26,8 @@ const STATES = [
 const norm = x => String(x || '').toLowerCase().replace(/[.\s]/g, '');
 const BY_NAME = new Map(), CODE = new Map();
 for (const [full, ap, code, lat, lng] of STATES) for (const k of [full, ap, code]) { BY_NAME.set(norm(k), [lat, lng]); CODE.set(norm(k), code); }
+// Other ways people write them.
+for (const [k, code] of [['Cali.', 'CA'], ['Cal.', 'CA'], ['Tex.', 'TX'], ['Penn.', 'PA']]) { const of = STATES.find(s => s[2] === code); if (of) { BY_NAME.set(norm(k), [of[3], of[4]]); CODE.set(norm(k), code); } }
 // Home cities, so distances inside a big state (Arcata to San Diego) are real.
 // [city, state code, lat, lng]; other cities fall back to their state's center.
 const CITIES = [

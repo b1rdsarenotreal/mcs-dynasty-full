@@ -38,7 +38,7 @@ assert.ok(reg.every(g => ['Fri', 'Sat', 'Sun', 'Tue', 'Wed', 'Thu'].includes(g.d
 // games for teams without a weekend series, against another conference.
 assert.ok(reg.every(g => g.confGame || s.teams[g.home].conference !== s.teams[g.away].conference), 'no non-conference games between conference rivals');
 const thuGames = reg.filter(g => g.day === 'Thu');
-assert.ok(thuGames.length > 0 && thuGames.every(g => !g.series && !g.confGame), 'Thursday games are single non-conference games');
+assert.ok(thuGames.every(g => !g.series && !g.confGame), 'Thursday games are single non-conference games');
 // Once a conference starts conference play, its teams play a conference series
 // every weekend (or a Thursday game / weekend series in a bye week).
 const confStart = {};
@@ -72,6 +72,27 @@ const counts = Object.values(per);
 const hist={}; counts.forEach(c=>hist[c]=(hist[c]||0)+1); console.log('games-per-team histogram', JSON.stringify(hist));
 console.log('games per team', Math.min(...counts), '-', Math.max(...counts), 'total', reg.length);
 assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 games per team');
+{ // Travel: a lone Thursday game is a short trip, before or after which nobody crosses the country.
+  const { generateSchedule } = await import('../js/schedule.js'), { cityPoint, miles } = await import('../js/geo.js');
+  assert.deepEqual(cityPoint('Carson, Cali.'), cityPoint('Carson, Calif.'));
+  const at = Object.fromEntries(Object.entries(s.teams).map(([n, t]) => [n, cityPoint(t.city)])), D = { Tue: 0, Wed: 1, Thu: 2, Fri: 3, Sat: 4, Sun: 5 }, mid = [], again = [];
+  let wild = 0, lone = 0; const N = 20;
+  for (let i = 1; i <= N; i++) {
+    const g = generateSchedule({ year: 2016, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 13), last = {};
+    for (const t of Object.keys(s.teams)) {
+      const l = g.filter(x => x.week > 3 && (x.home === t || x.away === t)).sort((a, b) => a.week - b.week || a.order - b.order);
+      l.forEach((x, k) => {
+        const p = l[k - 1], gap = p ? (x.week - p.week) * 7 + D[x.day] - D[p.day] : 9, d = p ? miles(at[p.home], at[x.home]) : 0;
+        if (gap === 1 && (p.day === 'Thu' || x.day === 'Thu')) assert.ok(d <= 300, `${t}: ${p.home} ${p.day}, ${x.home} ${x.day}`);
+        if (gap <= 2 && x.home === t && p.home !== t && d > 1000) wild++;
+        if (x.day === 'Thu') { lone++; assert.ok(!l.some(y => y.week === x.week && y.midweek), `${t}: no midweek game before a Thursday game`); }
+        if (x.midweek && x.away === t && !p?.midweek) mid.push(miles(at[t], at[x.home]));
+      });
+    }
+  }
+  mid.sort((a, b) => a - b); console.log(`travel, a season: ${(lone / 2 / N).toFixed(1)} lone Thursday games, ${(wild / N).toFixed(1)} flights home of 1,000+ miles within two days; midweek trips: median ${Math.round(mid[mid.length >> 1])} miles`);
+  assert.ok(wild / N < 5 && mid[mid.length >> 1] < 700, 'realistic travel');
+}
 { // Neutral-site invitations and matchups don't go by ratings.
   const { generateSchedule } = await import('../js/schedule.js'), o = t => s.teams[t].off + s.teams[t].pit + s.teams[t].def, names = Object.keys(s.teams).sort((a, b) => o(b) - o(a)), n = {};
   for (let i = 1; i <= 40; i++) for (const t of new Set(generateSchedule({ year: 2016, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 11).filter(g => g.showcase).flatMap(g => [`${g.tourney}|${g.home}`, `${g.tourney}|${g.away}`]))) n[t.split('|')[1]] = (n[t.split('|')[1]] || 0) + 1;
@@ -82,7 +103,7 @@ assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 g
   const { generateSchedule } = await import('../js/schedule.js'), gaps = [];
   for (let i = 1; i <= 30; i++) { const n = {}; for (const g of generateSchedule({ year: 2016 + i % 9, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 7)) for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1; gaps.push(Math.max(...Object.values(n)) - Math.min(...Object.values(n))); }
   const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length; console.log('busiest to least busy team, 30 schedules:', avg.toFixed(1));
-  assert.ok(avg <= 3.4 && Math.max(...gaps) <= 8, 'season totals stay close together');
+  assert.ok(avg <= 4.2 && Math.max(...gaps) <= 8, 'season totals stay close together');
 }
 // Early-season tournaments: weeks 1-3, Thursday to Sunday round robins of 5
 // or 6 teams with no two from the same conference; every team plays one or
