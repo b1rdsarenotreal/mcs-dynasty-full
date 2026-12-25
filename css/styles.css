@@ -1206,7 +1206,7 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .sch-acts .btn { min-height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid #4a5464; background: none; color: #fff; }
 .sch-acts .btn:hover { border-color: #fff; background: none; color: #fff; }
 .sch-acts .btn.primary, .sch-acts .btn.primary:hover { background: #009cde; border-color: #009cde; color: #001726; }
-.infield { position: relative; flex: none; width: 340px; height: 410px; margin: 0 100px; }
+.infield { position: relative; flex: none; width: 340px; height: 410px; margin: 0 124px 0 100px; }
 .if-dirt { position: absolute; left: 0; top: 0; width: 340px; height: 370px; overflow: visible; }
 .if-grass { fill: #141a22; stroke: #39424f; stroke-width: 5; stroke-linejoin: round; } .if-hill { fill: #222a35; }
 .if-dirt polyline { fill: none; stroke: #009cde; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }

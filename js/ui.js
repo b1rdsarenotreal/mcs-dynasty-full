@@ -1,17 +1,17 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261225123500';
-import { logoFor, confLogoFor } from './logos.js?v=20261225123500';
-import { LOGO_ALIASES } from './data.js?v=20261225123500';
-import { ovr, winProbability } from './sim.js?v=20261225123500';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225123500';
-import { latestPoll, pollRankMap } from './polls.js?v=20261225123500';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225123500';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225123500';
-import { DAY_ORDER } from './schedule.js?v=20261225123500';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225123500';
-import { esc, hexCode } from './util.js?v=20261225123500';
+import { saveLeague } from './store.js?v=20261225144420';
+import { logoFor, confLogoFor } from './logos.js?v=20261225144420';
+import { LOGO_ALIASES } from './data.js?v=20261225144420';
+import { ovr, winProbability } from './sim.js?v=20261225144420';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225144420';
+import { latestPoll, pollRankMap } from './polls.js?v=20261225144420';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225144420';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225144420';
+import { DAY_ORDER } from './schedule.js?v=20261225144420';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225144420';
+import { esc, hexCode } from './util.js?v=20261225144420';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -133,7 +133,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261225123500';
+export { wsShort } from './util.js?v=20261225144420';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
