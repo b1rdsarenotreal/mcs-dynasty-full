@@ -42,7 +42,7 @@ assert.ok(ch[0] >= -16 && ch[ch.length - 1] <= 16, `extremes ${ch[0]} to ${ch[ch
   const m = l => l.reduce((n, x) => n + x[1], 0) / l.length; assert.ok(m(by.slice(-15)) > m(by.slice(0, 15)) - 0.4, `over ${m(by.slice(-15)).toFixed(1)}, under ${m(by.slice(0, 15)).toFixed(1)}`); }
 
 // Recruits: named people with stars and hometowns; better programs sign better ones.
-assert.ok(d.pool.every(p => p.name && p.home && p.stars >= 2 && p.pot >= overall(p) && p.cls === 1));
+assert.ok(d.pool.every(p => p.name && p.home && p.stars >= 2 && (p.pot >= overall(p) || p.gem === -1) && p.cls === 1));
 const avg = l => l.reduce((a, b) => a + b, 0) / l.length, starOf = n => avg(d.pool.filter(p => p.stars === n).map(overall));
 assert.ok(starOf(5) > starOf(4) && starOf(4) > starOf(3) && starOf(3) > starOf(2));
 const order = Object.values(d.teams).sort((a, b) => b.dev.prestige - a.dev.prestige).map(t => t.school), rk = l => avg(l.map(k => plan.classes[k].rank));

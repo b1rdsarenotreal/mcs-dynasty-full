@@ -3,12 +3,12 @@
 // each team's roster and next season's schedule. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo, scoreRates, SCORE_KEY } from './ui.js?v=20261226000229';
-import { classOf, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261226000229';
-import { seasonStats } from './stats.js?v=20261226000229';
-import { starsLabel, REDSHIRT, potential } from './offseason.js?v=20261226000229';
-import { OFF_STEPS, draftSchedule } from './league.js?v=20261226000229';
-import { playerHref } from './boxscore.js?v=20261226000229';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo, scoreRates, SCORE_KEY } from './ui.js?v=20261226002821';
+import { classOf, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261226002821';
+import { seasonStats } from './stats.js?v=20261226002821';
+import { starsLabel, REDSHIRT, ceiling, ceilingText } from './offseason.js?v=20261226002821';
+import { OFF_STEPS, draftSchedule } from './league.js?v=20261226002821';
+import { playerHref } from './boxscore.js?v=20261226002821';
 
 // `step` is the one being looked at; draft.step is the furthest one reached.
 export const offUi = { year: 0, step: 1, tab: '', sched: '', team: '', recruits: 40, portal: 60 };
@@ -36,9 +36,9 @@ function playerCard(plan, id) {
   const f = findPlayer(plan, id); if (!f) return;
   const { p } = f, late = (plan.signees[f.school] || []).some(x => x.id === id && x.late), school = late && ctx.league.draft.step < 4 ? null : f.school, ch = plan.changes[id], seen = playerIndex(ctx.league.seasons[ctx.league.currentYear]).has(id);
   modal.innerHTML = `<div class="modal-head"><h2>${esc(p.name)}</h2><button class="btn ghost" data-x>✕</button></div><div class="modal-body stack">
-    <div>${p.stars ? `<span class="stars">${starsLabel(p.stars)}</span> ` : ''}${posOf(p)}${p.alt?.length ? ` <span class="muted">(also ${p.alt.join(', ')})</span>` : ''} · ${classOf(p)} · Bats ${p.bats}, throws ${p.throws}${p.home ? ` · ${esc(p.home)}` : ''}</div>
+    <div>${p.stars ? `<span class="stars">${starsLabel(p.stars)}</span> ` : ''}${posOf(p)}${p.alt?.length ? ` <span class="muted">(also ${p.alt.join(', ')})</span>` : ''} · ${classOf(p)} · Bats ${p.bats}, throws ${p.throws}${p.home ? ` · ${esc(p.home)}` : ''}${ceiling(p) ? ` · Ceiling ${ceilingText(p)}` : ''}</div>
     <div>${school ? teamTag(school) : '<span class="muted">Unsigned</span>'}${ch ? ` <span class="muted">Overall ${ch.from} last season, ${ch.to} now</span>` : p.nat ? ` <span class="muted">No. ${p.nat} recruit in the country</span>` : ''}</div>
-    <div class="scorecard sc-plain" title="${SCORE_KEY}">${scoreRates(p, school ? ctx.league.draft?.teams?.[school] || teamInfo(school) : null, p.pot != null ? [['Potential', p.pot]] : [])}</div>
+    <div class="scorecard sc-plain" title="${SCORE_KEY}">${scoreRates(p, school ? ctx.league.draft?.teams?.[school] || teamInfo(school) : null)}</div>
     ${seen ? `<a href="${playerHref(id)}" data-go>Stats and game log</a>` : ''}</div>`;
   $$('[data-x], [data-go]', modal).forEach(b => b.addEventListener('click', () => modal.close()));
   modal.onclose = null; modal.showModal();
@@ -68,13 +68,13 @@ function redshirtCard(plan) {
   const L = ctx.league, d = L.draft, f = offUi.team, last = L.seasons[L.currentYear], ix = playerIndex(last), all = Object.entries(plan.redshirts || {}), calls = d.calls.redshirt || {};
   if (last.settings?.redshirts === false) return '<div class="card recruit"><h2 style="margin:0 0 4px">Redshirts</h2><p class="small muted" style="margin:0">Redshirts are off. Turn them on in <a href="#/settings">Settings</a>.</p></div>';
   const st = seasonStats(last), n = all.reduce((k, [, x]) => k + x.picked.length, 0);
-  const rows = all.filter(([s]) => !f || s === f).flatMap(([s, x]) => x.pool.filter(id => f || x.picked.includes(id) || calls[id] !== undefined).map(id => ({ s, id, on: x.picked.includes(id), p: ix.get(id).p }))).sort((a, b) => b.on - a.on || a.s.localeCompare(b.s) || potential(b.p) - potential(a.p));
+  const rows = all.filter(([s]) => !f || s === f).flatMap(([s, x]) => x.pool.filter(id => f || x.picked.includes(id) || calls[id] !== undefined).map(id => ({ s, id, on: x.picked.includes(id), p: ix.get(id).p }))).sort((a, b) => b.on - a.on || a.s.localeCompare(b.s) || (ceiling(b.p)?.[1] || 0) - (ceiling(a.p)?.[1] || 0));
   const row = x => { const b = st.bat[x.id], a = st.pit[x.id], g = Math.max(b?.g || 0, a?.g || 0), c = calls[x.id];
-    return `<tr><td><b>${esc(x.p.name)}</b> <span class="muted small">${classOf(x.p)} · ${posOf(x.p)}</span></td><td>${teamTag(x.s)}</td><td class="num">${overall(current(x.p, last.rosters[x.s], last.teams[x.s]))}</td><td class="num">${potential(x.p)}</td><td class="num">${g}</td><td>${x.on ? '<b>Redshirts</b>' : '<span class="muted">Moves up a class</span>'}${c !== undefined ? ' <span class="badge manual">Your call</span>' : ''}</td>
+    return `<tr><td><b>${esc(x.p.name)}</b> <span class="muted small">${classOf(x.p)} · ${posOf(x.p)}</span></td><td>${teamTag(x.s)}</td><td class="num">${overall(current(x.p, last.rosters[x.s], last.teams[x.s]))}</td><td class="num nowrap">${ceilingText(x.p)}</td><td class="num">${g}</td><td>${x.on ? '<b>Redshirts</b>' : '<span class="muted">Moves up a class</span>'}${c !== undefined ? ' <span class="badge manual">Your call</span>' : ''}</td>
       <td><select data-rs="${esc(x.id)}" data-school="${esc(x.s)}" aria-label="Redshirt ${esc(x.p.name)}?"><option value="">Coach's choice</option><option value="1" ${c === true ? 'selected' : ''}>Redshirt him</option><option value="0" ${c === false ? 'selected' : ''}>Don't redshirt</option></select></td></tr>`; };
   return `<details class="card recruit rs-card" ${offUi.rs ? 'open' : ''}><summary><b>Redshirts</b> <span class="muted small">${n} player${n === 1 ? '' : 's'} kept a year of eligibility</span></summary>
     <p class="small muted" style="margin:8px 0 12px">A freshman or sophomore who hardly played can come back in the same class. The limits: once in a career, ${REDSHIRT.team} a year from one school, and no more than ${REDSHIRT.games} games and ${REDSHIRT.pa} plate appearances for a hitter, or ${REDSHIRT.armGames} games and ${REDSHIRT.bf} batters for a pitcher. He develops about half as fast that year, and he can't go in the portal this offseason.${f ? '' : ' Pick a team below to see everyone who could.'}</p>
-    ${rows.length ? `<div class="table-wrap"><table class="rec-table"><thead><tr><th>Player</th><th>Team</th><th class="num">OVR</th><th class="num">Potential</th><th class="num" title="Games he got into">Games</th><th>Decision</th><th>Override</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<p class="muted">Nobody${f ? ` at ${esc(f)}` : ''} could redshirt.</p>`}</details>`;
+    ${rows.length ? `<div class="table-wrap"><table class="rec-table"><thead><tr><th>Player</th><th>Team</th><th class="num">OVR</th><th class="num" title="Best guess at where he'll be as a senior">Ceiling</th><th class="num" title="Games he got into">Games</th><th>Decision</th><th>Override</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<p class="muted">Nobody${f ? ` at ${esc(f)}` : ''} could redshirt.</p>`}</details>`;
 }
 
 export function recruitTab(plan) {
@@ -86,15 +86,15 @@ export function recruitTab(plan) {
   const world = d.pool.filter(p => p.country).length, list = d.pool.filter(p => (!f || where[p.id]?.s === f) && (!offUi.world || p.country));
   const race = !!L0.recruits?.pool;
   const row = p => { const w = where[p.id], call = d.calls.sign[p.id];
-    return `<tr><td class="num muted">${p.nat}</td><td class="stars">${starsLabel(p.stars)}</td><td><button class="linkish" ${pbtn(p.id)}>${esc(p.name)}</button> <span class="muted small">${posOf(p)}</span><div class="small muted">${esc(p.home)}</div></td><td class="num"><b>${overall(p)}</b></td><td class="num">${p.pot}</td>
+    return `<tr><td class="num muted">${p.nat}</td><td class="stars">${starsLabel(p.stars)}</td><td><button class="linkish" ${pbtn(p.id)}>${esc(p.name)}</button> <span class="muted small">${posOf(p)}</span><div class="small muted">${esc(p.home)}</div></td><td class="num"><b>${overall(p)}</b></td><td class="num nowrap">${ceilingText(p)}</td>
       <td>${w ? teamTag(w.s) : `<span class="muted">${open ? 'Unsigned' : 'Still looking'}</span>`}${w?.late ? ' <span class="muted small">Late</span>' : ''}${w?.flip ? ` <span class="muted small">Flipped from ${esc(w.flip)}</span>` : w && race && w.since === undefined && !w.late && !w.forced ? ' <span class="muted small">Signing Day</span>' : ''}${w?.forced ? ' <span class="badge manual">Your call</span>' : ''}</td><td><select data-sign="${esc(p.id)}" aria-label="Where ${esc(p.name)} signs"><option value="">His choice</option>${schoolOptions(call)}</select></td></tr>`; };
   const cls = Object.entries(plan.classes).sort((a, b) => a[1].rank - b[1].rank);
   const clsRow = ([s, c]) => { const best = (plan.signees[s] || []).filter(x => x.p.stars > 1).sort((a, b) => (a.p.nat ?? 9999) - (b.p.nat ?? 9999)).slice(0, 2).map(x => esc(x.p.name)).join(', ');
     return `<tr><td class="num">${c.rank}</td><td><button class="linkish" data-cls="${esc(s)}">${teamTag(s)}</button><div class="small muted">${best}</div></td><td class="stars">${starsLabel(c.stars)}</td><td class="num">${c.size}</td></tr>`; };
   return `${redshirtCard(plan)}<div class="recruit-cols"><div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${d.year} recruits</h2><span class="muted small">${d.pool.length} in the national class · ${world} international · ${unsigned} ${open ? 'unsigned' : 'still looking'}</span></div>
-      <p class="small muted" style="margin:0 0 12px">${race ? 'Commitments from <a href="#/recruiting">the season</a> sign first, though a few flip, mostly after a coaching change. Everyone else picks today. ' : ''}Every recruit picks a school that has a spot at his position, weighing the program, the coach, his chance to play and how far it is from home. Stars are the scouts' opinion, so some three-stars turn out better than five-stars. Potential is about where he should be as a senior. Anyone still looking gets another chance after the transfer portal.</p>
+      <p class="small muted" style="margin:0 0 12px">${race ? 'Commitments from <a href="#/recruiting">the season</a> sign first, though a few flip, mostly after a coaching change. Everyone else picks today. ' : ''}Every recruit picks a school that has a spot at his position, weighing the program, the coach, his chance to play and how far it is from home. Stars are the scouts' opinion, so some three-stars turn out better than five-stars. The ceiling is their guess at where he'll be as a senior, and every class has a few they get badly wrong. Anyone still looking gets another chance after the transfer portal.</p>
       ${filterBar(`<label class="check" style="align-self:flex-end"><input type="checkbox" id="ot-world" ${offUi.world ? 'checked' : ''}> International players only</label>` + (Object.keys(d.calls.sign).length ? '<button class="btn ghost" id="ot-undosign" style="align-self:flex-end">Undo your calls</button>' : ''))}
-      <div class="table-wrap"><table class="rec-table"><thead><tr><th class="num">#</th><th>Stars</th><th>Recruit</th><th class="num">OVR</th><th class="num">Potential</th><th>Signed with</th><th>Override</th></tr></thead><tbody>${list.slice(0, offUi.recruits).map(row).join('')}</tbody></table></div>
+      <div class="table-wrap"><table class="rec-table"><thead><tr><th class="num">#</th><th>Stars</th><th>Recruit</th><th class="num">OVR</th><th class="num" title="Best guess at where he'll be as a senior">Ceiling</th><th>Signed with</th><th>Override</th></tr></thead><tbody>${list.slice(0, offUi.recruits).map(row).join('')}</tbody></table></div>
       ${open && f && (plan.signees[f] || []).some(x => x.p.stars === 1) ? `<p class="small muted">Walk-ons: ${plan.signees[f].filter(x => x.p.stars === 1).map(x => `${esc(x.p.name)} (${x.p.pos})`).join(', ')}</p>` : ''}
       ${list.length > offUi.recruits ? `<button class="btn" id="ot-more" style="margin-top:10px">Show more (${list.length - offUi.recruits} left)</button>` : ''}</div>
     <div class="card recruit"><h2>Class rankings</h2><div class="table-wrap"><table class="rec-table"><thead><tr><th class="num">#</th><th>School</th><th>Class</th><th class="num">Size</th></tr></thead><tbody>${cls.map(clsRow).join('')}</tbody></table></div></div></div>`;
@@ -109,7 +109,7 @@ export function developTab(plan) {
   const tbl = (title, l) => `<section><h3>${title}</h3>${l.length ? `<div class="table-wrap"><table class="rec-table"><thead><tr><th>Player</th><th>Team</th><th class="num">Was</th><th class="num">Now</th><th class="num"></th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>` : '<p class="muted small">Nobody.</p>'}</section>`;
   const avg = list.length ? list.reduce((a, x) => a + x.d, 0) / list.length : 0;
   return `<div class="card recruit"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Player development</h2><span class="muted small">${list.length} returning players · average ${plus(avg)}</span></div>
-    <p class="small muted" style="margin:0 0 12px">Everyone who comes back changes a little. Most head toward their potential, freshmen fastest. How the team did, how he played for his rating, the coach and some luck push him past it or short of it. Now and then a player breaks out or slips.</p>
+    <p class="small muted" style="margin:0 0 12px">Everyone who comes back changes a little. Most head toward their ceiling, freshmen fastest. How the team did, how he played for his rating, the coach and some luck push him past it or short of it. Now and then a player breaks out or slips.</p>
     ${filterBar('')}<div class="recruit-grid">${tbl('Most improved', up)}${tbl('Took a step back', down)}</div></div>`;
 }
 

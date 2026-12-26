@@ -115,6 +115,11 @@ place in `recruits.schools` (`renameTeam` only edits that list).
 - `draft.pool` is the season's class; new schools add to it (`moreRecruits`), nobody is replaced.
 - Checked over 4 dynasties of 12 years: spread (SD) 7.4 (7.9 before), the top quarter of programs signs about 73% of the 4-5 stars
   (86% before), 6-8 champions. `PULL` is the program's weight; flips open things up too. Flips about 5% of commitments.
+- Hidden gems and busts (the owner's idea, "diamonds in the rough"): `scoutMisses` in `js/offseason.js` sets `p.gem` (1 or -1), `p.pot`
+  (the truth) and `p.see` (the scouts' idea) on about 1 in 80 recruits each way. **Never show `pot`, `gem` or `see`;** every page uses
+  `ceiling` / `ceilingText`, a range that narrows with class. Coaches and class rankings go by `see`. Gems may grow faster in
+  `developPlayer`. Checked: half the gems reach 85, 7% of busts do, league average and spread unchanged. A Diamond in the Rough
+  badge and a yearly list of the best finds were offered; he chose only gems and ranges for now.
 - After the class signs only the top 100 are kept (`archiveRace`).
 
 The top bar's History menu (`MENU` in `js/app.js`) holds season history, records and coaches, at the owner's request.

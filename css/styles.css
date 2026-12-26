@@ -1553,3 +1553,7 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
   .rx-sch { grid-template-columns: 40px minmax(0, 1fr) 54px; gap: 2px 12px; } .rx-sch > :nth-child(3), .rx-sch > :nth-child(4) { grid-column: 2; font-size: 13px; } .rx-sch > :nth-child(3) small { display: inline; } .rx-sch > :nth-child(5) { grid-column: 3; grid-row: 1; }
   .rx-field .if-stop text { font-size: 28px; }
 }
+
+/* Ceilings are ranges */
+.rx-ceil { font-size: 14.5px; color: var(--muted); white-space: nowrap; } .rx-rate text.sm { font-size: 17px; } .nowrap { white-space: nowrap; }
+@media (max-width: 640px) { .rx-row { grid-template-columns: 30px minmax(0, 1fr) 30px 46px; } .rx-ceil { font-size: 13px; } }

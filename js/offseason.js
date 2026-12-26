@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226000229';
-import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261226000229';
-import { cityPoint, miles } from './geo.js?v=20261226000229';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261226000229';
-import { seasonStats } from './stats.js?v=20261226000229';
-import { records } from './standings.js?v=20261226000229';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226002821';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261226002821';
+import { cityPoint, miles } from './geo.js?v=20261226002821';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261226002821';
+import { seasonStats } from './stats.js?v=20261226002821';
+import { records } from './standings.js?v=20261226002821';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -46,7 +46,20 @@ export function nationalClass({ year, counts, level, now, names, extra = '' }) {
   }
   out.sort((a, b) => b.scout - a.scout || a.id.localeCompare(b.id));
   out.forEach((p, i) => { const q = i / out.length; p.stars = q < 0.03 ? 5 : q < 0.15 ? 4 : q < 0.5 ? 3 : 2; p.nat = i + 1; });
+  if (!extra) scoutMisses(out, year);
   return out;
+}
+// The ones the scouts got badly wrong, picked once the class is ranked: about
+// four hidden gems among the two- and three-stars, who end up far better than
+// anyone thought, and as many busts near the top, whose promise never turns into anything. `gem` is 1 or -1,
+// `pot` where he's really headed and `see` where the scouts think he is. Nothing
+// on screen, and no coach, goes by `gem` or `pot`: they show and use `ceiling`.
+const MISSES = 1 / 80;
+export function scoutMisses(pool, year) {
+  const r = rng(hashStr(`miss|${year}`)), n = Math.max(1, Math.round(pool.length * MISSES));
+  const some = (list, set) => { const l = [...list]; for (let i = 0; i < n && l.length; i++) { const p = l.splice(Math.floor(r() * l.length), 1)[0]; p.see = p.pot; set(p); } };
+  some(pool.filter(p => p.stars <= 3 && p.nat > pool.length * 0.2 && p.nat <= pool.length * 0.75 && p.pot <= 83 && overall(p) >= 58), p => { p.gem = 1; p.pot = cl(clamp(p.pot + 13 + r() * 7, 87, 97)); });
+  some(pool.filter(p => p.stars >= 4 && overall(p) <= 82 && p.pot - overall(p) >= 4), p => { p.gem = -1; p.pot = cl(overall(p) - 3 + r() * 3); });
 }
 export const classCounts = holes => Object.fromEntries(Object.entries(holes).map(([k, n]) => [k, Math.ceil(n * 1.1) + 2]));
 
@@ -68,7 +81,7 @@ export function canRedshirt(p, st) {
 }
 // One school's redshirts: { pool: everyone who could, picked: those who do }.
 function redshirts(players, st, year, calls) {
-  const pool = players.filter(p => canRedshirt(p, st)), room = p => potential(p) - overall(p);
+  const pool = players.filter(p => canRedshirt(p, st)), room = p => (p.see ?? potential(p)) - overall(p);
   const asked = pool.filter(p => calls[p.id] === true).slice(0, REDSHIRT.team);
   const more = pool.filter(p => calls[p.id] === undefined && room(p) >= REDSHIRT.room && rng(hashStr(`rs|${year}|${p.id}`))() < REDSHIRT.odds).sort((a, b) => potential(b) - potential(a) || (a.id < b.id ? -1 : 1));
   return { pool: pool.map(p => p.id), picked: [...asked, ...more].slice(0, REDSHIRT.team).map(p => p.id) };
@@ -84,6 +97,20 @@ export function potential(p) {
   const r = rng(hashStr(`pot|${p.id}`));
   return cl(overall(p) + GROWTH_LEFT[p.cls] + normal(r) * 2.6);
 }
+
+// What anyone can tell about where he'll end up: a range, [low, high]. It's wide for
+// a recruit or a freshman and closes in as he plays; a senior is what he is
+// (null). What the scouts missed comes out over those years too.
+const UNSURE = [0, 7, 5.5, 4], KNOWN = [0, 0, 0.45, 0.8], GROW = [0, 16, 9.5, 4.5];
+export function ceiling(p) {
+  if (!(p.cls >= 1 && p.cls < 4)) return null;
+  // Nobody expects more than there's time for.
+  const most = overall(p) + GROW[p.cls], real = Math.min(potential(p), most), seen = Math.min(p.see ?? potential(p), most), half = UNSURE[p.cls], off = (rng(hashStr(`see|${p.id}`))() * 2 - 1) * half * 0.7;
+  const mid = seen + (real - seen) * KNOWN[p.cls] + off - 1, now = Math.round(overall(p));
+  const hi = clamp(Math.max(Math.round(mid + half), now + 1), 31, 99), lo = clamp(Math.max(Math.round(mid - half), now), 30, hi - 1);
+  return [lo, hi];
+}
+export const ceilingText = p => { const c = ceiling(p); return c ? `${c[0]}–${c[1]}` : '–'; };
 
 // How a player hit or pitched against what his rating promised, from -1.5 to
 // 1.5, for everyone who played enough last season.
@@ -119,10 +146,10 @@ export function developPlayer(p0, { year, form, coach = 0, perf = 0, size = 'nor
   // and playing for a team that did better than expected helps a little.
   const was = overall(p), pot = potential(p0) + (was - overall(p0)) * 0.5, left = 4 - p0.cls;
   const mine = isPitcher(p) ? form.pit : form.off * 0.75 + form.def * 0.25, results = clamp(mine * 0.38, -2.4, 2.4);
-  const plan = clamp(((pot - was) / left) * (p0.cls === 1 ? 1.15 : 1), -1, 5) * (redshirt ? REDSHIRT.grow : 1);
+  const plan = clamp(((pot - was) / left) * (p0.cls === 1 ? 1.15 : 1), -1, p0.gem === 1 ? 8 : 5) * (redshirt ? REDSHIRT.grow : 1);
   const x = r(), jump = x < 0.045 ? 2.5 + r() * 4 : x > 0.96 ? -(2 + r() * 3.5) : 0;
   let d = plan + coach + perf + results + (normal(r) * 2 + jump) * L * (redshirt ? 0.7 : 1);
-  d = clamp(d, -7, 9);
+  d = clamp(d, -7, p0.gem === 1 ? 11 : 9);
   if (was + d > 88) d -= (was + d - 88) * 0.4; // it's hard to improve near the top
   const main = isPitcher(p) ? ARM_KEYS : BAT_KEYS;
   for (const k of main) p[k] = cl(p[k] + d + normal(r) * 1.6);
@@ -356,7 +383,7 @@ export function planOffseason(ctx) {
 
 // Class rankings, as of Signing Day: the sum of what each signee is worth, so a star counts far
 // more than an extra body.
-export const recruitValue = p => Math.exp((overall(p) * 0.55 + (p.pot ?? overall(p)) * 0.45 - 60) / 9) * 3;
+export const recruitValue = p => Math.exp((overall(p) * 0.55 + (p.see ?? p.pot ?? overall(p)) * 0.45 - 60) / 9) * 3;
 function rankClasses(signees, schools) {
   const val = s => (signees[s] || []).reduce((n, x) => n + recruitValue(x.p), 0);
   const order = schools.map(s => [s, val(s)]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

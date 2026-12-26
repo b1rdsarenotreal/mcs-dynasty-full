@@ -1,20 +1,20 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261226000229';
-import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261226000229';
-import { simulate, simulateLine } from './lineups.js?v=20261226000229';
-import { ensureRosters, usedNames } from './roster.js?v=20261226000229';
-import { estimateHitsErrors } from './sim.js?v=20261226000229';
-import { planOffseason, nationalClass, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261226000229';
-import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261226000229';
-import { awardsOf, settleAwards } from './awards.js?v=20261226000229';
-import { seasonStats } from './stats.js?v=20261226000229';
-import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261226000229';
-import { replayRatings, ensureBase } from './ratings.js?v=20261226000229';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261226000229';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261226000229';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226000229';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261226002821';
+import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261226002821';
+import { simulate, simulateLine } from './lineups.js?v=20261226002821';
+import { ensureRosters, usedNames } from './roster.js?v=20261226002821';
+import { estimateHitsErrors } from './sim.js?v=20261226002821';
+import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261226002821';
+import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261226002821';
+import { awardsOf, settleAwards } from './awards.js?v=20261226002821';
+import { seasonStats } from './stats.js?v=20261226002821';
+import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261226002821';
+import { replayRatings, ensureBase } from './ratings.js?v=20261226002821';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261226002821';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261226002821';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226002821';
 
 export const SCHEMA_VERSION = 4;
 
@@ -473,6 +473,8 @@ export function syncRecruits(league) {
     for (const s of added) { se.recruits.schools.push(s); se.recruits.staff.push(se.teams[s].coachId || null); }
     joinRace(se, moreRecruits(league, se, se.recruits.pool, holes, names.sort().join('|')));
   }
+  // A class scouted before there were hidden gems gets its share.
+  if (!se.recruits.missed) { if (!fresh && !se.recruits.pool.some(p => p.gem)) scoutMisses(se.recruits.pool, se.recruits.year); se.recruits.missed = true; }
   staffChanges(se);
   // Programs and coaches as they stood before this season.
   const past = { ...league, draft: null, seasons: Object.fromEntries(Object.entries(league.seasons).filter(([y]) => +y < se.year)) };

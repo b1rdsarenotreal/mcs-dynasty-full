@@ -1,17 +1,18 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261226000229';
-import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261226000229';
-import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261226000229';
-import { movesCard } from './views-offseason.js?v=20261226000229';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261226000229';
-import { BAT, PIT } from './game.js?v=20261226000229';
-import { playerHref, baseMark } from './boxscore.js?v=20261226000229';
-import { isFinal, winnerOf } from './standings.js?v=20261226000229';
-import { styleOf, formOf } from './lineups.js?v=20261226000229';
-import { weekName, coachName } from './league.js?v=20261226000229';
-import { clamp, fmtPct } from './util.js?v=20261226000229';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261226002821';
+import { ceiling, ceilingText } from './offseason.js?v=20261226002821';
+import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261226002821';
+import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261226002821';
+import { movesCard } from './views-offseason.js?v=20261226002821';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261226002821';
+import { BAT, PIT } from './game.js?v=20261226002821';
+import { playerHref, baseMark } from './boxscore.js?v=20261226002821';
+import { isFinal, winnerOf } from './standings.js?v=20261226002821';
+import { styleOf, formOf } from './lineups.js?v=20261226002821';
+import { weekName, coachName } from './league.js?v=20261226002821';
+import { clamp, fmtPct } from './util.js?v=20261226002821';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', pl: { bat: '', pit: '' }, tm: { bat: '', pit: '' }, sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 }, rosHit: { k: 'ovr', dir: -1 }, rosArm: { k: 'ovr', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -244,7 +245,7 @@ export function renderPlayer(id) {
       <div class="team-hero-sub"><a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}</div>${heroAwards(id, has)}</div>
       <a class="btn" href="${teamHref(school)}" id="pl-team">Team roster</a></div>
     ${scoreForm([['Position', `${posWords(p)}${p.alt?.length ? `, also ${p.alt.join(', ')}` : ''}`], ['Class', classWords(p)], ['Bats', HAND_WORD[p.bats] || p.bats], ['Throws', HAND_WORD[p.throws] || p.throws], p.home && ['Hometown', esc(p.home)],
-      p.stars && ['Recruit', p.stars > 1 ? `${p.stars}-star${p.nat ? `, No. ${p.nat} in his class` : ''}` : 'Walk-on'], old.length && ['Transfer from', old.map(esc).join(', ')], p.rs && ['Redshirted', p.rs], war && [`${y} WAR`, f1(war.n)], wars.length > 1 && ['Career WAR', f1(wars.reduce((n, x) => n + x.n, 0))]])}
+      p.stars && ['Recruit', p.stars > 1 ? `${p.stars}-star${p.nat ? `, No. ${p.nat} in his class` : ''}` : 'Walk-on'], old.length && ['Transfer from', old.map(esc).join(', ')], p.rs && ['Redshirted', p.rs], y === L.currentYear && ceiling(p) && ['Ceiling', `<span title="Best guess at where he'll be as a senior. It narrows every year he plays.">${ceilingText(p)}</span>`], war && [`${y} WAR`, f1(war.n)], wars.length > 1 && ['Career WAR', f1(wars.reduce((n, x) => n + x.n, 0))]])}
     ${scoreRates(p, t)}<p class="sc-key">${SCORE_KEY}</p></section>
     ${playerAwardsCard(id, has)}
     ${table('bat', BATC)}${table('pit', PITC)}

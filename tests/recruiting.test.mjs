@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { newLeague, currentSeason, simGames, syncRecruits, beginOffseason, offseasonPlan, syncOffseason, startNextSeason, addTeam, renameTeam, migrateLeague, hireCoach, clearResult } from '../js/league.js';
 import { classesSoFar, roomFor, sendRecruit, weeksDone, lastWeek, SIGNING_DAY, HISTORY, wants, wantLevel } from '../js/recruiting.js';
-import { openSpots } from '../js/offseason.js';
+import { openSpots, ceiling, recruitValue } from '../js/offseason.js';
 import { playerIndex, overall } from '../js/roster.js';
 import { slim } from '../js/store.js';
 
@@ -13,6 +13,14 @@ assert.ok(R.year === s.year + 1 && R.w === 0 && R.pool.length > 250 && !done().l
 assert.ok(R.pool.every((p, i) => p.nat === i + 1 && p.home && p.cls === 1 && (card(p).l.length || p.nat > 150)), 'ranked, with early favorites');
 assert.ok(R.pool.every(p => { const n = card(p).l.reduce((k, x) => k + x[1], 0); return n <= 104 && card(p).l.every(([, v], i, l) => !i || v <= l[i - 1][1]); }), 'odds add up, best first');
 assert.ok(R.pool.every(p => Object.values(wants(p.id)).every(x => wantLevel(x) >= 1 && wantLevel(x) <= 5)));
+
+// The scouts miss badly on a few, both ways, and only the ranges anyone sees are the scouts' idea.
+const gems = R.pool.filter(p => p.gem === 1), busts = R.pool.filter(p => p.gem === -1);
+assert.ok(gems.length >= 3 && gems.length <= 6 && busts.length >= 2 && busts.length <= 6, `${gems.length} gems, ${busts.length} busts`);
+assert.ok(gems.every(p => p.stars <= 3 && p.pot >= 87 && p.see <= 83 && ceiling(p)[1] <= 93) && busts.every(p => p.stars >= 4 && p.pot <= overall(p) && ceiling(p)[1] > p.pot));
+assert.ok(R.pool.every(p => { const [lo, hi] = ceiling(p); return lo >= Math.min(98, overall(p)) - 1 && hi > lo && hi - lo <= 15 && hi <= 99; }), 'a range, never below what he is now');
+assert.ok(gems.every(p => recruitValue(p) === recruitValue({ ...p, pot: p.see })), 'class rankings go by the scouts');
+{ const one = { ...R.pool[60] }, wide = c => { const [lo, hi] = ceiling({ ...one, cls: c }); return hi - lo; }; assert.ok(wide(1) >= wide(2) && wide(2) >= wide(3) && ceiling({ ...one, cls: 4 }) === null, 'narrower every year'); }
 
 // Never more commitments than spots, at any position.
 const stay = t => (s.rosters[t].players || []).filter(p => p.cls < 4);
@@ -51,15 +59,16 @@ assert.ok(R.pool.slice(0, 60).filter(p => at[p.id]).length >= 58, 'the best recr
 { const by = Object.values(L.draft.teams).map(t => [t, had.filter(p => R.schools[card(p).c] === t.school)]).sort((a, b) => b[1].length - a[1].length).slice(0, 8); let lost = 0, all = 0; const ids = by.map(([t]) => t.coachId);
   for (const [t] of by) hireCoach(L.draft.teams, t.school, null); plan = syncOffseason(L); at = where(plan); for (const [t, l] of by) for (const p of l) { all++; if (at[p.id] !== t.school) lost++; }
   assert.ok(lost / all > 0.08 && lost / all < 0.5, `${lost} of ${all} leave when the coach does`); assert.ok(Object.values(plan.signees).flat().some(x => x.flip)); by.forEach(([t], i) => hireCoach(L.draft.teams, t.school, ids[i])); }
-// Next year: a new class, and this one is kept short.
+// Next year: a new class, and this one is kept short. The gems and busts are on rosters now.
 const n = startNextSeason(L); assert.ok(n.recruits.pool.length && n.recruits.year === n.year + 1 && n.recruits.w === 0);
 assert.ok(s.recruits.done && !s.recruits.pool && s.recruits.top.length === 100 && JSON.stringify(s.recruits).length < 30000);
 assert.ok(s.recruits.top.filter(x => x.to).every(x => playerIndex(n).get(x.id)?.school === x.to || n.recruiting.portal.some(e => e.id === x.id)));
 assert.ok([...playerIndex(n).values()].every(e => e.p.scout === undefined));
+assert.ok([...playerIndex(n).values()].filter(e => e.p.gem).length >= 5);
 { const names = new Set([...playerIndex(n).values()].map(e => e.p.name)); assert.ok(n.recruits.pool.every(p => !names.has(p.name))); }
 
 // A dynasty from before this: a season under way catches up, an offseason under way is left alone.
-{ const M = newLeague(), m = currentSeason(M); simGames(m, g => g.week <= 6 && g.type === 'regular'); delete m.recruits; migrateLeague(M); syncRecruits(M); assert.equal(m.recruits.w, 6); assert.ok(Object.values(m.recruits.cards).some(c => c.c !== undefined));
+{ const M = newLeague(), m = currentSeason(M); simGames(m, g => g.week <= 6 && g.type === 'regular'); for (const p of m.recruits.pool) if (p.gem) { p.pot = p.see; delete p.gem; delete p.see; } delete m.recruits.missed; syncRecruits(M); { const g = m.recruits.pool.filter(p => p.gem).length; assert.ok(g >= 5, 'a class scouted before gems gets some'); syncRecruits(M); assert.equal(m.recruits.pool.filter(p => p.gem).length, g, 'once'); } delete m.recruits; migrateLeague(M); syncRecruits(M); assert.equal(m.recruits.w, 6); assert.ok(Object.values(m.recruits.cards).some(c => c.c !== undefined));
   // A school that joins during the season recruits too.
   const n0 = m.recruits.pool.length; addTeam(M, m.teams, { school: 'Auburn', conference: 'Sun Belt', coachName: 'New Guy', off: 74, pit: 70, def: 70 }); syncRecruits(M); assert.ok(m.recruits.schools.includes('Auburn') && m.recruits.pool.length >= n0 && m.recruits.pool.every((p, i) => p.nat === i + 1 && m.recruits.cards[p.id]));
   const O = newLeague(), o = currentSeason(O); simGames(o, () => true, { autoLock: true }); delete o.recruits; O.draft = undefined; delete O.draft;

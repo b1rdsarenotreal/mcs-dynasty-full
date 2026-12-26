@@ -1,13 +1,13 @@
 // Records page: the dynasty's record book.
 
-import { leagueBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261226000229';
-import { show } from './views-teambook.js?v=20261226000229';
-import { playerHref } from './boxscore.js?v=20261226000229';
-import { ipText } from './stats.js?v=20261226000229';
-import { ctx, app, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261226000229';
-import { recordBook, top, pollRecords } from './records.js?v=20261226000229';
-import { coachName, weekName } from './league.js?v=20261226000229';
-import { fmtPct } from './util.js?v=20261226000229';
+import { leagueBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261226002821';
+import { show } from './views-teambook.js?v=20261226002821';
+import { playerHref } from './boxscore.js?v=20261226002821';
+import { ipText } from './stats.js?v=20261226002821';
+import { ctx, app, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261226002821';
+import { recordBook, top, pollRecords } from './records.js?v=20261226002821';
+import { coachName, weekName } from './league.js?v=20261226002821';
+import { fmtPct } from './util.js?v=20261226002821';
 
 const ui = { span: 'career', programSort: 'w', pollSort: 'ranked' };
 
