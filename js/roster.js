@@ -10,11 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261225195037';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261225195037';
-import { worldName, worldHome } from './names-world.js?v=20261225195037';
-import { cityPoint, miles } from './geo.js?v=20261225195037';
-import { playerName } from './names.js?v=20261225195037';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261225225454';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261225225454';
+import { worldName, worldHome } from './names-world.js?v=20261225225454';
+import { cityPoint, miles } from './geo.js?v=20261225225454';
+import { playerName } from './names.js?v=20261225225454';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 // His class, with R- once he has redshirted.

@@ -76,7 +76,7 @@ assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 g
   const { generateSchedule } = await import('../js/schedule.js'), { cityPoint, miles } = await import('../js/geo.js');
   assert.deepEqual(cityPoint('Carson, Cali.'), cityPoint('Carson, Calif.'));
   const at = Object.fromEntries(Object.entries(s.teams).map(([n, t]) => [n, cityPoint(t.city)])), D = { Tue: 0, Wed: 1, Thu: 2, Fri: 3, Sat: 4, Sun: 5 }, mid = [], again = [];
-  let wild = 0, lone = 0; const N = 20;
+  let wild = 0, lone = 0, two = 0; const N = 20;
   for (let i = 1; i <= N; i++) {
     const g = generateSchedule({ year: 2016, teams: s.teams, settings: s.settings, games: [], nextId: 1 }, i * 13), last = {};
     for (const t of Object.keys(s.teams)) {
@@ -86,12 +86,16 @@ assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 g
         if (gap === 1 && (p.day === 'Thu' || x.day === 'Thu')) assert.ok(d <= 300, `${t}: ${p.home} ${p.day}, ${x.home} ${x.day}`);
         if (gap <= 2 && x.home === t && p.home !== t && d > 1000) wild++;
         if (x.day === 'Thu') { lone++; assert.ok(!l.some(y => y.week === x.week && y.midweek), `${t}: no midweek game before a Thursday game`); }
+        // Two opponents in one midweek are a short drive apart, and nobody goes far for one game and then home.
+        const opp = y => (y.home === t ? y.away : y.home), nx = l[k + 1];
+        if (x.midweek && p?.midweek && p.week === x.week && opp(p) !== opp(x)) { two++; assert.ok(d <= 250, `${t}: ${p.home} ${p.day}, ${x.home} ${x.day}, ${Math.round(d)} miles`); }
+        if (x.midweek === 'single' && x.away === t && nx && nx.week === x.week && nx.home === t) assert.ok(miles(at[t], at[x.home]) <= 500, `${t}: one game at ${x.home}, then home`);
         if (x.midweek && x.away === t && !p?.midweek) mid.push(miles(at[t], at[x.home]));
       });
     }
   }
   mid.sort((a, b) => a - b); console.log(`travel, a season: ${(lone / 2 / N).toFixed(1)} lone Thursday games, ${(wild / N).toFixed(1)} flights home of 1,000+ miles within two days; midweek trips: median ${Math.round(mid[mid.length >> 1])} miles`);
-  assert.ok(wild / N < 5 && mid[mid.length >> 1] < 700, 'realistic travel');
+  assert.ok(wild / N < 5 && mid[mid.length >> 1] < 700, 'realistic travel'); assert.ok(two > 0, 'some teams still play two opponents');
 }
 { // Neutral-site invitations and matchups don't go by ratings.
   const { generateSchedule } = await import('../js/schedule.js'), o = t => s.teams[t].off + s.teams[t].pit + s.teams[t].def, names = Object.keys(s.teams).sort((a, b) => o(b) - o(a)), n = {};

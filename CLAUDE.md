@@ -200,7 +200,9 @@ day. The limits in `js/schedule.js` (`THU_MILES`, `MID_MILES`, `WEEKEND_JITTER`,
 Division I schedules (2022-2026, PEAR data, as saved in the public `ncaa-softball-dynasty` repo). A lone Thursday game has to
 be within 300 miles of both the next stop and the idle team; no such opponent means the weekend off. Teams with one
 play no midweek games that week. `near` is the cost of a midweek trip; teams behind on games may go farther (`late`,
-`far`). Loosening one of these brings back wild trips; tightening one leaves West Coast teams short of games in the
+`far`). Later he caught a team at home Tuesday, in Detroit Wednesday and home Friday: `NEXT_DAY` caps the distance between two
+opponents in one midweek, `ONE_GAME` and `HOME_AFTER` (`cost.drive`) a trip for one game, and `TURN` makes a long midweek
+trip before a home weekend cost more. A pair can meet twice midweek. Loosening one of these brings back wild trips; tightening one leaves West Coast teams short of games in the
 45-team start (check both leagues).
 
 ## Standings page

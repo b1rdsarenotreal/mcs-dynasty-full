@@ -1,8 +1,8 @@
 // Player and team statistics, added up from every game's box score.
 
-import { BAT, PIT } from './game.js?v=20261225195037';
-import { playerIndex, batSide } from './roster.js?v=20261225195037';
-import { isFinal } from './standings.js?v=20261225195037';
+import { BAT, PIT } from './game.js?v=20261225225454';
+import { playerIndex, batSide } from './roster.js?v=20261225225454';
+import { isFinal } from './standings.js?v=20261225225454';
 
 export const newBat = () => ({ g: 0, gs: 0, ab: 0, r: 0, h: 0, rbi: 0, bb: 0, k: 0, d: 0, t: 0, hr: 0, sb: 0, cs: 0, hbp: 0, sf: 0, gdp: 0, sh: 0, e: 0, war: 0 });
 const newPit = () => ({ g: 0, gs: 0, cg: 0, sho: 0, w: 0, l: 0, sv: 0, bf: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hbp: 0, np: 0, wp: 0, war: 0 });
