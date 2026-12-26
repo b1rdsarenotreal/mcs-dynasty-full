@@ -1,19 +1,19 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261225193125';
-import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261225193125';
-import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261225193125';
-import { movesCard } from './views-offseason.js?v=20261225193125';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261225193125';
-import { BAT, PIT } from './game.js?v=20261225193125';
-import { playerHref, baseMark } from './boxscore.js?v=20261225193125';
-import { isFinal, winnerOf } from './standings.js?v=20261225193125';
-import { styleOf, formOf } from './lineups.js?v=20261225193125';
-import { weekName, coachName } from './league.js?v=20261225193125';
-import { clamp, fmtPct } from './util.js?v=20261225193125';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261225195037';
+import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261225195037';
+import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261225195037';
+import { movesCard } from './views-offseason.js?v=20261225195037';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261225195037';
+import { BAT, PIT } from './game.js?v=20261225195037';
+import { playerHref, baseMark } from './boxscore.js?v=20261225195037';
+import { isFinal, winnerOf } from './standings.js?v=20261225195037';
+import { styleOf, formOf } from './lineups.js?v=20261225195037';
+import { weekName, coachName } from './league.js?v=20261225195037';
+import { clamp, fmtPct } from './util.js?v=20261225195037';
 
-const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', pl: { bat: '', pit: '' }, tm: { bat: '', pit: '' }, sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
+const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', pl: { bat: '', pit: '' }, tm: { bat: '', pit: '' }, sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 }, rosHit: { k: 'ovr', dir: -1 }, rosArm: { k: 'ovr', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
 const RLABEL = { con: 'CON', pow: 'POW', eye: 'EYE', spd: 'SPD', fld: 'FLD', stf: 'STF', ctl: 'CTL', mov: 'MOV', sta: 'STA' };
 const RTITLE = { con: 'Contact', pow: 'Power', eye: 'Plate discipline', spd: 'Speed', fld: 'Fielding', stf: 'Stuff (strikeouts)', ctl: 'Control (walks)', mov: 'Movement (hits and home runs)', sta: 'Stamina' };
@@ -128,19 +128,60 @@ function jobs(ros, lu) {
 }
 const vsCells = p => { const x = sideRatings(p); return rcell(x.L) + rcell(x.R); };
 const rcell = v => `<td class="num"><span class="rt ${v >= 85 ? 'a' : v >= 75 ? 'b' : v >= 60 ? '' : 'd'}">${v ?? ''}</span></td>`;
+// Sorting on the Roster tab. Names go by last name, hometowns by state, positions
+// around the diamond. Anyone without a value stays at the bottom either way, and
+// ties go to the better player.
+const ROS_TEXT = new Set(['num', 'name', 'pos', 'hand', 'home', 'prev']), ROS_POS = [...FIELD, 'DP', 'P'];
+function rosterValue(p, k) {
+  if (k === 'name') { const w = p.name.replace(/,? (Jr\.?|Sr\.?|I{2,3}|IV)$/, '').split(' '); return `${w.slice(1).join(' ') || w[0]} ${w[0]}`; }
+  if (k === 'cls') return p.cls + (p.rs ? 0.5 : 0);
+  if (k === 'pos') return isPitcher(p) ? (isTwoWay(p) ? 1 : 0) : ROS_POS.indexOf(p.pos);
+  if (k === 'hand') return `${p.bats}/${p.throws}`;
+  if (k === 'home') { const x = (p.home || '').split(', '); return p.home ? `${x.slice(1).join(', ')} ${x[0]}` : null; }
+  if (k === 'prev') return previousSchools(ctx.league, S().year, p.id)[0] || null;
+  if (k === 'ovr') return overall(p);
+  if (k === 'vsL' || k === 'vsR') return sideRatings(p)[k[2]];
+  if (k === 'bat') return isTwoWay(p) ? Math.round(batOvr(p)) : null;
+  return p[k] ?? null;
+}
+function sortRoster(list, st) {
+  const v = new Map(list.map(p => [p, rosterValue(p, st.k)]));
+  return [...list].sort((a, b) => {
+    const x = v.get(a), y = v.get(b);
+    if (x === null || y === null) return (x === null) - (y === null) || overall(b) - overall(a);
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * st.dir || overall(b) - overall(a) || a.num - b.num;
+  });
+}
+const rosterHead = (st, cols) => cols.filter(Boolean).map(([k, l, num, t]) => `<th class="${num ? 'num ' : ''}sortable${st.k === k ? ' sorted' : ''}" data-rk="${k}" tabindex="0" aria-sort="${st.k === k ? (st.dir < 0 ? 'descending' : 'ascending') : 'none'}"${t ? ` title="${esc(t)}"` : ''}>${l}</th>`).join('');
+// Rows move in place, so a lineup being changed next to them isn't lost.
+function bindRosterSort(name) {
+  const s = S(), ros = s.rosters[name], now = new Map(ros.players.map(p => [p.id, current(p, ros, s.teams[name])]));
+  for (const table of $$('.ros-table')) {
+    const st = ui[table.dataset.ros], body = $('tbody', table), rows = new Map($$('tr', body).map(r => [r.dataset.pid, r]));
+    $$('[data-rk]', table).forEach(th => {
+      th.onclick = () => {
+        const k = th.dataset.rk;
+        if (st.k === k) st.dir *= -1; else { st.k = k; st.dir = ROS_TEXT.has(k) ? 1 : -1; }
+        body.append(...sortRoster([...rows.keys()].map(id => now.get(id)), st).map(p => rows.get(p.id)));
+        $$('[data-rk]', table).forEach(x => { const on = x === th; x.classList.toggle('sorted', on); x.setAttribute('aria-sort', on ? (st.dir < 0 ? 'descending' : 'ascending') : 'none'); });
+      };
+      th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.onclick(); } };
+    });
+  }
+}
 export function rosterTab(name) {
   const s = S(), ros = s.rosters?.[name], t = s.teams[name];
   if (!ros || !t) return '<div class="empty">No roster was kept for this season.</div>';
   const now = ros.players.map(p => current(p, ros, t));
-  const hit = now.filter(p => !isPitcher(p)).sort((a, b) => overall(b) - overall(a)), arm = now.filter(isPitcher).sort((a, b) => armOvr(b) - armOvr(a));
+  const hit = sortRoster(now.filter(p => !isPitcher(p)), ui.rosHit), arm = sortRoster(now.filter(isPitcher), ui.rosArm);
   const form = formOf(s, name).bat, lu = usualLineup(s, name, form), set = !!savedLineup(s, name), bats = now.filter(p => p.con !== undefined);
   const homes = now.some(p => p.home);
   const hand = p => `${p.bats}/${p.throws}`;
   const prev = p => { const l = previousSchools(ctx.league, s.year, p.id); return `<td class="ros-prev">${l.map(x => `<a href="${teamHref(x)}">${logoImg(teamInfo(x), 16)}<span>${esc(x)}</span></a>`).join('') || '<span class="muted">–</span>'}</td>`; };
-  const ratings = `<div class="card"><h2>Hitters</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th title="Schools he transferred from">Prev. school</th><th class="num">OVR</th><th class="num" title="Overall against left-handed pitchers">vs. L</th><th class="num" title="Overall against right-handed pitchers">vs. R</th>${['con', 'pow', 'eye', 'spd', 'fld'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>
-      ${hit.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${classOf(p)}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${vsCells(p)}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
-    <div class="card" style="margin-top:16px"><h2>Pitchers</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th class="num">No.</th><th>Player</th><th>Cl</th><th>Pos</th><th title="Bats / throws">B/T</th>${homes ? '<th>Hometown</th>' : ''}<th title="Schools he transferred from">Prev. school</th><th class="num">OVR</th><th class="num" title="Overall against left-handed hitters">vs. L</th><th class="num" title="Overall against right-handed hitters">vs. R</th>${['stf', 'ctl', 'mov', 'sta'].map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}<th class="num" title="Two-way players only">Bat</th></tr></thead><tbody>
-      ${arm.map(p => `<tr><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${classOf(p)}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${vsCells(p)}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
+  const ratings = `<div class="card"><h2>Hitters</h2><div class="table-wrap"><table class="stat-table ros-table" data-ros="rosHit"><thead><tr>${rosterHead(ui.rosHit, [['num', 'No.', 1], ['name', 'Player', 0, 'Sorts by last name'], ['cls', 'Cl'], ['pos', 'Pos'], ['hand', 'B/T', 0, 'Bats / throws'], homes && ['home', 'Hometown', 0, 'Sorts by state, then town'], ['prev', 'Prev. school', 0, 'Schools he transferred from'], ['ovr', 'OVR', 1], ['vsL', 'vs. L', 1, 'Overall against left-handed pitchers'], ['vsR', 'vs. R', 1, 'Overall against right-handed pitchers'], ...['con', 'pow', 'eye', 'spd', 'fld'].map(k => [k, RLABEL[k], 1, RTITLE[k]])])}</tr></thead><tbody>
+      ${hit.map(p => `<tr data-pid="${esc(p.id)}"><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${classOf(p)}</td><td>${p.pos}${p.alt?.length ? `<span class="muted small"> ${p.alt.join(' ')}</span>` : ''}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${vsCells(p)}${['con', 'pow', 'eye', 'spd', 'fld'].map(k => rcell(p[k])).join('')}</tr>`).join('')}</tbody></table></div></div>
+    <div class="card" style="margin-top:16px"><h2>Pitchers</h2><div class="table-wrap"><table class="stat-table ros-table" data-ros="rosArm"><thead><tr>${rosterHead(ui.rosArm, [['num', 'No.', 1], ['name', 'Player', 0, 'Sorts by last name'], ['cls', 'Cl'], ['pos', 'Pos'], ['hand', 'B/T', 0, 'Bats / throws'], homes && ['home', 'Hometown', 0, 'Sorts by state, then town'], ['prev', 'Prev. school', 0, 'Schools he transferred from'], ['ovr', 'OVR', 1], ['vsL', 'vs. L', 1, 'Overall against left-handed hitters'], ['vsR', 'vs. R', 1, 'Overall against right-handed hitters'], ...['stf', 'ctl', 'mov', 'sta'].map(k => [k, RLABEL[k], 1, RTITLE[k]]), ['bat', 'Bat', 1, 'Two-way players only']])}</tr></thead><tbody>
+      ${arm.map(p => `<tr data-pid="${esc(p.id)}"><td class="num muted">${p.num}</td><td>${pname(p)}</td><td>${classOf(p)}</td><td>${posLabel(p)}</td><td class="muted">${hand(p)}</td>${homes ? `<td class="small muted">${esc(p.home || '')}</td>` : ''}${prev(p)}${rcell(overall(p))}${vsCells(p)}${['stf', 'ctl', 'mov', 'sta'].map(k => rcell(p[k])).join('')}${isTwoWay(p) ? rcell(Math.round(batOvr(p))) : '<td class="num muted">–</td>'}</tr>`).join('')}</tbody></table></div></div>`;
   const lineup = `<div class="card"><h2>Lineup</h2><p class="small muted" style="margin-top:0">${set ? 'You set this lineup, so it starts every game.' : 'The coach picks the lineup, and this is the one he would use now. A player who is hitting well can win a job, and one who is struggling can lose it. Regulars also get a day off now and then, more often midweek.'}${t.coachId ? ` <b>${esc(coachName(ctx.league, t.coachId))}</b>: ${styleText(styleOf(s, name))}.` : ''}</p>${set ? '' : jobs(ros, lu)}
     <div class="lu" id="lu">${lu.map((x, i) => `<div class="lu-row"><span class="lu-n">${i + 1}</span><select data-lp="${i}" aria-label="Batter ${i + 1}">${[...bats].sort((a, b) => batOvr(b) - batOvr(a)).map(p => `<option value="${p.id}" ${p.id === x.id ? 'selected' : ''}>${esc(p.name)} (${posLabel(p)}, ${Math.round(batOvr(p))})</option>`).join('')}</select><select data-lpos="${i}" aria-label="Position ${i + 1}">${[...FIELD, 'DP'].map(q => `<option ${q === x.pos ? 'selected' : ''}>${q}</option>`).join('')}</select></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="lu-save">Save lineup</button>${set ? '<button class="btn" id="lu-auto">Let the coach pick</button>' : ''}</div></div>`;
@@ -164,6 +205,7 @@ export function bindRosterTab(name, redraw) {
   bindSplitTabs('tmsplit', (kind, h) => { ui.tm[kind] = h; }, redraw);
   bindHead($('#ros-bat'), ui.tm.bat ? ui.sBat : ui.rBat, redraw, ui.tm.bat ? new Set() : LOW); bindHead($('#ros-pit'), ui.tm.pit ? ui.sPit : ui.rPit, redraw, ui.tm.pit ? LOWSP : LOW);
   if (!$('#lu')) return;
+  bindRosterSort(name);
   // Picking someone already in the lineup swaps the two.
   const swap = sel => { const all = $$(sel); all.forEach(el => { el.dataset.was = el.value; el.onchange = () => { const o = all.find(x => x !== el && x.value === el.value); if (o) { o.value = el.dataset.was; o.dataset.was = o.value; } el.dataset.was = el.value; }; }); };
   swap('[data-lp]'); swap('[data-lpos]');

@@ -496,6 +496,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
 th.sortable:hover { color: var(--ink); }
 th.sortable.sorted { color: var(--accent); }
+/* The arrow sits under the label so sorting never changes a column's width. */
+.ros-table th.sorted { position: relative; } .ros-table th.sorted::after { content: ''; position: absolute; left: 4px; bottom: 0; width: 10px; height: 5px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ros-table th.num.sorted::after { left: auto; right: 4px; } .ros-table th.sorted[aria-sort=ascending]::after { clip-path: polygon(0 100%, 100% 100%, 50% 0); }
 /* Offseason: rating points and the coaching carousel */
 .rstep { display: inline-flex; align-items: center; gap: 2px; }
 .rstep .btn.sm { padding: 0 6px; line-height: 22px; min-width: 22px; justify-content: center; }

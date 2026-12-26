@@ -72,6 +72,21 @@ try:
         pg.goto(url + "#/team/Oklahoma"); pg.click("[data-ttab='book']"); pg.wait_for_selector(".rec-grid"); assert "No award winners yet" in pg.content() and pg.locator(".rec-card").count() == 27
         pg.click("[data-span='career']"); pg.wait_for_timeout(200); assert "in a career" in pg.content()
         pg.goto(url + "#/team/Oklahoma"); pg.click("[data-ttab='roster']"); pg.wait_for_selector("#lu"); pg.screenshot(path=f"{OUT}/p6-roster.png", full_page=True)
+        # Rosters sort by any column, in place: a lineup being changed is left alone.
+        keep = pg.locator("[data-lp='8'] option").nth(3).get_attribute("value"); pg.select_option("[data-lp='8']", keep)
+        def col(t, k): return pg.evaluate("([t, k]) => { const e = document.querySelector(`[data-ros=${t}]`), i = [...e.querySelectorAll('th')].findIndex(h => h.dataset.rk === k); return [...e.tBodies[0].rows].map(r => r.cells[i].textContent.trim()); }", [t, k])
+        wide = pg.locator("[data-ros=rosHit]").bounding_box()["width"]
+        for t, k in [("rosHit", "spd"), ("rosHit", "ovr"), ("rosHit", "vsL"), ("rosArm", "stf"), ("rosArm", "sta")]:
+            pg.click(f"[data-ros={t}] [data-rk={k}]"); v = list(map(int, col(t, k))); assert v == sorted(v, reverse=True) and len(v) in (17, 8), (k, v)
+            pg.click(f"[data-ros={t}] [data-rk={k}]"); v = list(map(int, col(t, k))); assert v == sorted(v), (k, v)
+        pg.click("[data-ros=rosHit] [data-rk=num]"); v = list(map(int, col("rosHit", "num"))); assert v == sorted(v), v
+        pg.click("[data-ros=rosHit] [data-rk=name]"); v = [n.split(" ", 1)[1] for n in col("rosHit", "name")]; assert v[0][0] <= v[-1][0] and len(set(v)) > 5, v
+        pg.click("[data-ros=rosHit] [data-rk=pos]"); assert col("rosHit", "pos")[0].startswith("C"), "around the diamond"
+        pg.click("[data-ros=rosHit] [data-rk=cls]"); assert "SR" in col("rosHit", "cls")[0]
+        assert pg.input_value("[data-lp='8']") == keep and pg.locator("[data-ros=rosHit]").bounding_box()["width"] == wide, "the lineup and the widths stay put"
+        pg.screenshot(path=f"{OUT}/p6-sorted.png")
+        pg.goto(url + "#/team/Texas"); pg.wait_for_selector("[data-ros=rosHit]"); assert pg.get_attribute("[data-ros=rosHit] [data-rk=cls]", "aria-sort") == "descending", "the sort carries over to the next team"
+        pg.goto(url + "#/team/Oklahoma"); pg.wait_for_selector("#lu")
         first = pg.input_value("[data-lp='0']"); fourth = pg.input_value("[data-lp='3']")
         pg.select_option("[data-lp='0']", fourth); assert pg.input_value("[data-lp='3']") == first, "picking a player in the lineup swaps them"
         pg.click("#lu-save"); pg.wait_for_selector("#lu-auto"); pg.wait_for_timeout(700)
