@@ -149,11 +149,28 @@ strikeouts stay matched to MCS). Targets per team per game: 1.05 pinch
 hitters, 1.35 pinch runners, 2.2 pitchers, 20-25% complete games, relieved
 starters face a median of 17 batters, relievers 7, about 60% of changes
 mid-inning, 0.35 sacrifice bunts, 0.75 wild pitches and passed balls, 3.7
-pitches a batter. `tests/players.test.mjs` checks these. If you change them,
+pitches a batter. The men's retune below moved some of these on purpose. `tests/players.test.mjs` checks these. If you change them,
 re-check scoring and win rates against `js/sim.js` too.
 
 Box rows only ever gain columns at the end; read new ones with `|| 0`, since
 older saved boxes don't have them.
+
+## Men's softball retune (December 2026)
+
+The owner gave box scores of 271 international men's games (2022-2026) and asked for the feel of men's softball, not a one-to-one match.
+`BASE` in `js/game.js` goes about two thirds of the way from the old rates to evenly matched senior and U-23 games. Per team per game, old /
+men's / now: runs 4.3 / 3.5 / 4.1, average .260 / .222 / .238, strikeouts 19% / 32% / 27%, walks 8% / 10.6% / 9.8%, doubles 1.4 / .8 / 1.1, shutouts
+20% / 29% / 23%, pitchers 2.3 / 1.9 / 2.1, complete games 19% / 38% / 26%, pinch runners fewer, wild pitches .5 / 1.1 / .8, 3.8 pitches a batter. The caps
+on plate appearances that don't end with a ball in play out (.74, and .72 in `js/sim.js`) went up with strikeouts: lower ones blunt mismatches. `js/sim.js` moved in step, and
+`winProbability` still fits. Long-run balance didn't change.
+
+## The owner's own recruits (December 2026)
+
+`js/guests.js`: a file loaded in Settings adds players to the recruiting class of their year (`league.guests`, ids `g-...`). **The file holds real people. Never
+commit it, its names, birthdays or the source box scores; tests use invented names.** Everyone on it is 18 or older, and birthdays are left out. `grade` is relative to the
+national class, so it survives talent drift. They come on top of the made-up class. Before week 1 is over the race starts again with them in it (`restartRace`);
+later they join as it stands. `sure` (every American and Canadian, the owner's rule) means he takes a made-up signee's place on Signing Day if nobody had room.
+Checked over 8 seasons with about 210 of them: league average and spread unchanged, up to 18% of players from abroad (6% without).
 
 ## Bracket builder (December 2026)
 

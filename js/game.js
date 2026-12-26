@@ -10,11 +10,14 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226002821';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261226002821';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226011510';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261226011510';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
-const BASE = { k: 0.19, bb: 0.073, hbp: 0.016, hr: 0.0203, tri: 0.0055, dbl: 0.043, sgl: 0.149, err: 0.03 };
+// Set about two thirds of the way from the old numbers (MCS Dynasty's) to 271
+// international men's games: lots of strikeouts, more walks, fewer doubles and
+// low scores, but enough offense for a college league.
+const BASE = { k: 0.262, bb: 0.09, hbp: 0.017, hr: 0.0205, tri: 0.0063, dbl: 0.034, sgl: 0.132, err: 0.027 };
 const TALENT = 20;
 const CODES = ['k', 'bb', 'hbp', 'hr', 'tri', 'dbl', 'sgl', 'err'];
 const HIT = { hr: 1, tri: 1, dbl: 1, sgl: 1 };
@@ -80,7 +83,7 @@ function paProbs(bs, b, fs, p, home, vol, tiredBf) {
     err: BASE.err * Math.exp(-0.5 * d + 0.05 * spd),
   };
   let sum = 0; for (const k of CODES) sum += q[k];
-  if (sum > 0.62) { for (const k of CODES) q[k] *= 0.62 / sum; sum = 0.62; }
+  if (sum > 0.74) { for (const k of CODES) q[k] *= 0.74 / sum; sum = 0.74; }
   q.sum = sum;
   bs.cache.set(key, q);
   return q;
@@ -155,7 +158,7 @@ function hookChance(G, fs, st, r, { fresh, runners, lead, inn, free }) {
   h += inG >= 27 ? 0.09 : inG >= 18 ? 0.055 : inG >= 14 ? 0.015 : 0;
   h += Math.max(0, inG - 27 - (p.sta - 72) * 0.45) * 0.08;
   // Better than anyone waiting? Leave him in. Not much better? Quick hook.
-  h *= Math.exp(-clamp(p.arm - best.arm, -8, 16) / 9) * 1.2;
+  h *= Math.exp(-clamp(p.arm - best.arm, -8, 16) / 9) * 0.85;
   h *= (runners ? 1 : 0.7) * (fresh ? 2.6 : 1);
   // The game is in hand: get someone else some work.
   if (fresh && Math.abs(lead) >= 6 && inn >= 4) h += 0.22;
@@ -222,7 +225,7 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
       }
     }
     // Wild pitch or passed ball: everyone moves up.
-    if ((on[0] || on[1] || on[2]) && r() < 0.05) {
+    if ((on[0] || on[1] || on[2]) && r() < 0.075) {
       const wild = r() < clamp(0.68 - (fs.P.get(f.pit).ctl - fs.team.pit) * 0.008, 0.4, 0.9), sc = [];
       if (on[2]) { score(on[2], sc, wild); on[2] = null; }
       on[2] = on[1]; on[1] = on[0]; on[0] = null;
@@ -333,7 +336,7 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
     // Pinch runner: catchers and first basemen first, any inning, more late.
     if (!over && outs < 3 && on.includes(me) && slot.id !== b.pit && !slot.sub && b.bench.length && (!slot.back || inn >= REGULATION)) {
       const spd = bat.spd ?? 60, who = slot.pos === 'C' ? 1.7 : slot.pos === '1B' || slot.pos === 'DP' ? 1.35 : 0.7;
-      const p = (inn <= 3 ? 0.08 : inn === 4 ? 0.29 : inn === 5 ? 0.35 : inn === 6 ? 0.5 : 0.65) * who * clamp((74 - spd) / 12, 0, 1.6) * (Math.abs(lead()) >= 7 ? 0.5 : 1) * bs.style.pr;
+      const p = (inn <= 3 ? 0.08 : inn === 4 ? 0.29 : inn === 5 ? 0.35 : inn === 6 ? 0.5 : 0.65) * 0.7 * who * clamp((74 - spd) / 12, 0, 1.6) * (Math.abs(lead()) >= 7 ? 0.5 : 1) * bs.style.pr;
       if (r() < p) {
         const c = [...b.bench].sort((x, y) => bs.P.get(y).spd - bs.P.get(x).spd).slice(0, 3), id = c[Math.floor(r() * r() * c.length)];
         if (bs.P.get(id).spd > spd + 5) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'pr'; me.id = id; log.push(['pr', me.slot, id]); }

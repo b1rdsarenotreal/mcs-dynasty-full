@@ -1,20 +1,21 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261226002821';
-import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261226002821';
-import { simulate, simulateLine } from './lineups.js?v=20261226002821';
-import { ensureRosters, usedNames } from './roster.js?v=20261226002821';
-import { estimateHitsErrors } from './sim.js?v=20261226002821';
-import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261226002821';
-import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261226002821';
-import { awardsOf, settleAwards } from './awards.js?v=20261226002821';
-import { seasonStats } from './stats.js?v=20261226002821';
-import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261226002821';
-import { replayRatings, ensureBase } from './ratings.js?v=20261226002821';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261226002821';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261226002821';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226002821';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261226011510';
+import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261226011510';
+import { simulate, simulateLine } from './lineups.js?v=20261226011510';
+import { ensureRosters, usedNames } from './roster.js?v=20261226011510';
+import { estimateHitsErrors } from './sim.js?v=20261226011510';
+import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261226011510';
+import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261226011510';
+import { guestClass, readGuests, isGuest } from './guests.js?v=20261226011510';
+import { awardsOf, settleAwards } from './awards.js?v=20261226011510';
+import { seasonStats } from './stats.js?v=20261226011510';
+import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261226011510';
+import { replayRatings, ensureBase } from './ratings.js?v=20261226011510';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261226011510';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261226011510';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226011510';
 
 export const SCHEMA_VERSION = 4;
 
@@ -197,7 +198,7 @@ export function addTeam(league, teams, fields) {
   else if (newName.trim()) teams[fields.school].coachId = newCoach(league, newName);
   // Added during a season, the team gets players right away.
   const se = Object.values(league.seasons).find(s => s.teams === teams);
-  if (se) ensureRosters(se, usedNames(Object.values(league.seasons)));
+  if (se) ensureRosters(se, takenNames(league));
   return teams[fields.school];
 }
 
@@ -409,7 +410,7 @@ export function syncOffseason(league) {
   syncCoaches(league);
   if (!seasonFacts.has(last)) seasonFacts.set(last, { stats: seasonStats(last), achievers: overAchievers(last) });
   const res = coachResumes(league), coachP = Object.fromEntries(Object.keys(league.coaches || {}).map(id => [id, prestigeOf(league, res, id)]));
-  const names = usedNames(Object.values(league.seasons)); for (const p of d.pool) names.add(p.name);
+  const names = takenNames(league); for (const p of d.pool) names.add(p.name);
   const size = last.settings?.development ?? 'normal';
   const plan = planOffseason({ year: d.year, last, teams: d.teams, prestige: Object.fromEntries(Object.values(d.teams).map(t => [t.school, t.dev?.prestige ?? 50])), coachP, size, frozen: size === 'none', redshirts: last.settings?.redshirts, pool: d.pool, race: signingFacts(last), names, overrides: d.calls, ...seasonFacts.get(last) });
   for (const t of Object.values(d.teams)) {
@@ -445,19 +446,52 @@ function scoutClass(league) {
   d.scoutedFor = Object.keys(d.teams).sort().join('|');
   // The class everyone followed all season, plus enough for any new schools.
   if (race) { const extra = moreRecruits(league, prev, race, holes, d.scoutedFor); d.pool = extra.length ? mergeClass(race, extra) : race.map(p => ({ ...p })); return; }
-  d.pool = nationalClass({ year: d.year, counts: classCounts(holes), level: league.talentLevel, now: averages(prev.teams), names: usedNames(Object.values(league.seasons)) });
+  d.pool = nationalClass({ year: d.year, counts: classCounts(holes), level: league.talentLevel, now: averages(prev.teams), names: takenNames(league) });
+  if (league.guests) d.pool = mergeClass(d.pool, guestClass(league, d.year, averages(prev.teams)));
 }
+// Names already spoken for, those in the owner's own list included.
+function takenNames(league) { const n = usedNames(Object.values(league.seasons)); for (const g of league.guests || []) n.add(g.name); return n; }
 // Recruits to cover open spots the class wasn't scouted for.
 function moreRecruits(league, season, pool, holes, key) {
   const have = {}, counts = {}; for (const p of pool) have[p.pos] = (have[p.pos] || 0) + 1;
   for (const [pos, n] of Object.entries(classCounts(holes))) if (n > (have[pos] || 0)) counts[pos] = n - (have[pos] || 0);
   if (!Object.keys(counts).length) return [];
-  const names = usedNames(Object.values(league.seasons)); for (const p of pool) names.add(p.name);
+  const names = takenNames(league); for (const p of pool) names.add(p.name);
   return nationalClass({ year: season.year + 1, counts, level: league.talentLevel, now: averages(season.teams), names, extra: key });
 }
 // Recruiting for the season being played: scouts the class if there isn't one,
 // and works out every week that has finished since last time. An offseason that
 // was already under way when this came in keeps the class it had.
+// Players from the owner's file join the class of their year. Before the first
+// week is over the race simply starts again with them in it; after that they join
+// it as it stands.
+function joinGuests(league, se) {
+  const R = se.recruits, have = new Set(R.pool.map(p => p.id));
+  if (!league.guests?.some(g => g.year === R.year && !have.has(g.id))) return;
+  const more = guestClass(league, R.year, averages(se.teams)).filter(p => !have.has(p.id));
+  if (R.w > 0) return joinRace(se, more);
+  restartRace(se, mergeClass(R.pool.filter(p => !more.some(g => g.name === p.name)), more));
+}
+function restartRace(se, pool) {
+  const old = se.recruits, calls = Object.entries(old.cards).filter(([, c]) => c.f);
+  se.recruits = Object.assign(newRace(se, pool), { missed: old.missed });
+  for (const [id, c] of calls) if (se.recruits.cards[id]) { se.recruits.cards[id] = c; se.recruits.news.push(...old.news.filter(n => n.id === id && n.k === 'call')); }
+}
+// Loads the file. The list replaces the one before it; a class that is already
+// being recruited after week 1 only gains players. Returns what happened.
+export function importGuests(league, data) {
+  const list = readGuests(data), se = currentSeason(league), was = new Set(Object.values(league.seasons).flatMap(s => Object.values(s.rosters || {}).flatMap(r => (r.players || []).map(p => p.id))));
+  league.guests = list;
+  dropGuests(league, se);
+  const next = league.draft ? league.draft.year + 1 : se.year + 1;
+  if (!league.draft) syncRecruits(league);
+  return { total: list.length, now: league.draft ? 0 : list.filter(g => g.year === next).length, later: list.filter(g => g.year > next || (league.draft && g.year === next)).length, past: list.filter(g => g.year < next && !was.has(g.id)).length, year: next };
+}
+export function clearGuests(league) { delete league.guests; dropGuests(league, currentSeason(league)); if (!league.draft) syncRecruits(league); }
+function dropGuests(league, se) {
+  const R = se?.recruits; if (league.draft || !R?.pool || R.w > 0 || !R.pool.some(isGuest)) return;
+  restartRace(se, mergeClass(R.pool.filter(p => !isGuest(p)), []));
+}
 export function syncRecruits(league) {
   const se = currentSeason(league);
   if (!se || (!se.recruits && league.draft)) return 0;
@@ -468,13 +502,14 @@ export function syncRecruits(league) {
   if (fresh || added.length) for (const s of names) for (const pos of openSpots((se.rosters[s]?.players || []).filter(p => p.cls < 4))) holes[pos] = (holes[pos] || 0) + 1;
   if (fresh) {
     league.talentLevel ||= averages(league.seasons[Math.min(...Object.keys(league.seasons).map(Number))].teams);
-    se.recruits = newRace(se, nationalClass({ year: se.year + 1, counts: classCounts(holes), level: league.talentLevel, now: averages(se.teams), names: usedNames(Object.values(league.seasons)) }));
+    se.recruits = newRace(se, nationalClass({ year: se.year + 1, counts: classCounts(holes), level: league.talentLevel, now: averages(se.teams), names: takenNames(league) }));
   } else if (added.length) {
     for (const s of added) { se.recruits.schools.push(s); se.recruits.staff.push(se.teams[s].coachId || null); }
     joinRace(se, moreRecruits(league, se, se.recruits.pool, holes, names.sort().join('|')));
   }
   // A class scouted before there were hidden gems gets its share.
   if (!se.recruits.missed) { if (!fresh && !se.recruits.pool.some(p => p.gem)) scoutMisses(se.recruits.pool, se.recruits.year); se.recruits.missed = true; }
+  joinGuests(league, se);
   staffChanges(se);
   // Programs and coaches as they stood before this season.
   const past = { ...league, draft: null, seasons: Object.fromEntries(Object.entries(league.seasons).filter(([y]) => +y < se.year)) };

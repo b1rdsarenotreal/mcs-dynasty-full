@@ -1,24 +1,24 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261226002821';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261226002821';
-import { ovr } from './sim.js?v=20261226002821';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261226002821';
-import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261226002821';
-import { coachDevelopment } from './offseason.js?v=20261226002821';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261226002821';
-import { hotSeat, HEAT } from './hotseat.js?v=20261226002821';
-import { setRating } from './ratings.js?v=20261226002821';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261226002821';
-import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261226002821';
-import { coachStyle } from './game.js?v=20261226002821';
-import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261226002821';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261226002821';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261226002821';
-import { libraryTeams, readLibrary } from './library.js?v=20261226002821';
-import { exportLeague, clearLeague } from './store.js?v=20261226002821';
-import { clamp, fmtPct } from './util.js?v=20261226002821';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261226002821';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261226011510';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261226011510';
+import { ovr } from './sim.js?v=20261226011510';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261226011510';
+import { importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261226011510';
+import { coachDevelopment } from './offseason.js?v=20261226011510';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261226011510';
+import { hotSeat, HEAT } from './hotseat.js?v=20261226011510';
+import { setRating } from './ratings.js?v=20261226011510';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261226011510';
+import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261226011510';
+import { coachStyle } from './game.js?v=20261226011510';
+import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261226011510';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261226011510';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261226011510';
+import { libraryTeams, readLibrary } from './library.js?v=20261226011510';
+import { exportLeague, clearLeague } from './store.js?v=20261226011510';
+import { clamp, fmtPct } from './util.js?v=20261226011510';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261226011510';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -1096,6 +1096,9 @@ export function renderSettings() {
         <h3 style="margin-bottom:0">Team list</h3>
         <p class="small muted" style="margin:0">${L.library ? `Loaded ${L.library.teams.length} teams from your ${L.library.year} MCS Dynasty save.` : 'Load a backup from MCS Dynasty to put all of its teams, colors, logos, fields, coaches and conferences on the Add a team list.'} Nothing in this dynasty changes until you add a team.</p>
         <label class="btn">${L.library ? 'Update from' : 'Load teams from'} an MCS backup <input type="file" id="s-lib" accept="application/json,.json" hidden></label>
+        <h3 style="margin-bottom:0">Your own recruits</h3>
+        <p class="small muted" style="margin:0">${L.guests ? `${L.guests.length} players from your file are in this dynasty's classes: ${Object.entries(L.guests.reduce((o, g) => { o[g.year] = (o[g.year] || 0) + 1; return o; }, {})).map(([y, n]) => `${n} in ${y}`).join(', ')}. ` : 'Load a file of players to add them to the recruiting class of their year. '}The list stays in this browser and in the backups you download.</p>
+        <div class="row"><label class="btn">${L.guests ? 'Load a new file' : 'Load recruits'} <input type="file" id="s-guests" accept="application/json,.json" hidden></label>${L.guests ? '<button class="btn" id="s-guests-out">Take them out</button>' : ''}</div>
         <button class="btn danger" id="s-reset">Start over with a new league</button>
       </div>
     </div>`;
@@ -1161,10 +1164,17 @@ export function renderSettings() {
     try { L.library = readLibrary(JSON.parse(await e.target.files[0].text())); changed({ progress: false }); toast(`${L.library.teams.length} teams are on the Add a team list.`); }
     catch (err) { toast(err.message, true); }
   };
+  $('#s-guests').onchange = async e => {
+    try {
+      const x = importGuests(L, JSON.parse(await e.target.files[0].text())); changed({ progress: false }); ctx.render();
+      toast(`${x.total} players loaded: ${[x.now && `${x.now} in the ${x.year} class now`, x.later && `${x.later} in later classes`, x.past && `${x.past} whose class has already signed`].filter(Boolean).join(', ')}.`);
+    } catch (err) { toast(err.message, true); }
+  };
+  if ($('#s-guests-out')) $('#s-guests-out').onclick = () => { if (!confirm('Take your recruits out of the classes still to come? Anyone already on a roster stays.')) return; clearGuests(L); changed({ progress: false }); ctx.render(); toast('Your recruits are out.'); };
   $('#s-reset').onclick = async () => {
     if (!confirm('Delete this dynasty and start over from 2016? Download a backup first if you want to keep it.')) return;
     await clearLeague();
-    const lib = L.library; ctx.league = newLeague(); if (lib) ctx.league.library = lib; if (L.brackets) ctx.league.brackets = L.brackets; ctx.league.viewYear = ctx.league.currentYear;
+    const lib = L.library; ctx.league = newLeague(); if (lib) ctx.league.library = lib; if (L.guests) ctx.league.guests = L.guests; if (L.brackets) ctx.league.brackets = L.brackets; ctx.league.viewYear = ctx.league.currentYear;
     await flushSave(); location.hash = '#/home'; ctx.render(); toast('New league created.');
   };
 }

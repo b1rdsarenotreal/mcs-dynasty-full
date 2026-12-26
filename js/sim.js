@@ -4,14 +4,15 @@
 // after 5, and from the 8th inning each half starts with a runner on second.
 // A simulation is only a suggestion — the commissioner reviews and saves it.
 
-import { rng as makeRng } from './util.js?v=20261226002821';
+import { rng as makeRng } from './util.js?v=20261226011510';
 
 export const OVR_WEIGHTS = { off: 0.4, pit: 0.4, def: 0.2 };
 const ovrExact = t => t.off * OVR_WEIGHTS.off + t.pit * OVR_WEIGHTS.pit + t.def * OVR_WEIGHTS.def;
 export function ovr(t) { return Math.round(t.off * OVR_WEIGHTS.off + t.pit * OVR_WEIGHTS.pit + t.def * OVR_WEIGHTS.def); }
 
 // League-average plate appearance for two 70-rated teams.
-const BASE = { k: 0.19, bb: 0.08, hbp: 0.017, hr: 0.024, tri: 0.006, dbl: 0.045, sgl: 0.152, err: 0.03 };
+// (Kept in line with BASE in js/game.js.)
+const BASE = { k: 0.262, bb: 0.098, hbp: 0.018, hr: 0.0245, tri: 0.0068, dbl: 0.036, sgl: 0.135, err: 0.027 };
 const TALENT = 21; // rating points per unit of talent gap (lower = fewer upsets)
 
 function paProbs(off, pit, def, home, vol) {
@@ -28,9 +29,9 @@ function paProbs(off, pit, def, home, vol) {
     sgl: BASE.sgl * Math.exp(0.26 * t) * hitDef,
     err: BASE.err * Math.exp(-0.5 * d),
   };
-  // Keep at least 40% of plate appearances ending in an out on a ball in play.
+  // Keep at least 28% of plate appearances ending in an out on a ball in play.
   const sum = Object.values(p).reduce((a, b) => a + b, 0);
-  if (sum > 0.6) for (const k in p) p[k] *= 0.6 / sum;
+  if (sum > 0.72) for (const k in p) p[k] *= 0.72 / sum;
   return p;
 }
 

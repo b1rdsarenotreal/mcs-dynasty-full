@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226002821';
-import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261226002821';
-import { cityPoint, miles } from './geo.js?v=20261226002821';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261226002821';
-import { seasonStats } from './stats.js?v=20261226002821';
-import { records } from './standings.js?v=20261226002821';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226011510';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261226011510';
+import { cityPoint, miles } from './geo.js?v=20261226011510';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261226011510';
+import { seasonStats } from './stats.js?v=20261226011510';
+import { records } from './standings.js?v=20261226011510';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -30,9 +30,11 @@ export const FRESHMAN_GAP = 9.5; // a typical freshman is this far below a typic
 // average and `now` what it does average; the class leans toward closing the
 // gap, which keeps talent from drifting up or down over the decades.
 // `extra`: a few more for a class already scouted (a school came in late).
+// Leans a class toward the talent the dynasty started with, so it doesn't drift.
+export const classLean = (level, now) => Object.fromEntries(RATING_KEYS.map(k => [k, clamp((level[k] - now[k]) * 1.4, -7, 7)]));
 export function nationalClass({ year, counts, level, now, names, extra = '' }) {
   const r = rng(hashStr(`class|${year}${extra ? `|${extra}` : ''}`)), src = { year, nextPid: 1, tag: `${yy(year)}r${extra ? `${hashStr(extra).toString(36)}-` : ''}` }, out = [];
-  const lean = Object.fromEntries(RATING_KEYS.map(k => [k, clamp((level[k] - now[k]) * 1.4, -7, 7)]));
+  const lean = classLean(level, now);
   for (const [pos, n] of Object.entries(counts)) for (let i = 0; i < n; i++) {
     const country = r() < INTL_SHARE ? pickCountry(r) : null, z = normal(r) + (country ? countryEdge(country) / CLASS_SD : 0), glove = level.def + lean.def - 5.5 + z * 2.5 + normal(r) * 4.5;
     const p = pos === 'P'
@@ -245,7 +247,7 @@ export function planOffseason(ctx) {
   // 2. Signing Day: recruits sign, the best first, at schools with a spot at
   // their position.
   const race = ctx.race || null, signees = {}, byId = new Map(pool.map(p => [p.id, p])), signed = new Set();
-  const sign = (p, s, more = {}) => { const q = { ...p, alt: [...(p.alt || [])] }; delete q.scout; R[s].push(q); signed.add(p.id); (signees[s] ||= []).push({ id: p.id, p: q, ...more }); };
+  const sign = (p, s, more = {}) => { const q = { ...p, alt: [...(p.alt || [])] }; delete q.scout; delete q.sure; R[s].push(q); signed.add(p.id); (signees[s] ||= []).push({ id: p.id, p: q, ...more }); };
   for (const [id, s] of Object.entries(forceR)) if (byId.has(id) && R[s]) sign(byId.get(id), s, { forced: true });
   // Commitments made during the season (js/recruiting.js) sign first. Some waver
   // when the coach they picked is gone, and pick again with everybody else.
@@ -277,6 +279,21 @@ export function planOffseason(ctx) {
     return spots;
   };
   recruit(false);
+  // Some recruits always make a team (`sure`, see js/guests.js). One nobody had
+  // room for takes the place of a made-up recruit near the back of a class.
+  for (const p of pool) {
+    if (!p.sure || signed.has(p.id)) continue;
+    let best = null, bv = -Infinity;
+    for (const s of schools) for (const x of signees[s] || []) {
+      const q = byId.get(x.id); if (x.forced || q.sure || q.pos !== p.pos) continue;
+      const v = (race ? race.value(p, s, { appeal: appeal[s], coach: zCoach[s], edge: overall(p) - incumbent(R[s], p.pos), far: far(p.home, s) }) : 0) - Math.max(0, overall(q) - 45) / 3 - (x.since !== undefined ? 4 : 0);
+      if (v > bv) { bv = v; best = [s, x]; }
+    }
+    if (!best) continue;
+    const [s, x] = best;
+    R[s] = R[s].filter(q => q.id !== x.id); signees[s] = signees[s].filter(y => y !== x); signed.delete(x.id);
+    sign(p, s);
+  }
   for (const s of schools) note[s].signed = rosterLevels({ players: R[s] });
   const classes = rankClasses(signees, schools);
 

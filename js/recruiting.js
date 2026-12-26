@@ -19,13 +19,13 @@
 // goes in order, best first, each holding a spot at the school he'd pick, so an
 // early commitment never takes the spot of a better recruit who wants it.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226002821';
-import { cityPoint, miles } from './geo.js?v=20261226002821';
-import { canadaPoint } from './hotbeds.js?v=20261226002821';
-import { overall, current } from './roster.js?v=20261226002821';
-import { records, isFinal, winnerOf } from './standings.js?v=20261226002821';
-import { regWeeksOf, postWeeks } from './postseason.js?v=20261226002821';
-import { openSpots, incumbent, recruitValue, ceilingText } from './offseason.js?v=20261226002821';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226011510';
+import { cityPoint, miles } from './geo.js?v=20261226011510';
+import { canadaPoint } from './hotbeds.js?v=20261226011510';
+import { overall, current } from './roster.js?v=20261226011510';
+import { records, isFinal, winnerOf } from './standings.js?v=20261226011510';
+import { regWeeksOf, postWeeks } from './postseason.js?v=20261226011510';
+import { openSpots, incumbent, recruitValue, ceilingText } from './offseason.js?v=20261226011510';
 
 export const HISTORY = 150, SIGNING_DAY = 99;
 const roll = key => rng(hashStr(key))();

@@ -3,15 +3,15 @@
 // commitments, visits, each team's class, and a page for every recruit.
 // The look is the owner's pick: 15A to 15D on the design board.
 
-import { ctx, app, S, $, $$, esc, toast, changed, logoImg, teamInfo, teamHref, teamBlock, teamBg, readableOn } from './ui.js?v=20261226002821';
-import { overall, playerIndex } from './roster.js?v=20261226002821';
-import { playerHref } from './boxscore.js?v=20261226002821';
-import { records } from './standings.js?v=20261226002821';
-import { regWeeksOf } from './postseason.js?v=20261226002821';
-import { weekName, offseasonPlan } from './league.js?v=20261226002821';
-import { cityPoint } from './geo.js?v=20261226002821';
-import { ceilingText } from './offseason.js?v=20261226002821';
-import { SIGNING_DAY, HISTORY, WANTS, wants, wantLevel, tripHome, classesSoFar, movers, roomFor, sendRecruit } from './recruiting.js?v=20261226002821';
+import { ctx, app, S, $, $$, esc, toast, changed, logoImg, teamInfo, teamHref, teamBlock, teamBg, readableOn } from './ui.js?v=20261226011510';
+import { overall, playerIndex } from './roster.js?v=20261226011510';
+import { playerHref } from './boxscore.js?v=20261226011510';
+import { records } from './standings.js?v=20261226011510';
+import { regWeeksOf } from './postseason.js?v=20261226011510';
+import { weekName, offseasonPlan } from './league.js?v=20261226011510';
+import { cityPoint } from './geo.js?v=20261226011510';
+import { ceilingText } from './offseason.js?v=20261226011510';
+import { SIGNING_DAY, HISTORY, WANTS, wants, wantLevel, tripHome, classesSoFar, movers, roomFor, sendRecruit } from './recruiting.js?v=20261226011510';
 
 const ui = { base: '', show: 50, status: '', pos: '', state: '', team: '', weeks: 3 };
 const TABS = { '': 'Home', top: 'Top recruits', classes: 'Class rankings', commits: 'Commitments', visits: 'Visits', team: 'By team' };

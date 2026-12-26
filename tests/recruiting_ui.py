@@ -58,6 +58,12 @@ try:
         go("recruiting", ".rx-hero"); assert "Class of 2018" in pg.inner_text(".rx-hero")
         pg.goto(url + "#/" + me[1:]); pg.wait_for_selector("#pl-team"); assert name in pg.inner_text("#app"), "a recruit's page becomes his player page"
         pg.select_option("#season-picker select", "2016"); go("recruiting", ".rx-table"); assert "Class of 2017, signed" in pg.inner_text(".rx-head") and pg.locator(".rx-row:not(.rx-th)").count() == 100
+        # The owner's own recruits, from Settings (invented names only).
+        import json
+        f = os.path.join(OUT, "test-recruits.json"); open(f, "w").write(json.dumps({"kind": "mcs-recruits", "players": [{"name": "Testy Ace", "country": "AUS", "from": "Australia", "pos": "P", "year": 2018, "grade": 79}, {"name": "Testy Bat", "country": "USA", "pos": "SS", "year": 2019, "grade": 60}]}))
+        pg.select_option("#season-picker select", "2017"); go("settings", "#s-guests-out, #s-export"); pg.set_input_files("#s-guests", f); pg.wait_for_selector("#s-guests-out"); assert "1 in 2018, 1 in 2019" in pg.inner_text("#app")
+        pg.wait_for_timeout(700); pg.reload(); pg.wait_for_selector("#s-guests-out"); go("recruiting/top", ".rx-table"); assert "Testy Ace" in pg.inner_text(".rx-table")
+        pg.locator(".rx-name:has-text('Testy Ace')").click(); pg.wait_for_selector(".rx-prof"); assert "Australia" in pg.inner_text(".rx-prof"); pg.screenshot(path=f"{OUT}/r5-guest.png")
         assert not errors, errors
         print("recruiting pages ok")
 finally:
