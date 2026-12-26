@@ -252,6 +252,9 @@ whole NCAA tournament with the same color lines, measured from the page;
 clicking an event opens its bracket in a pop-up (`podPopup`), and a game opened
 from there goes back to it when closed (`ui.pod`).
 
+**The owner's rule: in the NCAA tournament only the regional hosts show their seed.** Always use `shownSeed`. The selection
+list, where seeds are set, and conference tournaments still show every seed.
+
 ## Play-in games (December 2026)
 
 The owner found 16 teams too few and 24 too many. `ncaa.playIns` (0 to one per regional) adds that many teams. The game

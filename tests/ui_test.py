@@ -252,7 +252,7 @@ try:
         pg.click("[data-pt=bracket]"); pg.wait_for_timeout(300)
         assert pg.locator(".nb.nb-4").count() == 1 and pg.locator(".nb-pod").count() == 5, "4-team bracket: four regionals and the MCWS"
         seeds = pg.evaluate("[...document.querySelectorAll('.nb-seed')].map(e => e.textContent.trim()).filter(Boolean).map(Number)")
-        assert seeds and max(seeds) <= 16, seeds
+        assert set(seeds) == {1, 2, 3, 4}, f"only the four hosts show a seed {seeds}"
         pg.locator("[data-pod]").first.click(); pg.wait_for_timeout(200)
         assert pg.locator("dialog.bk-modal[open] .bk-node .bgame").count() >= 4, "a regional opens its bracket in a pop-up"
         assert pg.locator("dialog .ev-host .logo, dialog .ev-host .tbadge").count() >= 1, "the host's logo is by his name"
