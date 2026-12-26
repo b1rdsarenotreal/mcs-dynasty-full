@@ -207,6 +207,12 @@ play no midweek games that week. `near` is the cost of a midweek trip; teams beh
 The owner wants three conferences to a row (`.st-grid`): three from 1180 px, two from 760. Tables must fit without
 scrolling sideways; L10 drops off in a narrow panel.
 
+## Player scorecard (December 2026)
+
+The owner's pick, his own idea: `.scorecard` on the player page and `scoreRates` in `js/ui.js` (also in the offseason's
+player pop-up). Only for ratings and player information; he didn't want the at-bat by at-bat season grid from the
+mockup, so the game log stays a table. `scoreLook` keeps team colors readable on the paper.
+
 ## Entering scores and the box score (December 2026)
 
 The owner's picks: entry is a dark ballpark scoreboard with a diamond per

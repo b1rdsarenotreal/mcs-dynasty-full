@@ -1,17 +1,17 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, sideKpis } from './ui.js?v=20261225154246';
-import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261225154246';
-import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261225154246';
-import { movesCard } from './views-offseason.js?v=20261225154246';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261225154246';
-import { BAT, PIT } from './game.js?v=20261225154246';
-import { playerHref, baseMark } from './boxscore.js?v=20261225154246';
-import { isFinal, winnerOf } from './standings.js?v=20261225154246';
-import { styleOf, formOf } from './lineups.js?v=20261225154246';
-import { weekName, coachName } from './league.js?v=20261225154246';
-import { clamp, fmtPct } from './util.js?v=20261225154246';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261225180341';
+import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261225180341';
+import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261225180341';
+import { movesCard } from './views-offseason.js?v=20261225180341';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261225180341';
+import { BAT, PIT } from './game.js?v=20261225180341';
+import { playerHref, baseMark } from './boxscore.js?v=20261225180341';
+import { isFinal, winnerOf } from './standings.js?v=20261225180341';
+import { styleOf, formOf } from './lineups.js?v=20261225180341';
+import { weekName, coachName } from './league.js?v=20261225180341';
+import { clamp, fmtPct } from './util.js?v=20261225180341';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', pl: { bat: '', pit: '' }, tm: { bat: '', pit: '' }, sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -177,6 +177,10 @@ export function bindRosterTab(name, redraw) {
 }
 
 // ---------- Player page ----------
+const HAND_WORD = { L: 'Left', R: 'Right', S: 'Switch' };
+const POS_WORD = { P: 'Pitcher', C: 'Catcher', '1B': 'First base', '2B': 'Second base', '3B': 'Third base', SS: 'Shortstop', LF: 'Left field', CF: 'Center field', RF: 'Right field', DP: 'Designated player' };
+const posWords = p => (isTwoWay(p) ? 'Pitcher and DP' : POS_WORD[p.pos] || p.pos);
+const classWords = p => classOf(p).replace(/\b(FR|SO|JR|SR)\b/, c => ({ FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior' })[c]).replace(/^(RS?-|RS )/i, 'Redshirt ');
 
 export function renderPlayer(id) {
   const L = ctx.league, years = Object.keys(L.seasons).map(Number).sort((a, b) => a - b);
@@ -192,11 +196,14 @@ export function renderPlayer(id) {
   const log = s.games.filter(g => isFinal(g) && g.box && (g.home === school || g.away === school)).map(g => [g, gameLine(g, id)]).filter(([, x]) => x).sort(([a], [b]) => b.week - a.week || b.order - a.order || b.id - a.id);
   const batText = b => (b ? `${b[BAT.H]}-${b[BAT.AB]}${[['HR', BAT.HR], ['3B', BAT.T], ['2B', BAT.D], ['RBI', BAT.RBI], ['R', BAT.R], ['BB', BAT.BB], ['K', BAT.K], ['SB', BAT.SB]].filter(([, i]) => b[i]).map(([l, i]) => `, ${b[i] > 1 ? `${b[i]} ` : ''}${l}`).join('')}` : '');
   const pitText = (x, dec) => (x ? `${dec ? `<b>${dec}</b> · ` : ''}${ipText(x[PIT.OUTS])} IP, ${x[PIT.H]} H, ${x[PIT.ER]} ER, ${x[PIT.BB]} BB, ${x[PIT.K]} K` : '');
-  app.innerHTML = `<div class="team-hero" style="--tc:${esc(t.color)};--ta:${esc(t.altColor)};color:${esc(readableOn(t.color, null))}"><div class="team-hero-logo">${logoImg(t, 64)}</div>
+  const war = wars.find(x => x.yr === y), old = previousSchools(L, y, id);
+  app.innerHTML = `<section class="scorecard" style="--tc:${esc(t.color)};--ta:${esc(t.altColor)}"><div class="team-hero" style="color:${esc(readableOn(t.color, null))}"><div class="team-hero-logo">${logoImg(t, 64)}</div>
       <div style="flex:1;min-width:200px"><div class="team-hero-name"><span class="team-hero-rank">#${p.num}</span> ${esc(p.name)}</div>
-      <div class="team-hero-sub">${posLabel(p)}${p.alt?.length ? ` (also ${p.alt.join(', ')})` : ''} · ${classOf(p)} · Bats ${p.bats}, throws ${p.throws} · <a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}${p.from ? ` · Transfer from ${esc(p.from)}` : ''}${p.rs ? ` · Redshirted in ${p.rs}` : ''}</div>${p.home || p.stars ? `<div class="team-hero-sub">${p.home ? esc(p.home) : ''}${p.stars > 1 ? `${p.home ? ' · ' : ''}${'★'.repeat(p.stars)} recruit${p.nat ? `, No. ${p.nat} in his class` : ''}` : p.stars === 1 ? ' · Walk-on' : ''}</div>` : ''}${heroAwards(id, has)}</div>
+      <div class="team-hero-sub"><a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}</div>${heroAwards(id, has)}</div>
       <a class="btn" href="${teamHref(school)}" id="pl-team">Team roster</a></div>
-    <div class="kpis kpis-sm"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${sideKpis(p)}${wars.length ? `<div class="kpi" title="${esc(WAR[3])}. Hitting and pitching together."><div class="v">${f1(wars.find(x => x.yr === y)?.n)}</div><div class="l">${y} WAR</div></div>${wars.length > 1 ? `<div class="kpi"><div class="v">${f1(wars.reduce((n, x) => n + x.n, 0))}</div><div class="l">Career WAR</div></div>` : ''}` : ''}${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${RTITLE[k].replace(/ \(.*/, '')}</div></div>`).join('')}</div>
+    ${scoreForm([['Position', `${posWords(p)}${p.alt?.length ? `, also ${p.alt.join(', ')}` : ''}`], ['Class', classWords(p)], ['Bats', HAND_WORD[p.bats] || p.bats], ['Throws', HAND_WORD[p.throws] || p.throws], p.home && ['Hometown', esc(p.home)],
+      p.stars && ['Recruit', p.stars > 1 ? `${p.stars}-star${p.nat ? `, No. ${p.nat} in his class` : ''}` : 'Walk-on'], old.length && ['Transfer from', old.map(esc).join(', ')], p.rs && ['Redshirted', p.rs], war && [`${y} WAR`, f1(war.n)], wars.length > 1 && ['Career WAR', f1(wars.reduce((n, x) => n + x.n, 0))]])}
+    ${scoreRates(p, t)}<p class="sc-key">${SCORE_KEY}</p></section>
     ${playerAwardsCard(id, has)}
     ${table('bat', BATC)}${table('pit', PITC)}
     ${has.length > 1 ? `<div class="card" style="margin-top:16px"><h2>Development</h2><div class="table-wrap"><table class="stat-table"><thead><tr><th>Season</th><th>Team</th><th>Cl</th><th class="num">OVR</th>${keys.map(k => `<th class="num" title="${RTITLE[k]}">${RLABEL[k]}</th>`).join('')}</tr></thead><tbody>${has.map((yr, i) => { const e = playerIndex(L.seasons[yr]).get(id), q = current(e.p, e.ros, L.seasons[yr].teams[e.school]); const pr = i ? (x => overall(current(x.p, x.ros, L.seasons[has[i - 1]].teams[x.school])))(playerIndex(L.seasons[has[i - 1]]).get(id)) : null, dl = pr === null ? 0 : overall(q) - pr; return `<tr><td>${yr}</td><td>${team(e.school, { rank: false, size: 16 })}</td><td>${classOf(e.p)}</td><td class="num"><b>${overall(q)}</b>${dl ? ` <span class="${dl > 0 ? 'good' : 'bad'} small">${dl > 0 ? '+' : ''}${dl}</span>` : ''}</td>${keys.map(k => `<td class="num">${q[k] ?? ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>` : ''}

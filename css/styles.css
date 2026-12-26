@@ -1462,3 +1462,19 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
 
 /* A play-in game's two teams inside a regional. */
 .pi-line { display: flex; align-items: center; gap: 8px; font: 600 11px var(--body); color: var(--muted); padding: 5px 2px 2px; } .pi-line::after { content: ''; flex: 1; border-top: 1px dashed currentColor; opacity: .5; }
+
+/* The player page's scorecard: always paper, in dark mode too. */
+.scorecard { --paper: #f3f8f3; --rule: #8fb59b; --print: #37614a; --pen: #1f2a44; --hand: 'Kalam', 'Comic Sans MS', cursive;
+  background: var(--paper); color: var(--pen); border: 2px solid color-mix(in srgb, var(--tc, #0067a6) 80%, #0b0d10); border-radius: 24px; overflow: hidden; margin-bottom: 16px; }
+.scorecard .team-hero { border-radius: 0; margin: 0; }
+.sc-form { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0; padding: 14px 24px 18px; }
+.sc-form > div { flex: 1 1 auto; min-width: 84px; border-bottom: 1px solid var(--rule); }
+.sc-form dt { font-size: 12px; font-weight: 700; color: var(--print); } .sc-form dd { margin: 0; font: 700 19px/1.3 var(--hand); color: var(--pen); }
+.sc-h { margin: 0; padding: 10px 24px 6px; font: 700 17px var(--display); color: var(--pen); border-top: 1px solid var(--rule); } .sc-rates + .sc-h { padding-top: 14px; }
+.sc-rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); overflow: hidden; }
+.sc-rate { min-width: 0; padding: 8px 8px 6px; box-shadow: 0 0 0 .5px var(--rule); }
+.sc-rate .l { display: block; font-size: 13px; font-weight: 700; color: var(--print); white-space: nowrap; }
+.sc-rate svg { display: block; width: 100%; max-width: 124px; margin: 2px auto 0; } .sc-rate text { font: 700 42px var(--hand); }
+.sc-key { margin: 0; padding: 9px 24px 14px; font-size: 13px; color: var(--print); }
+.sc-plain { border-width: 1px; border-color: var(--rule); border-radius: 14px; margin: 0; } .sc-plain .sc-rates { border: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 560px) { .sc-h { padding-left: 16px; } .sc-form { padding: 12px 16px 16px; gap: 8px 16px; } .sc-rates, .sc-plain .sc-rates { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sc-key { padding: 9px 16px 14px; } }

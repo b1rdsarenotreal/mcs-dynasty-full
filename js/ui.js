@@ -1,18 +1,18 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261225154246';
-import { logoFor, confLogoFor } from './logos.js?v=20261225154246';
-import { LOGO_ALIASES } from './data.js?v=20261225154246';
-import { ovr, winProbability } from './sim.js?v=20261225154246';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225154246';
-import { latestPoll, pollRankMap } from './polls.js?v=20261225154246';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225154246';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225154246';
-import { isPitcher, isTwoWay, sideRatings } from './roster.js?v=20261225154246';
-import { DAY_ORDER } from './schedule.js?v=20261225154246';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225154246';
-import { esc, hexCode } from './util.js?v=20261225154246';
+import { saveLeague } from './store.js?v=20261225180341';
+import { logoFor, confLogoFor } from './logos.js?v=20261225180341';
+import { LOGO_ALIASES } from './data.js?v=20261225180341';
+import { ovr, winProbability } from './sim.js?v=20261225180341';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225180341';
+import { latestPoll, pollRankMap } from './polls.js?v=20261225180341';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225180341';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225180341';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261225180341';
+import { DAY_ORDER } from './schedule.js?v=20261225180341';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225180341';
+import { esc, hexCode } from './util.js?v=20261225180341';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -85,9 +85,10 @@ export function logoImg(t, size = 18) {
 }
 
 // Pick the alt color for text on the primary color if it contrasts; else white or black.
+const lum = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+export const contrast = (a, b) => ratio(lum(a), lum(b));
 export function readableOn(bg, alt) {
-  const lum = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   const lb = lum(bg);
   if (alt && ratio(lb, lum(alt)) >= 3) return alt;
   return ratio(lb, 1) >= ratio(lb, 0) ? '#ffffff' : '#000000';
@@ -134,7 +135,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261225154246';
+export { wsShort } from './util.js?v=20261225180341';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -658,9 +659,30 @@ function editGame(id, { isNew = false } = {}) {
 // games show only the regional hosts' national seeds.
 const showsRank = type => type !== 'regional' && type !== 'super' && type !== 'mcws';
 
-// A player's ratings against left- and right-handers, for his page. A two-way
-// player gets both sets.
-export function sideKpis(p) {
-  const arm = isPitcher(p), one = (bat, pre) => { const x = sideRatings(p, bat); return ['L', 'R'].map(h => `<div class="kpi" title="Overall against ${h === 'L' ? 'left' : 'right'}-handed ${bat ? 'pitchers' : 'hitters'}"><div class="v">${x[h]}</div><div class="l">${pre} ${h === 'L' ? 'lefties' : 'righties'}</div></div>`).join(''); };
-  return one(!arm, 'vs.') + (isTwoWay(p) ? one(true, 'Bat vs.') : '');
+// ---------- scorecard ----------
+// A player's ratings as squares on a scorecard: the better the rating, the
+// farther around the bases (60s first, 70s second, 80s third, 90s score).
+const PAPER = '#f3f8f3', PENCIL = '#1f2a44';
+function rateSquare(label, v, look, title = '') {
+  const b = v >= 90 ? 4 : v >= 80 ? 3 : v >= 70 ? 2 : v >= 60 ? 1 : 0, full = b === 4, at = ['60 104', '108 56', '60 8', '12 56', '60 104'];
+  return `<div class="sc-rate"${title ? ` title="${esc(title)}"` : ''}><span class="l">${label}</span><svg viewBox="0 0 120 112" role="img" aria-label="${esc(label)} ${v}"><path d="M60 8 108 56 60 104 12 56Z" fill="${full ? esc(look.fill) : '#fff'}" stroke="#8fb59b" stroke-width="2.500"/>${b ? `<path d="M${at.slice(0, b + 1).join(' ')}${full ? 'Z' : ''}" fill="none" stroke="${esc(full ? look.trim : look.ink)}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>` : ''}<text x="60" y="70" text-anchor="middle" fill="${full ? look.on : PENCIL}">${v}</text></svg></div>`;
 }
+// The team's colors, kept readable on paper: `ink` draws the base paths.
+function scoreLook(t) {
+  const c = t?.color || '#0067a6', a = t?.altColor || '#ffffff', ink = [c, a].find(x => contrast(x, PAPER) >= 3) || PENCIL;
+  return { fill: c, ink, trim: contrast(a, c) >= 1.6 && contrast(a, PAPER) >= 1.25 ? a : ink, on: readableOn(c, null) };
+}
+// Rows of squares for a player as he is today. Two-way players get a row each
+// for pitching and hitting. `more` goes right after his overall: [[label, v]].
+export function scoreRates(p, t, more = []) {
+  const look = scoreLook(t), arm = isPitcher(p), two = isTwoWay(p), sq = (l, v, ti) => rateSquare(l, v, look, ti);
+  const sides = bat => { const x = sideRatings(p, bat), of = bat ? 'pitchers' : 'hitters'; return sq('vs. lefties', x.L, `Overall against left-handed ${of}`) + sq('vs. righties', x.R, `Overall against right-handed ${of}`); };
+  const first = sq('Overall', overall(p)) + more.map(([l, v]) => sq(l, v)).join(''), fld = p.fld === undefined ? '' : sq('Fielding', p.fld);
+  const bats = () => sq('Contact', p.con) + sq('Power', p.pow) + sq('Eye', p.eye, 'Plate discipline') + sq('Speed', p.spd);
+  const arms = () => sq('Stuff', p.stf, 'Strikeouts') + sq('Control', p.ctl, 'Walks') + sq('Movement', p.mov, 'Hits and home runs') + sq('Stamina', p.sta);
+  const row = (h, x) => `${two ? `<h3 class="sc-h">${h}</h3>` : ''}<div class="sc-rates">${x}</div>`;
+  return arm ? row('Pitching', first + arms() + (two ? '' : fld) + sides(false)) + (two ? row('Hitting', sq('Overall', Math.round(batOvr(p)), 'Contact, power, eye and speed together') + bats() + fld + sides(true)) : '') : row('', first + bats() + fld + sides(true));
+}
+export const SCORE_KEY = 'The better the rating, the farther around the bases: 60s reach first, 70s second, 80s third, and 90s score.';
+// The blanks at the top of a scorecard, filled in by hand: [[label, html]].
+export const scoreForm = l => `<dl class="sc-form">${l.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;

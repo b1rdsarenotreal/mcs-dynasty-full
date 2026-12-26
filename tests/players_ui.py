@@ -53,6 +53,9 @@ try:
         pg.click("[data-stab='leaders']"); pg.wait_for_selector(".rec-grid"); pg.evaluate("window.scrollTo(0, 400)"); pg.wait_for_timeout(150)
         name = pg.locator(".rec-list .pl-link").nth(12).inner_text(); pg.evaluate("document.querySelectorAll('.rec-list .pl-link')[12].click()"); pg.wait_for_selector("#pl-team")
         assert pg.evaluate("scrollY") == 0, "a new page starts at the top"
+        assert pg.locator(".scorecard .sc-rate").count() in (8, 15) and pg.locator(".sc-form dt").count() >= 6, "the scorecard"
+        bad = pg.evaluate("""() => [...document.querySelectorAll('.sc-rate')].filter(e => { const v = +e.querySelector('text').textContent, d = e.querySelectorAll('path')[1]?.getAttribute('d') || '', legs = d ? d.split(' ').length / 2 - 1 : 0; return legs !== (v >= 90 ? 4 : v >= 80 ? 3 : v >= 70 ? 2 : v >= 60 ? 1 : 0) || e.scrollWidth > e.clientWidth + 1; }).map(e => e.textContent)""")
+        assert not bad, bad; pg.screenshot(path=f"{OUT}/scorecard.png")
         pg.click("#pl-team"); pg.wait_for_selector("#lu"); assert pg.locator("#ros-bat").count() == 0, "stats have their own tab"
         pg.click("[data-ttab='stats']"); pg.wait_for_selector("#ros-bat"); pg.screenshot(path=f"{OUT}/p9-teamstats.png")
         pg.click("#back"); pg.wait_for_timeout(200); assert name in pg.inner_text(".team-hero-name")

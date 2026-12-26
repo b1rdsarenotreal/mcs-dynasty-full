@@ -3,12 +3,12 @@
 // each team's roster and next season's schedule. The page itself (with
 // coaches and conferences) is renderOffseason in js/views-league.js.
 
-import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo, sideKpis } from './ui.js?v=20261225154246';
-import { classOf, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261225154246';
-import { seasonStats } from './stats.js?v=20261225154246';
-import { starsLabel, REDSHIRT, potential } from './offseason.js?v=20261225154246';
-import { OFF_STEPS, draftSchedule } from './league.js?v=20261225154246';
-import { playerHref } from './boxscore.js?v=20261225154246';
+import { ctx, modal, $, $$, esc, toast, changed, logoImg, teamInfo, scoreRates, SCORE_KEY } from './ui.js?v=20261225180341';
+import { classOf, overall, isPitcher, isTwoWay, current, playerIndex } from './roster.js?v=20261225180341';
+import { seasonStats } from './stats.js?v=20261225180341';
+import { starsLabel, REDSHIRT, potential } from './offseason.js?v=20261225180341';
+import { OFF_STEPS, draftSchedule } from './league.js?v=20261225180341';
+import { playerHref } from './boxscore.js?v=20261225180341';
 
 // `step` is the one being looked at; draft.step is the furthest one reached.
 export const offUi = { year: 0, step: 1, tab: '', sched: '', team: '', recruits: 40, portal: 60 };
@@ -17,7 +17,6 @@ const posOf = p => (isTwoWay(p) ? 'P/DP' : p.pos);
 const plus = x => { const n = Math.round(x * 10) / 10; return `<b class="${n > 0 ? 'good' : n < 0 ? 'bad' : 'muted'}">${n > 0 ? '+' : ''}${n.toFixed(1)}</b>`; };
 export const deltaTag = x => (x ? `<span class="delta ${x > 0 ? 'good' : 'bad'}">${sg(x)}</span>` : '<span class="delta"></span>');
 
-const LABEL = { con: 'Contact', pow: 'Power', eye: 'Plate discipline', spd: 'Speed', fld: 'Fielding', stf: 'Stuff', ctl: 'Control', mov: 'Movement', sta: 'Stamina' };
 const REASON = { 'fresh start': 'Wants a fresh start', 'more playing time': 'Wants to play more', 'coaching change': 'Coaching change', 'no head coach': 'No head coach', 'losing season': 'Losing season', 'moving up': 'Moving up to a bigger program', 'program left': 'His program left the dynasty', commissioner: 'Moved by you' };
 
 // ---------- shared pieces ----------
@@ -36,11 +35,10 @@ function findPlayer(plan, id) {
 function playerCard(plan, id) {
   const f = findPlayer(plan, id); if (!f) return;
   const { p } = f, late = (plan.signees[f.school] || []).some(x => x.id === id && x.late), school = late && ctx.league.draft.step < 4 ? null : f.school, ch = plan.changes[id], seen = playerIndex(ctx.league.seasons[ctx.league.currentYear]).has(id);
-  const keys = Object.keys(LABEL).filter(k => p[k] !== undefined);
   modal.innerHTML = `<div class="modal-head"><h2>${esc(p.name)}</h2><button class="btn ghost" data-x>✕</button></div><div class="modal-body stack">
     <div>${p.stars ? `<span class="stars">${starsLabel(p.stars)}</span> ` : ''}${posOf(p)}${p.alt?.length ? ` <span class="muted">(also ${p.alt.join(', ')})</span>` : ''} · ${classOf(p)} · Bats ${p.bats}, throws ${p.throws}${p.home ? ` · ${esc(p.home)}` : ''}</div>
     <div>${school ? teamTag(school) : '<span class="muted">Unsigned</span>'}${ch ? ` <span class="muted">Overall ${ch.from} last season, ${ch.to} now</span>` : p.nat ? ` <span class="muted">No. ${p.nat} recruit in the country</span>` : ''}</div>
-    <div class="kpis kpis-sm" style="margin:0"><div class="kpi"><div class="v">${overall(p)}</div><div class="l">Overall</div></div>${sideKpis(p)}${p.pot != null ? `<div class="kpi"><div class="v">${p.pot}</div><div class="l">Potential</div></div>` : ''}${keys.map(k => `<div class="kpi"><div class="v">${p[k]}</div><div class="l">${LABEL[k]}</div></div>`).join('')}</div>
+    <div class="scorecard sc-plain" title="${SCORE_KEY}">${scoreRates(p, school ? ctx.league.draft?.teams?.[school] || teamInfo(school) : null, p.pot != null ? [['Potential', p.pot]] : [])}</div>
     ${seen ? `<a href="${playerHref(id)}" data-go>Stats and game log</a>` : ''}</div>`;
   $$('[data-x], [data-go]', modal).forEach(b => b.addEventListener('click', () => modal.close()));
   modal.onclose = null; modal.showModal();

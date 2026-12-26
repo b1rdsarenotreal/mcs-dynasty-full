@@ -1,10 +1,10 @@
 // Search everything from any page: teams, conferences, coaches and players. The
 // magnifying glass in the top bar, or the / key, opens it.
 
-import { ctx, $, $$, esc, teamHref, logoImg, confLogo, confHref } from './ui.js?v=20261225154246';
-import { classOf, isTwoWay, overall } from './roster.js?v=20261225154246';
-import { playerHref } from './boxscore.js?v=20261225154246';
-import { isIndependent } from './standings.js?v=20261225154246';
+import { ctx, $, $$, esc, teamHref, logoImg, confLogo, confHref } from './ui.js?v=20261225180341';
+import { classOf, isTwoWay, overall } from './roster.js?v=20261225180341';
+import { playerHref } from './boxscore.js?v=20261225180341';
+import { isIndependent } from './standings.js?v=20261225180341';
 
 const plain = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const SHOW = 6;

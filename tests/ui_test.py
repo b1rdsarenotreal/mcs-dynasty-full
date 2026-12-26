@@ -410,7 +410,7 @@ try:
         rid = pg.locator("select[data-sign]").first.get_attribute("data-sign")
         pg.select_option(f"select[data-sign='{rid}']", "Omaha"); pg.wait_for_timeout(700)
         assert "Omaha" in pg.locator("tr", has=pg.locator(f"select[data-sign='{rid}']")).locator("td").nth(5).inner_text(), "sent a recruit to Omaha"
-        pg.locator(f"[data-pcard='{rid}']").click(); pg.wait_for_selector("dialog[open] .kpi"); pg.screenshot(path=f"{OUT}/15g-recruit.png"); pg.click("dialog [data-x]")
+        pg.locator(f"[data-pcard='{rid}']").click(); pg.wait_for_selector("dialog[open] .sc-rate"); pg.screenshot(path=f"{OUT}/15g-recruit.png"); pg.click("dialog [data-x]")
         # The portal: real players, and the commissioner's overrides
         pg.locator("[data-onext]").last.click(); assert pg.locator(".late-list").count() == 1; pg.wait_for_selector("select[data-portal]"); pg.screenshot(path=f"{OUT}/15e-portal.png", full_page=True)
         pid = pg.locator("select[data-portal]").first.get_attribute("data-portal")
