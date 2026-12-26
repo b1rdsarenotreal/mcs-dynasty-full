@@ -1,18 +1,18 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261225180341';
-import { logoFor, confLogoFor } from './logos.js?v=20261225180341';
-import { LOGO_ALIASES } from './data.js?v=20261225180341';
-import { ovr, winProbability } from './sim.js?v=20261225180341';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225180341';
-import { latestPoll, pollRankMap } from './polls.js?v=20261225180341';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225180341';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225180341';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261225180341';
-import { DAY_ORDER } from './schedule.js?v=20261225180341';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225180341';
-import { esc, hexCode } from './util.js?v=20261225180341';
+import { saveLeague } from './store.js?v=20261225183842';
+import { logoFor, confLogoFor } from './logos.js?v=20261225183842';
+import { LOGO_ALIASES } from './data.js?v=20261225183842';
+import { ovr, winProbability } from './sim.js?v=20261225183842';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225183842';
+import { latestPoll, pollRankMap } from './polls.js?v=20261225183842';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225183842';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225183842';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261225183842';
+import { DAY_ORDER } from './schedule.js?v=20261225183842';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225183842';
+import { esc, hexCode } from './util.js?v=20261225183842';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -135,7 +135,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261225180341';
+export { wsShort } from './util.js?v=20261225183842';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -239,11 +239,34 @@ export function favorite(s, g) {
   if (!(g.home && g.away && s.teams[g.home] && s.teams[g.away])) return null;
   const wp = winProbability(s.teams[g.home], s.teams[g.away], g, { volatility: s.settings.volatility });
   const fav = wp >= 0.5 ? g.home : g.away;
-  return { team: fav, pct: `${Math.round(Math.max(wp, 1 - wp) * 100)}%` };
+  return { team: fav, pct: `${Math.round(Math.max(wp, 1 - wp) * 100)}%`, home: wp };
+}
+
+// Two teams' colors for one line. When their main ones look alike, the second
+// team's other color steps in, or else the first's.
+function pairColors(home, away) {
+  const rgb = h => { const n = parseInt(String(h).slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) >= 95;
+  const ok = c => /^#[0-9a-f]{6}$/i.test(c || '') && contrast(c, '#ffffff') >= 1.4, a = teamBg(away), h = teamBg(home), a2 = teamInfo(away)?.altColor, h2 = teamInfo(home)?.altColor;
+  if (apart(a, h)) return [h, a];
+  if (ok(a2) && apart(a2, h)) return [h, a2];
+  if (ok(h2) && apart(a, h2)) return [h2, a];
+  return [h, contrast(a, '#ffffff') > 6 ? '#8a94a6' : '#0b1020'];
+}
+// The line around the diamond on a game card: each team's share of it is its
+// win chance, spreading from its own corner (a toss-up meets at the top and
+// bottom), and all of it is the winner's once the game is final.
+function oddsLine(g, fav, w) {
+  const d = 'M92.500 50 50 92.500 7.500 50 50 7.500Z', line = (c, x = '') => `<path d="${d}" fill="none" stroke="${esc(c)}" stroke-width="5.500" stroke-linejoin="round"${x}/>`;
+  if (!fav) return line(w ? teamBg(w) : '#586377');
+  // The favorite keeps its main color.
+  const [a, h] = fav.team === g.away ? pairColors(g.away, g.home) : pairColors(g.home, g.away).reverse(), p = (1 - fav.home) * 100;
+  return line(h) + line(a, ` pathLength="100" stroke-dasharray="0 ${(50 - p / 2).toFixed(2)} ${p.toFixed(2)} 100"`);
 }
 
 // A game card, split in the two teams' colors with a diamond between them: the
-// favorite's win chance before the game, "Final" after. The loser's side fades.
+// favorite's win chance before the game (its line is split by both teams' chances,
+// the owner's idea), "Final" after. The loser's side fades.
 // Underneath: the ballpark before the game, the winning and losing pitchers after.
 // Conference games hang a tab with the conference's logo above the diamond.
 // `matchup` is the card's colored part; the box score shows it bigger.
@@ -260,10 +283,10 @@ function matchup(s, g) {
       <div class="gd-rec" title="Record (conference record)">${t ? recordAt(t, g, true) : ''}</div></div>`;
   };
   const inn = fin ? Math.max(g.homeLine.length, g.awayLine.length) : 7;
-  const edge = teamInfo(fin ? w : fav?.team)?.color || '#586377';
+  const pc = fav ? Math.round(fav.home * 100) : 0;
   return `<div class="gd-sides"${conf ? ` style="--cc:${esc(confColor(conf))}"` : ''}>${side(g.away, g.awayR)}${side(g.home, g.homeR)}
       ${conf ? `<a class="gd-tab" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 24)}</a>` : ''}
-      <div class="gd-dia"${fin ? '' : ' title="Win probability"'}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="${esc(edge)}" stroke-width="5" stroke-linejoin="round"/></svg><span><b>${fin ? 'Final' : fav ? fav.pct : 'vs'}</b>${inn !== 7 ? `<small>${inn} inn.</small>` : ''}${fav ? `<small>${esc(teamInfo(fav.team)?.abbr || '')}</small>` : ''}</span></div>
+      <div class="gd-dia"${fav ? ` title="Win chance: ${esc(g.away)} ${100 - pc}%, ${esc(g.home)} ${pc}%"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>${oddsLine(g, fav, w)}</svg><span><b>${fin ? 'Final' : fav ? fav.pct : 'vs'}</b>${inn !== 7 ? `<small>${inn} inn.</small>` : ''}${fav ? `<small>${esc(teamInfo(fav.team)?.abbr || '')}</small>` : ''}</span></div>
     </div>`;
 }
 export function gameCard(g) {

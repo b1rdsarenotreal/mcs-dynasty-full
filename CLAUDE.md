@@ -165,7 +165,8 @@ on-deck circle, a sixth the pitching rubber, a seventh the other on-deck
 circle, and those only appear when needed. `weekDays` lists the days, with
 postseason days whose matchups aren't set yet. One day's games show at a time
 (`ui.day`). `gameCard` in `js/ui.js` is the two-color card: conference games
-hang a tab with the conference logo that must not cover the diamond; the rank
+hang a tab with the conference logo that must not cover the diamond; the diamond's line is split by each team's win
+chance and turns all the winner's color (`oddsLine`, the owner's idea); the rank
 sits by the name, and the record line is overall (conference). Last 5 in the
 full standings is small diamonds, wins in a row joined, with the scores and
 opponents in a panel on hover (`bindPopups`, shared with the poll). The poll's week picker on

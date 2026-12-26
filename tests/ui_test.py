@@ -70,6 +70,9 @@ try:
             assert pg.locator(".if-stop.on").get_attribute("data-day") == day
             big[day] = pg.evaluate("[...document.querySelectorAll('.game.conf-game')].filter(g => g.querySelector('.gd-tab').title.startsWith('Big Ten')).map(g => g.querySelector('.ga-tag').textContent.includes('DH'))")
         assert not big["Fri"] and big["Sat"] and all(big["Sat"]) and big["Sun"] and not any(big["Sun"]), f"Big Ten: Saturday doubleheader, then Sunday: {big}"
+        # The diamond's line is split by win chance, and is all one color after.
+        odds = pg.evaluate("""() => [...document.querySelectorAll('.gd .gd-dia')].map(d => { const g = d.closest('.game'), p = [...d.querySelectorAll('path')].slice(1), t = (d.title.match(/(\\d+)%, .* (\\d+)%/) || []).slice(1).map(Number), away = p[1] ? +p[1].getAttribute('stroke-dasharray').split(' ')[2] : null; return { fin: !!g?.classList.contains('final'), n: p.length, away, t, same: p[1] && p[0].getAttribute('stroke') === p[1].getAttribute('stroke') }; })""")
+        assert odds and all((o["n"] == 1) if o["fin"] else (o["n"] == 2 and abs(o["away"] - o["t"][0]) <= 0.6 and sum(o["t"]) == 100 and not o["same"]) for o in odds), odds
         gap = pg.evaluate("(g => g.querySelector('.gd-dia svg').getBoundingClientRect().top - g.querySelector('.gd-tab').getBoundingClientRect().bottom)(document.querySelector('.game.conf-game'))")
         assert gap >= 0, f"the tab doesn't cover the diamond: {gap}"
         assert "(" in pg.locator(".conf-game .gd-rec").first.inner_text() and "." not in pg.locator(".gd-rec").first.inner_text()
