@@ -1,18 +1,18 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261225225454';
-import { logoFor, confLogoFor } from './logos.js?v=20261225225454';
-import { LOGO_ALIASES } from './data.js?v=20261225225454';
-import { ovr, winProbability } from './sim.js?v=20261225225454';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225225454';
-import { latestPoll, pollRankMap } from './polls.js?v=20261225225454';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225225454';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225225454';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261225225454';
-import { DAY_ORDER } from './schedule.js?v=20261225225454';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225225454';
-import { esc, hexCode } from './util.js?v=20261225225454';
+import { saveLeague } from './store.js?v=20261226000229';
+import { logoFor, confLogoFor } from './logos.js?v=20261226000229';
+import { LOGO_ALIASES } from './data.js?v=20261226000229';
+import { ovr, winProbability } from './sim.js?v=20261226000229';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261226000229';
+import { latestPoll, pollRankMap } from './polls.js?v=20261226000229';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261226000229';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261226000229';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261226000229';
+import { DAY_ORDER } from './schedule.js?v=20261226000229';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261226000229';
+import { esc, hexCode } from './util.js?v=20261226000229';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -31,7 +31,7 @@ export function flushSave() { clearTimeout(saveTimer); return saveLeague(ctx.lea
 
 // Save and redraw after a change to results.
 export function changed({ progress = true } = {}) {
-  if (progress) afterChange(S());
+  if (progress) { afterChange(S()); syncRecruits(ctx.league); }
   cache.reset();
   persist();
   ctx.render();
@@ -135,7 +135,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261225225454';
+export { wsShort } from './util.js?v=20261226000229';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));

@@ -1,10 +1,10 @@
 // Search everything from any page: teams, conferences, coaches and players. The
 // magnifying glass in the top bar, or the / key, opens it.
 
-import { ctx, $, $$, esc, teamHref, logoImg, confLogo, confHref } from './ui.js?v=20261225225454';
-import { classOf, isTwoWay, overall } from './roster.js?v=20261225225454';
-import { playerHref } from './boxscore.js?v=20261225225454';
-import { isIndependent } from './standings.js?v=20261225225454';
+import { ctx, $, $$, esc, teamHref, logoImg, confLogo, confHref } from './ui.js?v=20261226000229';
+import { classOf, isTwoWay, overall } from './roster.js?v=20261226000229';
+import { playerHref } from './boxscore.js?v=20261226000229';
+import { isIndependent } from './standings.js?v=20261226000229';
 
 const plain = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const SHOW = 6;
@@ -28,6 +28,9 @@ function build() {
     const cur = y === L.currentYear;
     add({ kind: 'Players', name: p.name, more: `${school} ${p.pos} ${s.teams[school]?.abbr || ''}`, sub: `${school}, ${classOf(p)} ${isTwoWay(p) ? 'P/DP' : p.pos}${cur ? '' : `, ${y}`}`, href: playerHref(p.id), icon: s.teams[school] ? logoImg(s.teams[school], 26) : '', rank: (cur ? 1000 : (y - 2000) * 2) + overall(p) });
   } }
+  // This year's recruits, until they're on a roster.
+  const se = L.seasons[L.currentYear];
+  for (const p of se.recruits?.pool || []) { const c = se.recruits.cards[p.id], t = c?.c !== undefined ? se.recruits.schools[c.c] : null; add({ kind: 'Recruits', name: p.name, more: `${p.pos} ${p.home} ${t || ''} recruit`, sub: `No. ${p.nat}, ${p.pos}, ${p.home}${t ? `, committed to ${t}` : ''}`, href: `#/recruit/${encodeURIComponent(p.id)}`, icon: `<b class="sr-star">${p.stars}★</b>`, rank: 100 - p.nat / 10 }); }
   return out;
 }
 // Every word has to be found. A name that starts with what was typed comes
@@ -44,7 +47,7 @@ function find(q) {
 }
 
 function draw(more = '') {
-  const q = $('#sr-q', dlg).value, hits = find(q), box = $('#sr-list', dlg), kinds = ['Teams', 'Conferences', 'Coaches', 'Players'];
+  const q = $('#sr-q', dlg).value, hits = find(q), box = $('#sr-list', dlg), kinds = ['Teams', 'Conferences', 'Coaches', 'Players', 'Recruits'];
   // The kind with the best match goes first.
   const best = k => Math.min(...hits.filter(h => h[1].kind === k).map(h => h[0]));
   const groups = kinds.map(k => [k, hits.filter(h => h[1].kind === k).map(h => h[1])]).filter(([, l]) => l.length).sort((a, b) => best(a[0]) - best(b[0]));

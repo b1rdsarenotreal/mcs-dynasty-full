@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261225225454';
-import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261225225454';
-import { cityPoint, miles } from './geo.js?v=20261225225454';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261225225454';
-import { seasonStats } from './stats.js?v=20261225225454';
-import { records } from './standings.js?v=20261225225454';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261226000229';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261226000229';
+import { cityPoint, miles } from './geo.js?v=20261226000229';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261226000229';
+import { seasonStats } from './stats.js?v=20261226000229';
+import { records } from './standings.js?v=20261226000229';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -29,8 +29,9 @@ export const FRESHMAN_GAP = 9.5; // a typical freshman is this far below a typic
 // holes, with some left over. `level` is the talent the league is meant to
 // average and `now` what it does average; the class leans toward closing the
 // gap, which keeps talent from drifting up or down over the decades.
-export function nationalClass({ year, counts, level, now, names }) {
-  const r = rng(hashStr(`class|${year}`)), src = { year, nextPid: 1, tag: `${yy(year)}r` }, out = [];
+// `extra`: a few more for a class already scouted (a school came in late).
+export function nationalClass({ year, counts, level, now, names, extra = '' }) {
+  const r = rng(hashStr(`class|${year}${extra ? `|${extra}` : ''}`)), src = { year, nextPid: 1, tag: `${yy(year)}r${extra ? `${hashStr(extra).toString(36)}-` : ''}` }, out = [];
   const lean = Object.fromEntries(RATING_KEYS.map(k => [k, clamp((level[k] - now[k]) * 1.4, -7, 7)]));
   for (const [pos, n] of Object.entries(counts)) for (let i = 0; i < n; i++) {
     const country = r() < INTL_SHARE ? pickCountry(r) : null, z = normal(r) + (country ? countryEdge(country) / CLASS_SD : 0), glove = level.def + lean.def - 5.5 + z * 2.5 + normal(r) * 4.5;
@@ -40,11 +41,11 @@ export function nationalClass({ year, counts, level, now, names }) {
     p.home ||= usHome(r);
     p.pot = cl(overall(p) + clamp(6.8 + normal(r) * 3.4, 0, 17));
     // Scouts see most of it: what he is, some of what he'll be, and a miss now and then.
-    p.scout = overall(p) * 0.6 + p.pot * 0.4 + normal(r) * 2.4;
+    p.scout = Math.round((overall(p) * 0.6 + p.pot * 0.4 + normal(r) * 2.4) * 100) / 100;
     out.push(p);
   }
   out.sort((a, b) => b.scout - a.scout || a.id.localeCompare(b.id));
-  out.forEach((p, i) => { const q = i / out.length; p.stars = q < 0.03 ? 5 : q < 0.15 ? 4 : q < 0.5 ? 3 : 2; p.nat = i + 1; delete p.scout; });
+  out.forEach((p, i) => { const q = i / out.length; p.stars = q < 0.03 ? 5 : q < 0.15 ? 4 : q < 0.5 ? 3 : 2; p.nat = i + 1; });
   return out;
 }
 export const classCounts = holes => Object.fromEntries(Object.entries(holes).map(([k, n]) => [k, Math.ceil(n * 1.1) + 2]));
@@ -156,7 +157,7 @@ export function openSpots(list) {
   return spots;
 }
 // The man to beat for playing time: the best at a position, or a second starter.
-function incumbent(list, pos) {
+export function incumbent(list, pos) {
   const l = list.filter(p => p.pos === pos).map(overall).sort((a, b) => b - a);
   return (pos === 'P' ? l[1] ?? (l[0] ?? 50) - 6 : l[0]) ?? 45;
 }
@@ -216,9 +217,21 @@ export function planOffseason(ctx) {
 
   // 2. Signing Day: recruits sign, the best first, at schools with a spot at
   // their position.
-  const signees = {}, byId = new Map(pool.map(p => [p.id, p])), signed = new Set();
-  const sign = (p, s, more = {}) => { const q = { ...p, alt: [...(p.alt || [])] }; R[s].push(q); signed.add(p.id); (signees[s] ||= []).push({ id: p.id, p: q, ...more }); };
+  const race = ctx.race || null, signees = {}, byId = new Map(pool.map(p => [p.id, p])), signed = new Set();
+  const sign = (p, s, more = {}) => { const q = { ...p, alt: [...(p.alt || [])] }; delete q.scout; R[s].push(q); signed.add(p.id); (signees[s] ||= []).push({ id: p.id, p: q, ...more }); };
   for (const [id, s] of Object.entries(forceR)) if (byId.has(id) && R[s]) sign(byId.get(id), s, { forced: true });
+  // Commitments made during the season (js/recruiting.js) sign first. Some waver
+  // when the coach they picked is gone, and pick again with everybody else.
+  const flips = {};
+  if (race) {
+    const spots = Object.fromEntries(schools.map(s => [s, openSpots(R[s])]));
+    for (const p of pool) {
+      const c = race.commits[p.id]; if (!c || signed.has(p.id)) continue;
+      const t = teams[c.school], i = spots[c.school]?.indexOf(p.pos) ?? -1;
+      if (!t || i < 0 || race.wavers(p.id, !!t.dev && (t.coachId || null) !== (t.dev.coach0 ?? null))) { flips[p.id] = c.school; continue; }
+      spots[c.school].splice(i, 1); sign(p, c.school, { since: c.w });
+    }
+  }
   const recruit = late => {
     const spots = Object.fromEntries(schools.map(s => [s, openSpots(R[s])]));
     for (const p of pool) {
@@ -226,13 +239,13 @@ export function planOffseason(ctx) {
       const r = rng(hashStr(`sign|${p.id}`)), ovr = overall(p);
       let best = null, bv = -Infinity;
       for (const s of schools) {
-        const taste = normal(r);
+        const taste = race ? 0 : normal(r);
         if (!spots[s].includes(p.pos) || wary(p, s)) continue;
-        const v = appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country && p.country !== 'CAN' ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
+        const v = race ? race.value(p, s, { appeal: appeal[s], coach: zCoach[s], edge: ovr - incumbent(R[s], p.pos), far: far(p.home, s) }) : appeal[s] * 1.5 + zCoach[s] * 0.45 + clamp((ovr - incumbent(R[s], p.pos)) / 8, -1.2, 1) * 0.6 - (p.country && p.country !== 'CAN' ? 0.7 : far(p.home, s) / 850) + taste * 1.15;
         if (v > bv) { bv = v; best = s; }
       }
       if (!best) continue;
-      spots[best].splice(spots[best].indexOf(p.pos), 1); sign(p, best, late ? { late: true } : {});
+      spots[best].splice(spots[best].indexOf(p.pos), 1); sign(p, best, { ...(late ? { late: true } : {}), ...(flips[p.id] && flips[p.id] !== best ? { flip: flips[p.id] } : {}) });
     }
     return spots;
   };

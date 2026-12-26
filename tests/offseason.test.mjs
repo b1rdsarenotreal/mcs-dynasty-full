@@ -66,13 +66,13 @@ assert.ok(K.some(k => d.teams[weak][k] >= before[k]));
 
 // A new school brings upperclassmen for the ratings it was given and recruits
 // its freshmen like everybody else; a school that leaves sends its players to
-// the portal. Either one scouts a new class and starts Signing Day over.
+// the portal. The class everyone followed all season stays, with more recruits if they're needed.
 d.step = 3; const oldPool = d.pool.length;
 addTeam(L, d.teams, { school: 'Auburn', conference: 'Sun Belt', coachName: 'New Guy', off: 74, pit: 61, def: 68 }); const sent = plan.rosters.UCLA.players.find(p => plan.changes[p.id] && !p.from && p.id !== e0.id); d.calls.portal[sent.id] = 'Bemidji State';
 draftRemoveTeam(L, 'Bemidji State');
 plan = syncOffseason(L); syncOffseason(L);
 assert.ok(!plan.entries.find(e => e.id === sent.id)?.override, 'a call to a school that left no longer counts'); delete d.calls.portal[sent.id]; plan = syncOffseason(L);
-assert.ok(d.step === 1 && !Object.keys(d.calls.sign).length && d.pool.length !== oldPool, 'Signing Day starts over');
+assert.ok(d.step === 1 && d.calls.sign[star.id] === weak && d.pool.some(p => p.id === star.id), 'back to step 1, with the same recruits and calls'); assert.ok(d.pool.length >= oldPool && d.pool.every((p, i) => p.nat === i + 1), 'and more recruits if they are needed');
 assert.ok(Math.abs(d.teams.Auburn.off - 74) <= 3 && Math.abs(d.teams.Auburn.pit - 61) <= 4, `Auburn ${d.teams.Auburn.off} / ${d.teams.Auburn.pit}`); check(plan.rosters, d.teams);
 assert.ok(plan.signees.Auburn.filter(x => x.p.stars > 1).length >= 3 && plan.classes.Auburn && plan.rosters.Auburn.players.filter(p => p.cls === 1).every(p => plan.signees.Auburn.some(x => x.id === p.id)), 'Auburn recruits');
 // A conference move changes nothing about who signs.

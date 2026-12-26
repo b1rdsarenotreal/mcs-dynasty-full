@@ -88,7 +88,7 @@ coaching carousel, Signing Day, transfer portal, schedule. `draft.step` is the f
 `offUi.step` the one on screen; the engine always works out all of it, and the
 page shows only what has happened by that step. The path (`offPath`) is the
 on-deck circle, three bases and home plate. When teams come or go (`draft.scoutedFor`), `syncOffseason`
-scouts a new class, clears the signing calls and goes back to step 1. New schools
+adds recruits for them (or scouts a new class if the season had no recruiting) and goes back to step 1. New schools
 recruit their freshmen and are fitted to the ratings they were given. The
 schedule preview (`draftSchedule`) has to stay the one `startNextSeason` builds;
 `draft.scheduleSeed` is the shuffle.
@@ -100,6 +100,24 @@ class toward `league.talentLevel` to stop drift; `CARRY` and the half share of
 potential set how long a season's results last (all of it lasting makes
 talent run away; too little makes bad teams improve the most). Teams that
 beat expectations should develop a bit better than teams that fell short.
+
+## Recruiting during the season (December 2026)
+
+The owner's idea: recruiting lives in the season, in its own tab, and should feel like the big recruiting sites. He picked
+a mix of mockups 15A-15D. `js/recruiting.js` is the engine, `js/views-recruiting.js` the pages (`.rx-*`).
+`season.recruits` is the race, **kept as it happens like the polls**: `advanceRace` works a week out once, when its last
+game is final (`weeksDone`), and never again, so changing the formula never rewrites a season under way. `syncRecruits` in
+`js/league.js` starts it and catches it up; call it after anything that finishes games. Cards point at schools by their
+place in `recruits.schools` (`renameTeam` only edits that list).
+- Each week the class goes in order, best first, each holding a spot at the school he'd pick, so early commitments
+  never take a better recruit's spot. That keeps it the same question Signing Day asks (`liking`, shared through
+  `signingFacts`; `planOffseason` without `race` is the old way, for offseasons that began before this).
+- `draft.pool` is the season's class; new schools add to it (`moreRecruits`), nobody is replaced.
+- Checked over 4 dynasties of 12 years: spread (SD) 7.4 (7.9 before), the top quarter of programs signs about 73% of the 4-5 stars
+  (86% before), 6-8 champions. `PULL` is the program's weight; flips open things up too. Flips about 5% of commitments.
+- After the class signs only the top 100 are kept (`archiveRace`).
+
+The top bar's History menu (`MENU` in `js/app.js`) holds season history, records and coaches, at the owner's request.
 
 ## Hotbeds and starting ratings (December 2026)
 
@@ -283,5 +301,5 @@ Changing a conference award winner by hand, if asked (national ones can be). Inj
 
 - `python3 tools/stamp.py`
 - `sh tools/check.sh`
-- `node tests/logic.test.mjs`, `node tests/players.test.mjs`, `node tests/brackets.test.mjs` and `node tests/offseason.test.mjs`
-- `python3 tests/ui_test.py`, `python3 tests/players_ui.py` and `python3 tests/brackets_ui.py`
+- `node tests/logic.test.mjs`, `node tests/players.test.mjs`, `node tests/brackets.test.mjs`, `node tests/offseason.test.mjs` and `node tests/recruiting.test.mjs`
+- `python3 tests/ui_test.py`, `python3 tests/players_ui.py`, `python3 tests/brackets_ui.py` and `python3 tests/recruiting_ui.py`
