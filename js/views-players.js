@@ -1,17 +1,17 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261225192158';
-import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261225192158';
-import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261225192158';
-import { movesCard } from './views-offseason.js?v=20261225192158';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261225192158';
-import { BAT, PIT } from './game.js?v=20261225192158';
-import { playerHref, baseMark } from './boxscore.js?v=20261225192158';
-import { isFinal, winnerOf } from './standings.js?v=20261225192158';
-import { styleOf, formOf } from './lineups.js?v=20261225192158';
-import { weekName, coachName } from './league.js?v=20261225192158';
-import { clamp, fmtPct } from './util.js?v=20261225192158';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261225193125';
+import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, armOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261225193125';
+import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261225193125';
+import { movesCard } from './views-offseason.js?v=20261225193125';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261225193125';
+import { BAT, PIT } from './game.js?v=20261225193125';
+import { playerHref, baseMark } from './boxscore.js?v=20261225193125';
+import { isFinal, winnerOf } from './standings.js?v=20261225193125';
+import { styleOf, formOf } from './lineups.js?v=20261225193125';
+import { weekName, coachName } from './league.js?v=20261225193125';
+import { clamp, fmtPct } from './util.js?v=20261225193125';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', pl: { bat: '', pit: '' }, tm: { bat: '', pit: '' }, sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));

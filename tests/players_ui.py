@@ -95,6 +95,22 @@ try:
         for k in ("season", "game"):
             pg.click(f"[data-pspan='{k}']"); assert pg.locator(".rec-list li").count() > 50, k
         assert "No-hitters" in pg.inner_text("#app") and "Week" in pg.inner_text(".rec-list")
+        # Score entry: this season's head to head once two teams have met, and not before.
+        pg.goto(url + "#/schedule"); pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
+        def met():
+            out = []
+            for i in range(min(8, pg.locator(".game.upcoming").count())):
+                pg.locator(".game.upcoming").nth(i).click(); pg.wait_for_selector(".ed-odds")
+                n = pg.locator(".ed-met li").count(); out.append(n)
+                if n: rec = pg.inner_text(".ed-met-top b").split()[-1]; assert sum(map(int, rec.split("-"))) == n and str(pg.input_value("#yearSel") if pg.locator("#yearSel").count() else "2016") in pg.inner_text(".ed-met-top"), rec
+                pg.click(".ed-modal [data-x]"); pg.wait_for_timeout(60)
+            return out
+        first = met()
+        for _ in range(6):
+            if pg.locator(".if-stop.on").get_attribute("data-day") == "Sun": break
+            pg.click("#w-day"); pg.wait_for_timeout(300); pg.locator("[data-next]").first.click(); pg.wait_for_timeout(200)
+        last = met(); print("head to head, first and last day:", first, last)
+        assert 0 in first and max(last) >= 1, "met earlier in the weekend"
         for w in (390, 768):
             pg.set_viewport_size({"width": w, "height": 850})
             for h in ("stats", "awards", "records/players", "team/Oklahoma", "schedule"):

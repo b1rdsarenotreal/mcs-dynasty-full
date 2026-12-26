@@ -1,18 +1,18 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261225192158';
-import { logoFor, confLogoFor } from './logos.js?v=20261225192158';
-import { LOGO_ALIASES } from './data.js?v=20261225192158';
-import { ovr, winProbability } from './sim.js?v=20261225192158';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225192158';
-import { latestPoll, pollRankMap } from './polls.js?v=20261225192158';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225192158';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225192158';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261225192158';
-import { DAY_ORDER } from './schedule.js?v=20261225192158';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225192158';
-import { esc, hexCode } from './util.js?v=20261225192158';
+import { saveLeague } from './store.js?v=20261225193125';
+import { logoFor, confLogoFor } from './logos.js?v=20261225193125';
+import { LOGO_ALIASES } from './data.js?v=20261225193125';
+import { ovr, winProbability } from './sim.js?v=20261225193125';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261225193125';
+import { latestPoll, pollRankMap } from './polls.js?v=20261225193125';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261225193125';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261225193125';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261225193125';
+import { DAY_ORDER } from './schedule.js?v=20261225193125';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261225193125';
+import { esc, hexCode } from './util.js?v=20261225193125';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -135,7 +135,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261225192158';
+export { wsShort } from './util.js?v=20261225193125';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -445,6 +445,18 @@ export function openGame(id, { isNew = false, edit = false } = {}) {
   modal.scrollTop = 0;
 }
 
+// Score entry: how these two have done against each other this season, not
+// counting the game being entered. Nothing until they've met.
+function seasonSeries(s, g, away, home) {
+  const met = s.games.filter(x => x.id !== g.id && isFinal(x) && ((x.home === home && x.away === away) || (x.home === away && x.away === home)))
+    .sort((a, b) => a.week - b.week || (a.order ?? 0) - (b.order ?? 0) || a.id - b.id);
+  if (!met.length) return '';
+  const aw = met.filter(x => winnerOf(x) === away).length, hw = met.length - aw;
+  const lead = aw === hw ? `Tied ${aw}-${hw}` : `${esc(aw > hw ? away : home)} leads ${Math.max(aw, hw)}-${Math.min(aw, hw)}`;
+  const row = x => { const w = winnerOf(x), hi = Math.max(x.homeR, x.awayR), lo = Math.min(x.homeR, x.awayR), inn = Math.max(x.homeLine?.length || 0, x.awayLine?.length || 0);
+    return `<li>${logoImg(teamInfo(w), 22)}<b>${esc(w)} ${hi}-${lo}</b>${inn > 7 ? `<span>${inn} innings</span>` : ''}<span class="ed-when">${esc(x.day)}, ${esc(weekName(x.week, s))}</span></li>`; };
+  return `<div class="ed-met"><div class="ed-met-top"><span>${s.year} head to head</span><b>${lead}</b></div><ul>${met.map(row).join('')}</ul></div>`;
+}
 function editGame(id, { isNew = false } = {}) {
   const s = S(), g = s.games.find(x => x.id === id);
   if (!g) return;
@@ -571,7 +583,7 @@ function editGame(id, { isNew = false } = {}) {
       const ch = c => s.teams[c]?.color || '#999';
       const pc = Math.round(wp * 100);
       prev.innerHTML = `<div class="ed-odds"><span>${esc(t.away)} ${100 - pc}%</span><span>${esc(t.home)} ${pc}%</span></div>
-        <div class="wpbar" title="Win chance before the game. OVR ${ovr(s.teams[t.away])} and ${ovr(s.teams[t.home])}"><div style="width:${100 - pc}%;background:${esc(ch(t.away))}"></div><div style="width:${pc}%;background:${esc(ch(t.home))}"></div></div>`;
+        <div class="wpbar" title="Win chance before the game. OVR ${ovr(s.teams[t.away])} and ${ovr(s.teams[t.home])}"><div style="width:${100 - pc}%;background:${esc(ch(t.away))}"></div><div style="width:${pc}%;background:${esc(ch(t.home))}"></div></div>${seasonSeries(s, g, t.away, t.home)}`;
     } else prev.innerHTML = '';
   };
   drawGrid(); refresh();
