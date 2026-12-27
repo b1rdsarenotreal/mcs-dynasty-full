@@ -174,7 +174,7 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
     s.awards = wrong(99); assert.equal(awardsOf(s).nat.player.id, was.nat.teams[2][4].id, 'later ones are kept');
     s.awards = a;
   }
-  // MCWS all-tournament team and Most Outstanding Player: only players whose
+  // MCSWS all-tournament team and Most Outstanding Player: only players whose
   // teams got there, only NCAA tournament games, and the losing-record rule.
   {
     const { ncaaGames } = await import('../js/awards.js'), ws = a.ws, there = new Set(s.games.filter(g => g.type === 'mcws').flatMap(g => [g.home, g.away])), post = seasonStats(s, ncaaGames);
@@ -182,7 +182,7 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
     const arms = ws.team.filter(x => x.pos === 'P'); assert.ok(arms.length >= 1 && arms.length <= 4, `${arms.length} pitchers`);
     for (const x of ws.team) assert.ok(there.has(ix.get(x.id).school));
     for (const x of arms) assert.ok(post.pit[x.id].w >= post.pit[x.id].l && st.pit[x.id].w >= st.pit[x.id].l);
-    const won = playerAwards(s, ws.mop.id).map(x => x.text); assert.ok(won.includes('MCWS Most Outstanding Player') && won.includes('MCWS All-Tournament team'));
+    const won = playerAwards(s, ws.mop.id).map(x => x.text); assert.ok(won.includes('MCSWS Most Outstanding Player') && won.includes('MCSWS All-Tournament team'));
     // Nothing before the NCAA tournament counts.
     const z = structuredClone(s); z.awards = null; for (const g of z.games) if (g.type === 'regular' && g.box) for (const k of ['away', 'home']) for (const b of g.box[k].bat) b[5] = 0;
     assert.deepEqual(awardsOf(z).ws, ws);
@@ -192,14 +192,14 @@ assert.equal(Object.values(st.bat).reduce((n, b) => n + b.r, 0), s.games.reduce(
   // The commissioner can give a national award to someone else, and take it back.
   {
     const { setAwardCall, awardChoices, numbersPick, CALLS } = await import('../js/awards.js'), raw = JSON.stringify(a), nat = id => playerAwards(s, id).filter(x => !x.conf).map(x => x.text);
-    const text = { player: 'National Player of the Year', pitcher: 'National Pitcher of the Year', freshman: 'National Freshman of the Year', mop: 'MCWS Most Outstanding Player' };
+    const text = { player: 'National Player of the Year', pitcher: 'National Pitcher of the Year', freshman: 'National Freshman of the Year', mop: 'MCSWS Most Outstanding Player' };
     for (const k of CALLS) {
       const list = awardChoices(s, k), was = numbersPick(s, k); assert.equal(list[0].id, was.id, `${k}: the original pick is the strongest case`);
       for (const c of [list[1], list[Math.min(25, list.length - 1)], list[list.length - 1]]) {
         setAwardCall(s, k, c.id); const now = awardsOf(s), won = k === 'mop' ? now.ws.mop : now.nat[k];
         assert.equal(won.id, c.id); assert.ok(won.call && nat(c.id).includes(text[k]) && !nat(was.id).includes(text[k]));
         // On the team that goes with it, and the teams keep their shape.
-        assert.ok(nat(c.id).includes({ player: 'First-team All-American', pitcher: 'First-team All-American', freshman: 'Freshman All-American', mop: 'MCWS All-Tournament team' }[k]));
+        assert.ok(nat(c.id).includes({ player: 'First-team All-American', pitcher: 'First-team All-American', freshman: 'Freshman All-American', mop: 'MCSWS All-Tournament team' }[k]));
         assert.deepEqual(now.nat.teams.map(t => t.map(x => x.pos)), a.nat.teams.map(t => t.map(x => x.pos))); assert.equal(new Set(now.nat.teams.flat().map(x => x.id)).size, 36);
         assert.equal(now.nat.freshmen.length, a.nat.freshmen.length); assert.equal(new Set(now.ws.team.map(x => x.id)).size, 12); assert.ok(now.nat.teams[0].some(x => x.id === now.nat.pitcher.id));
       }

@@ -1,13 +1,13 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261226011510';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall, coachWon } from './awards.js?v=20261226011510';
-import { seasonStats, ipText } from './stats.js?v=20261226011510';
-import { playerIndex, classOf } from './roster.js?v=20261226011510';
-import { coachName } from './league.js?v=20261226011510';
-import { records } from './standings.js?v=20261226011510';
-import { playerHref } from './boxscore.js?v=20261226011510';
-import { fmtPct } from './util.js?v=20261226011510';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261227151045';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall, coachWon } from './awards.js?v=20261227151045';
+import { seasonStats, ipText } from './stats.js?v=20261227151045';
+import { playerIndex, classOf } from './roster.js?v=20261227151045';
+import { coachName } from './league.js?v=20261227151045';
+import { records } from './standings.js?v=20261227151045';
+import { playerHref } from './boxscore.js?v=20261227151045';
+import { fmtPct } from './util.js?v=20261227151045';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 
@@ -82,7 +82,7 @@ function teamList(s, st, title, list) {
   return `<div class="card aw-team"><h3>${title}</h3>${list.length ? `<ul class="plain-list">${list.map(x => { const e = ix.get(x.id); if (!e) return ''; const t = s.teams[e.school] || teamInfo(e.school); return `<li><span class="aw-pos">${esc(x.pos)}</span>${logoImg(t, 20)}<span class="aw-who"><a class="pl-link" href="${playerHref(x.id)}">${esc(e.p.name)}</a> <span class="small muted">${esc(t.abbr || e.school)} · ${classOf(e.p)}</span><span class="small muted aw-stat">${lineOf(st, x.id, x.pos)}</span></span></li>`; }).join('')}</ul>` : '<p class="muted small">Nobody has played enough yet.</p>'}</div>`;
 }
 
-// The Most Outstanding Player and all-tournament team of the MCWS, or '' before
+// The Most Outstanding Player and all-tournament team of the MCSWS, or '' before
 // it starts. Stats are his NCAA tournament only.
 function wsAwards(s, edit = false) {
   const a = awardsOf(s)?.ws; if (!a) return '';

@@ -31,9 +31,9 @@ Dynasty kept as it is. Don't port changes in either direction unless asked.
   (`freshTeam`).
   **The owner's rule: no pitcher with a losing record wins any award**, bar his
   conference's all-freshman team (`okArm`).
-- `awards.ws` (`worldSeries` in `js/awards.js`): MCWS Most Outstanding Player and
+- `awards.ws` (`worldSeries` in `js/awards.js`): MCSWS Most Outstanding Player and
   all-tournament team. The owner: only postseason stats. NCAA tournament games,
-  the MCWS counting twice; `CHAMP_EDGE` makes about 85% of the winners champions.
+  the MCSWS counting twice; `CHAMP_EDGE` makes about 85% of the winners champions.
   About half are pitchers.
   Finished seasons without it gain it (`had.ws === undefined`).
 - `season.awardCalls` (`setAwardCall`): the commissioner's own national winners, laid over
@@ -297,6 +297,13 @@ from there goes back to it when closed (`ui.pod`).
 
 **The owner's rule: in the NCAA tournament only the regional hosts show their seed.** Always use `shownSeed`. The selection
 list, where seeds are set, and conference tournaments still show every seed.
+
+## The World Series name and logo (December 2026)
+
+It's the **Men's College Softball World Series, MCSWS** (the owner: baseball already has the MCWS). Internal keys keep the old letters
+(`mcws`, `mcwsName`). `renameSeries` in `js/league.js` converts saved seasons; a name typed in Settings stays. `js/ws-logo.js` is his pick (16A on the
+design canvas): the front of Firestone Stadium, from his photos, across a diamond. Outlines only, no company or NCAA marks. It says MCSWS, so `wsLogo` returns ''
+if the name is changed. It replaces the conference tab on World Series game cards and mustn't cover the diamond.
 
 ## Play-in games (December 2026)
 

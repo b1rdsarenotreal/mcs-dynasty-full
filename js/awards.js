@@ -17,20 +17,20 @@
 // conference's all-freshman team. (`okPit`: pitched enough; `okArm`: and
 // didn't lose more than he won, in the games the award counts.)
 //
-// The MCWS all-tournament team and its Most Outstanding Player (`awards.ws`) go
+// The MCSWS all-tournament team and its Most Outstanding Player (`awards.ws`) go
 // by the NCAA tournament alone; see worldSeries.
 //
 // awardsOf(season) keeps its answer in season.awards and only works it out
 // again when a game, or a team's conference, changes.
 
-import { BAT, PIT } from './game.js?v=20261226011510';
-import { playerIndex } from './roster.js?v=20261226011510';
-import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261226011510';
-import { records, isFinal, isIndependent, rating, regSeasonChamps } from './standings.js?v=20261226011510';
-import { wsTeams } from './postseason.js?v=20261226011510';
-import { fitExpected, expectedPct } from './hotseat.js?v=20261226011510';
-import { ovr } from './sim.js?v=20261226011510';
-import { hashStr, wsShort } from './util.js?v=20261226011510';
+import { BAT, PIT } from './game.js?v=20261227151045';
+import { playerIndex } from './roster.js?v=20261227151045';
+import { seasonStats, qualifiedBat, qualifiedPit, swingRuns } from './stats.js?v=20261227151045';
+import { records, isFinal, isIndependent, rating, regSeasonChamps } from './standings.js?v=20261227151045';
+import { wsTeams } from './postseason.js?v=20261227151045';
+import { fitExpected, expectedPct } from './hotseat.js?v=20261227151045';
+import { ovr } from './sim.js?v=20261227151045';
+import { hashStr, wsShort } from './util.js?v=20261227151045';
 
 // Raise this when the formula changes. Finished seasons keep their winners
 // unless they were picked before version REPICK: the owner asked for every award
@@ -143,14 +143,14 @@ function compute(season, keepConf = null) {
   return { nat: { ...group(nat, scaleOf(nat), { teams: 3, pitchers: 3 }), freshmen: chooseTeam(nat.filter(x => x.cls === 1), SLOTS(3), new Set(), scaleOf(nat)) }, conf };
 }
 
-// The games of the NCAA tournament, and of the MCWS itself.
+// The games of the NCAA tournament, and of the MCSWS itself.
 export const ncaaGames = g => g.type === 'regional' || g.type === 'super' || g.type === 'mcws';
 const wsGames = g => g.type === 'mcws';
-// The MCWS all-tournament team and Most Outstanding Player: { mop, team }, or
-// null before the MCWS starts. Only for players on the teams that got there,
-// from their NCAA tournament games and nothing earlier, with games at the MCWS
-// counting twice. He has to have played a regular part at the MCWS too. The
-// losing-record rule goes by the MCWS, the tournament and his whole season.
+// The MCSWS all-tournament team and Most Outstanding Player: { mop, team }, or
+// null before the MCSWS starts. Only for players on the teams that got there,
+// from their NCAA tournament games and nothing earlier, with games at the MCSWS
+// counting twice. He has to have played a regular part at the MCSWS too. The
+// losing-record rule goes by the MCSWS, the tournament and his whole season.
 // What the numbers miss: a little for his team winning, and for the Most
 // Outstanding Player a good head start for being on the champion.
 const WS_TEAM = 12, WS_ARMS = [2, 4], WS_CREDIT = 0.15, CHAMP_EDGE = 0.25;
@@ -233,7 +233,7 @@ function workedOut(season) {
   const body = `${n}|${all}|${who}`, sig = `${VERSION}|${body}`, had = season.awards, confSig = `${VERSION}|${conf}|${who}`;
   // A finished season keeps its winners if the formula changes later on.
   if (had && (had.sig === sig || (natFinal(season) && parseInt(had.sig) >= REPICK && had.sig.slice(had.sig.indexOf('|') + 1) === body))) {
-    // Seasons finished before the MCWS awards existed gain them; nothing else moves.
+    // Seasons finished before the MCSWS awards existed gain them; nothing else moves.
     if (had.ws === undefined) had.ws = worldSeries(season);
     had.coach = coachAwards(season, had, had.coach, body, confSig);
     return had;
@@ -333,10 +333,10 @@ export function coachWon(season, id) {
 const NTH = ['First', 'Second', 'Third'];
 // Every award a player won in a season, national first: [{ text, big, kind,
 // conf, n }]. `kind` is player, pitcher, freshman, team, freshteam, mop or
-// wsteam (the MCWS ones, with its short name in `ws`); `conf` is
+// wsteam (the MCSWS ones, with its short name in `ws`); `conf` is
 // null for national ones; `n` is 0 for a first team, 1 for a second...
 // `big` marks the national Player, Pitcher and Freshman of the Year and the
-// MCWS Most Outstanding Player.
+// MCSWS Most Outstanding Player.
 export function playerAwards(season, id) {
   if (!confFinal(season)) return [];
   const a = awardsOf(season), out = [];

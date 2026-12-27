@@ -5,18 +5,18 @@
 //     series; 3 to 6 = double elimination with an "if necessary" final;
 //     4 uses the classic NCAA regional format),
 //   - super regionals (best of three between two regional champions) when
-//     there are twice as many regionals as Men's College World Series spots,
-//   - the MCWS: 4 teams (double elimination to two, then a best-of-three
+//     there are twice as many regionals as Men's College Softball World Series spots,
+//   - the MCSWS: 4 teams (double elimination to two, then a best-of-three
 //     Championship Series) or 8 teams (Bracket A and Bracket B, each a
 //     4-team double elimination, then a best-of-three final between the
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261226011510';
-import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261226011510';
-import { generatePoll } from './polls.js?v=20261226011510';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261226011510';
-import { hashStr } from './util.js?v=20261226011510';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261227151045';
+import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261227151045';
+import { generatePoll } from './polls.js?v=20261227151045';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261227151045';
+import { hashStr } from './util.js?v=20261227151045';
 
 // ---------- tournament format ----------
 
@@ -45,8 +45,8 @@ export function shownSeed(season, team) {
 // Problems with a format, in plain words (empty when it works).
 export function ncaaProblems(cfg, teamCount) {
   const out = [];
-  if (![4, 8].includes(cfg.wsSize)) out.push("The Men's College World Series must have 4 or 8 teams.");
-  if (cfg.regionals !== cfg.wsSize && cfg.regionals !== cfg.wsSize * 2) out.push(`With a ${cfg.wsSize}-team MCWS there must be ${cfg.wsSize} regionals (winners go straight to the MCWS) or ${cfg.wsSize * 2} (winners meet in super regionals).`);
+  if (![4, 8].includes(cfg.wsSize)) out.push("The Men's College Softball World Series must have 4 or 8 teams.");
+  if (cfg.regionals !== cfg.wsSize && cfg.regionals !== cfg.wsSize * 2) out.push(`With a ${cfg.wsSize}-team MCSWS there must be ${cfg.wsSize} regionals (winners go straight to the MCSWS) or ${cfg.wsSize * 2} (winners meet in super regionals).`);
   if (!(cfg.perRegional >= 2 && cfg.perRegional <= 6)) out.push('Each regional needs 2 to 6 teams.');
   if (cfg.playIns && !(cfg.playIns > 0 && cfg.playIns <= cfg.regionals)) out.push(`There can be up to ${cfg.regionals} play-in games, one at each regional.`);
   if (fieldSize(cfg) > teamCount) out.push(`That's ${fieldSize(cfg)} qualifiers, but there are only ${teamCount} teams.`);
@@ -57,7 +57,7 @@ export function ncaaProblems(cfg, teamCount) {
 export function formatSummary(cfg) {
   const reg = cfg.perRegional === 2 ? 'best-of-three series' : cfg.perRegional === 4 ? '4-team double elimination' : `${cfg.perRegional}-team double elimination`;
   const sup = hasSupers(cfg) ? ` Regional champions pair off in ${cfg.regionals / 2} best-of-three super regionals.` : '';
-  const ws = cfg.wsSize === 8 ? '8-team MCWS in Bracket A and Bracket B, then a best-of-three final' : '4-team MCWS, double elimination to two, then a best-of-three final';
+  const ws = cfg.wsSize === 8 ? '8-team MCSWS in Bracket A and Bracket B, then a best-of-three final' : '4-team MCSWS, double elimination to two, then a best-of-three final';
   const n = cfg.playIns || 0, pi = n ? ` The last ${n * 2} teams in meet in ${n === 1 ? 'a play-in game' : `${n} play-in games`} on Thursday, one game each at the ${n === cfg.regionals ? 'regional hosts\'' : n === 1 ? 'No. 1 seed\'s' : `top ${n} seeds'`} field${n > 1 ? 's' : ''}; ${n === 1 ? 'the winner joins that regional' : 'the winners join those regionals'}.` : '';
   return `<b>Format:</b> ${fieldSize(cfg)} qualifiers in ${cfg.regionals} regionals of ${cfg.perRegional} (${reg}).${pi}${sup} ${ws}.`;
 }
@@ -372,10 +372,10 @@ function doubleElim(final = 'g7') {
   return n;
 }
 
-// One MCWS bracket (Bracket A or B): the 4-team NCAA double elimination,
+// One MCSWS bracket (Bracket A or B): the 4-team NCAA double elimination,
 // shifted a day for Bracket B so the two brackets alternate.
-// MCWS days (both brackets play the same days): opening games Friday, Game 4
-// Saturday, Games 3 and 5 Sunday, bracket finals Monday. In a 4-team MCWS
+// MCSWS days (both brackets play the same days): opening games Friday, Game 4
+// Saturday, Games 3 and 5 Sunday, bracket finals Monday. In a 4-team MCSWS
 // the Championship Series follows on Monday, Tuesday and Wednesday.
 const WS_DAYS = { G1: ['Fri', 1], G2: ['Fri', 1.1], G4: ['Sat', 2], G3: ['Sun', 3], G5: ['Sun', 3.1], G6: ['Mon', 4], G7: ['Mon', 4.1], F1: ['Mon', 4], F2: ['Tue', 5], F3: ['Wed', 6] };
 function wsDays(nodes) {
@@ -390,7 +390,7 @@ function wsBracketNodes() {
   }
   return n;
 }
-// MCWS events built by older versions: move games not yet played to these days.
+// MCSWS events built by older versions: move games not yet played to these days.
 function fixWsDays(season, ev) {
   for (const n of ev.nodes) {
     const want = WS_DAYS[n.key];
@@ -634,7 +634,7 @@ export function reseedConfTourney(season, conf, seeds) {
   ev.champion = null;
 }
 
-// Where the MCWS is played. Every MCWS game is at this neutral site.
+// Where the MCSWS is played. Every MCSWS game is at this neutral site.
 export const DEFAULT_MCWS_VENUE = { stadium: 'Firestone Stadium', city: 'Akron, Ohio' };
 export function mcwsVenue(season) {
   const st = season?.settings || {};
@@ -642,7 +642,7 @@ export function mcwsVenue(season) {
 }
 
 // Where a game is played: { host, stadium, city }. The host is the school whose
-// field it is (null for the MCWS, a big
+// field it is (null for the MCSWS, a big
 // neutral-site tournament, or a neutral game with no host). A
 // conference tournament, regional or super regional game is at the event
 // host's field, even when the host isn't playing in it.
@@ -949,7 +949,7 @@ function uniqueSiteNames(events, kind) {
   return events;
 }
 
-// Teams reaching the MCWS, in bracket-path order (path k = national seed k+1's side).
+// Teams reaching the MCSWS, in bracket-path order (path k = national seed k+1's side).
 function wsQualifiers(season) {
   const p = season.post, cfg = ncaaConfig(season);
   const stage = hasSupers(cfg) ? p.supers : p.regionals;
@@ -957,7 +957,7 @@ function wsQualifiers(season) {
   return stage.map((ev, i) => [ev.path ?? i, ev.champion]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 }
 
-// 8-team MCWS brackets: Bracket A holds paths 1, 4, 5, 8 (games 1 vs 8 and
+// 8-team MCSWS brackets: Bracket A holds paths 1, 4, 5, 8 (games 1 vs 8 and
 // 4 vs 5); Bracket B holds paths 2, 3, 6, 7 (2 vs 7 and 3 vs 6).
 function buildWsBrackets(q) {
   return [
@@ -968,7 +968,7 @@ function buildWsBrackets(q) {
 
 // ---------- driver ----------
 
-// Keep a stage (super regionals, the MCWS, its finals) in step with the
+// Keep a stage (super regionals, the MCSWS, its finals) in step with the
 // stage before it. `sig` names the teams that should be in it, or is null
 // while the earlier stage is unfinished. A stage whose teams no longer match
 // is rebuilt, unless it already has results (the commissioner's call).
@@ -1011,7 +1011,7 @@ export function progress(season) {
   }
 
   const q = wsQualifiers(season);
-  const wsName = season.settings.mcwsName || "Men's College World Series";
+  const wsName = season.settings.mcwsName || "Men's College Softball World Series";
   if (cfg.wsSize === 8) {
     syncStage(season, 'mcwsBrackets', q ? q.join('|') : null, () => buildWsBrackets(q));
     for (const ev of p.mcwsBrackets || []) fixWsDays(season, ev);
@@ -1037,7 +1037,7 @@ export function progress(season) {
   if (!champ && season.polls.final) delete season.polls.final;
 }
 
-// Teams in the MCWS (either format).
+// Teams in the MCSWS (either format).
 export function wsTeams(season) {
   const p = season.post || {};
   return p.mcws?.seeds || (p.mcwsBrackets || []).flatMap(ev => ev.seeds);
@@ -1056,9 +1056,9 @@ export function postseasonBonus(season) {
 }
 
 // How far each team got (for team pages and history).
-// Final MCWS places for a finished season: { team: { place, tied } }.
+// Final MCSWS places for a finished season: { team: { place, tied } }.
 // Champion 1st, runner-up 2nd; everyone else by the round they went out in
-// (teams knocked out in the same round tie, e.g. T-3rd in an 8-team MCWS).
+// (teams knocked out in the same round tie, e.g. T-3rd in an 8-team MCSWS).
 const ELIM_ROUND = { G6: 3, G7: 3, G5: 2, G3: 1 };
 export function mcwsPlaces(season) {
   const p = season.post || {}, out = {};
@@ -1080,8 +1080,8 @@ export function mcwsPlaces(season) {
   }
   return out;
 }
-// A team's MCWS history before `year`: appearances, last one, best finish
-// (and the years it came), and wins and losses in MCWS games.
+// A team's MCSWS history before `year`: appearances, last one, best finish
+// (and the years it came), and wins and losses in MCSWS games.
 export function mcwsHistory(league, team, year) {
   const h = { apps: 0, last: null, best: null, bestYears: [], w: 0, l: 0 };
   for (const [y, se] of Object.entries(league.seasons).map(([y, se]) => [Number(y), se]).sort((a, b) => a[0] - b[0])) {
@@ -1099,8 +1099,8 @@ export function mcwsHistory(league, team, year) {
 export function postseasonFinish(season, team) {
   const p = season.post || {};
   if (p.champion === team) return 'National champion';
-  if (p.runnerUp === team) return 'MCWS runner-up';
-  if (wsTeams(season).includes(team)) return 'Men\'s College World Series';
+  if (p.runnerUp === team) return 'MCSWS runner-up';
+  if (wsTeams(season).includes(team)) return 'Men\'s College Softball World Series';
   if (p.supers?.some(ev => ev.seeds.includes(team))) return 'Super Regional';
   const reg = p.regionals?.find(ev => ev.seeds.includes(team));
   if (reg) return reg.champion === team ? 'Regional champion' : playInOf(reg)?.loser === team ? 'NCAA play-in game' : 'NCAA Regional';
@@ -1123,13 +1123,13 @@ export function postseasonDetail(season, team) {
   const roundOf = x => (nodeOf(x.ev, x.g.node)?.label || '').replace(/ \(.*\)$/, '');
   const seriesScore = ev => { const gs = gamesIn(ev).filter(g => g.node !== 'PI'); const w = gs.filter(g => winnerOf(g) === team).length; return `${w}-${gs.length - w}`; };
   const wsEvents = [...(p.mcwsBrackets || []), ...(p.mcwsFinals ? [p.mcwsFinals] : []), ...(p.mcws ? [p.mcws] : [])];
-  const wsName = season.settings?.mcwsName || "Men's College World Series";
+  const wsName = season.settings?.mcwsName || "Men's College Softball World Series";
   if (finish === 'National champion') return { text: 'National champion', tab: 'mcws', ev: null };
-  if (finish === 'MCWS runner-up') {
+  if (finish === 'MCSWS runner-up') {
     const fin = p.mcwsFinals || p.mcws;
-    return { text: `MCWS runner-up${fin ? ` · lost Championship Series ${seriesScoreFinals(season, fin, team)}` : ''}`, tab: 'mcws', ev: null };
+    return { text: `MCSWS runner-up${fin ? ` · lost Championship Series ${seriesScoreFinals(season, fin, team)}` : ''}`, tab: 'mcws', ev: null };
   }
-  if (finish === "Men's College World Series") {
+  if (finish === "Men's College Softball World Series") {
     // Short of the final, double elimination: out after a second loss.
     const bracketEvs = wsEvents.filter(ev => ev.kind !== 'series');
     const losses = bracketEvs.flatMap(ev => gamesIn(ev).filter(g => loserOf(g) === team && !/^F\d/.test(g.node || '')));

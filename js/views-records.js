@@ -1,13 +1,13 @@
 // Records page: the dynasty's record book.
 
-import { leagueBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261226011510';
-import { show } from './views-teambook.js?v=20261226011510';
-import { playerHref } from './boxscore.js?v=20261226011510';
-import { ipText } from './stats.js?v=20261226011510';
-import { ctx, app, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261226011510';
-import { recordBook, top, pollRecords } from './records.js?v=20261226011510';
-import { coachName, weekName } from './league.js?v=20261226011510';
-import { fmtPct } from './util.js?v=20261226011510';
+import { leagueBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261227151045';
+import { show } from './views-teambook.js?v=20261227151045';
+import { playerHref } from './boxscore.js?v=20261227151045';
+import { ipText } from './stats.js?v=20261227151045';
+import { ctx, app, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261227151045';
+import { recordBook, top, pollRecords } from './records.js?v=20261227151045';
+import { coachName, weekName } from './league.js?v=20261227151045';
+import { fmtPct } from './util.js?v=20261227151045';
 
 const ui = { span: 'career', programSort: 'w', pollSort: 'ranked' };
 
@@ -19,7 +19,7 @@ const POLL_COLS = [
 
 const PROGRAM_COLS = [
   ['seasons', 'Seasons'], ['w', 'Wins'], ['pct', 'Pct'], ['reg', 'Reg. season titles'], ['conf', 'Tournament titles'],
-  ['ncaa', 'NCAA'], ['mcws', 'MCWS'], ['titles', 'National titles'],
+  ['ncaa', 'NCAA'], ['mcws', 'MCSWS'], ['titles', 'National titles'],
 ];
 
 const tabs = on => `<div class="steps">${[['', 'Programs and coaches'], ['players', 'Players']].map(([k, l]) => `<a href="#/records${k ? `/${k}` : ''}" class="${on === k ? 'active' : ''}">${l}</a>`).join('')}</div>`;
@@ -101,7 +101,7 @@ export function renderRecords(arg = '') {
     ${board('Career wins', top(C, c => c.w), c => c.w, csub)}
     ${board('Career winning percentage', top(C.filter(c => c.w + c.l >= 100), c => c.w / (c.w + c.l)), c => fmtPct(c.w / (c.w + c.l)), csub)}
     ${board('National titles', top(C.filter(c => c.titles), c => c.titles + c.w / 1e5), c => c.titles, csub)}
-    ${board('MCWS appearances', top(C.filter(c => c.mcws), c => c.mcws + c.w / 1e5), c => c.mcws, csub)}
+    ${board('MCSWS appearances', top(C.filter(c => c.mcws), c => c.mcws + c.w / 1e5), c => c.mcws, csub)}
   </div>`;
 
   // Poll records.

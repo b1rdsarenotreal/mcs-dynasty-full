@@ -7,9 +7,9 @@
 // season cool it. These are suggestions only: nothing changes until the
 // commissioner fires someone.
 
-import { records, rpi, rating, indexName, usesNpi, confStandings, regSeasonChamps, isIndependent } from './standings.js?v=20261226011510';
-import { wsTeams } from './postseason.js?v=20261226011510';
-import { ovr } from './sim.js?v=20261226011510';
+import { records, rpi, rating, indexName, usesNpi, confStandings, regSeasonChamps, isIndependent } from './standings.js?v=20261227151045';
+import { wsTeams } from './postseason.js?v=20261227151045';
+import { ovr } from './sim.js?v=20261227151045';
 
 export const HEAT = {
   fire: { label: 'Fire suggested', min: 2.6 },
@@ -111,7 +111,7 @@ export function hotSeat(league, year = league.currentYear) {
     else if (run.length === 2) { score -= 0.5; cool.push('Second season at the school'); }
     const titleYears = run.filter(s => s.f.champion === t.school).map(s => s.y);
     if (titleYears.length) { score -= 2.2 + (titleYears[0] >= year - 2 ? 1.5 : 0); cool.push(`National title${titleYears.length > 1 ? 's' : ''} (${titleYears.join(', ')})`); }
-    if (now.f.ws.has(t.school) && now.f.champion !== t.school) { score -= 1.6; cool.push(`Reached the ${now.y && league.seasons[now.y].settings?.mcwsName || "Men's College World Series"}`); }
+    if (now.f.ws.has(t.school) && now.f.champion !== t.school) { score -= 1.6; cool.push(`Reached the ${now.y && league.seasons[now.y].settings?.mcwsName || "Men's College Softball World Series"}`); }
     else if (now.f.field.has(t.school)) { score -= 0.7; cool.push('Made the NCAA tournament'); }
     if (now.f.confT.has(t.school)) { score -= 0.8; cool.push('Won the conference tournament'); }
     if (now.f.regTitle.has(t.school)) { score -= 0.8; cool.push('Won the regular-season title'); }

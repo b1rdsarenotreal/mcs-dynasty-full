@@ -406,7 +406,7 @@ assert.equal(new Set(s.post.field.map(f => f.team)).size, 16);
 for (const ev of Object.values(s.post.confT)) assert.ok(s.post.field.some(f => f.team === ev.champion), 'auto bid in field');
 const recs = records(s), r = rpi(s);
 console.log('champion', s.post.champion, recs[s.post.champion].w + '-' + recs[s.post.champion].l, 'runner-up', s.post.runnerUp);
-console.log('MCWS', wsTeams(s).join(', '));
+console.log('MCSWS', wsTeams(s).join(', '));
 console.log('final top 5', s.polls.final.ranks.slice(0, 5).map(x => `${x.team} ${x.record}`).join(' | '));
 console.log('Big Ten', confStandings(s, 'Big Ten').map(x => `${x.team} ${x.cw}-${x.cl}`).join(', '));
 const g = s.games.filter(x => x.type === 'regular');
@@ -502,7 +502,7 @@ console.log('2017 champion', s2.post.champion);
 s2.settings.pollSize = 20;
 // ---------- Tournament formats ----------
 // Each season after this one uses a different format set in the editor.
-assert.deepEqual(ncaaProblems({ regionals: 4, perRegional: 4, wsSize: 8 }, 46).length, 1, 'an 8-team MCWS needs 8 or 16 regionals');
+assert.deepEqual(ncaaProblems({ regionals: 4, perRegional: 4, wsSize: 8 }, 46).length, 1, 'an 8-team MCSWS needs 8 or 16 regionals');
 assert.ok(ncaaProblems({ regionals: 16, perRegional: 4, wsSize: 8 }, 46).some(x => /only 46 teams/.test(x)), 'too many qualifiers');
 function runFormat(cfg, check) {
   currentSeason(league).settings.ncaa = cfg;
@@ -521,11 +521,11 @@ function runFormat(cfg, check) {
   assert.equal(se.polls.final.ranks[0].team, se.post.champion);
   const W = postWeeks(se);
   const weeks = [...new Set(se.games.filter(g => g.type !== 'regular').map(g => weekName(g.week, se)))];
-  console.log(`${se.year}: ${fieldSize(cfg)} qualifiers, ${cfg.regionals}×${cfg.perRegional}, MCWS ${cfg.wsSize} → champion ${se.post.champion} over ${se.post.runnerUp} · weeks: ${weeks.join(', ')}`);
+  console.log(`${se.year}: ${fieldSize(cfg)} qualifiers, ${cfg.regionals}×${cfg.perRegional}, MCSWS ${cfg.wsSize} → champion ${se.post.champion} over ${se.post.runnerUp} · weeks: ${weeks.join(', ')}`);
   assert.equal(se.polls[1].ranks.length, 20, 'a Top 20 after changing the setting');
   check(se, W);
 }
-// 8-team MCWS: Bracket A and B, then a best-of-three final
+// 8-team MCSWS: Bracket A and B, then a best-of-three final
 runFormat({ regionals: 8, perRegional: 4, wsSize: 8 }, (se, W) => {
   const [A, B] = se.post.mcwsBrackets;
   const q = se.post.regionals.map(ev => ev.champion);
@@ -539,7 +539,7 @@ runFormat({ regionals: 8, perRegional: 4, wsSize: 8 }, (se, W) => {
   assert.ok(!se.post.supers, 'no super regionals');
   assert.ok([A.champion, B.champion].includes(se.post.champion));
 });
-// Super regionals into a 4-team MCWS, with 3-team regionals
+// Super regionals into a 4-team MCSWS, with 3-team regionals
 runFormat({ regionals: 8, perRegional: 3, wsSize: 4 }, (se, W) => {
   assert.equal(se.post.supers.length, 4);
   for (const ev of se.post.supers) {
@@ -556,15 +556,15 @@ runFormat({ regionals: 8, perRegional: 3, wsSize: 4 }, (se, W) => {
     assert.ok((losses[ev.champion] || 0) <= 1);
   }
 });
-// Two-team regionals (best of three) into a 4-team MCWS
+// Two-team regionals (best of three) into a 4-team MCSWS
 runFormat({ regionals: 4, perRegional: 2, wsSize: 4 }, se => {
-  for (const g of se.games.filter(g => g.event === 'mcws')) assert.equal(g.day, { G1: 'Fri', G2: 'Fri', G4: 'Sat', G3: 'Sun', G5: 'Sun', F1: 'Mon', F2: 'Tue', F3: 'Wed' }[g.node], `4-team MCWS ${g.node} day`);
+  for (const g of se.games.filter(g => g.event === 'mcws')) assert.equal(g.day, { G1: 'Fri', G2: 'Fri', G4: 'Sat', G3: 'Sun', G5: 'Sun', F1: 'Mon', F2: 'Tue', F3: 'Wed' }[g.node], `4-team MCSWS ${g.node} day`);
   for (const ev of se.post.regionals) assert.ok(se.games.filter(g => g.event === ev.id).length <= 3);
 });
-// 32 teams, 16 two-team regionals, 8 supers, 8-team MCWS
+// 32 teams, 16 two-team regionals, 8 supers, 8-team MCSWS
 runFormat({ regionals: 16, perRegional: 2, wsSize: 8 }, se => {
   assert.equal(se.post.supers.length, 8);
-  // MCWS days: openers Friday, G4 Saturday, G3 and G5 Sunday, bracket finals Monday (both brackets).
+  // MCSWS days: openers Friday, G4 Saturday, G3 and G5 Sunday, bracket finals Monday (both brackets).
   for (const ev of se.post.mcwsBrackets) for (const g of se.games.filter(g => g.event === ev.id)) {
     assert.equal(g.day, { G1: 'Fri', G2: 'Fri', G4: 'Sat', G3: 'Sun', G5: 'Sun', G6: 'Mon', G7: 'Mon' }[g.node], `${ev.name} ${g.node} day`);
   }
@@ -594,22 +594,22 @@ for (const cfg of [{ regionals: 8, perRegional: 2, wsSize: 8, playIns: 4 }, { re
   });
 });
 assert.equal(ncaaProblems({ regionals: 4, perRegional: 4, wsSize: 4, playIns: 5 }, 46).length, 1);
-// MCWS places and history (Participants tab)
+// MCSWS places and history (Participants tab)
 {
   const done = Object.values(league.seasons).filter(se => se.post?.champion);
   for (const se of done) {
     const pl = mcwsPlaces(se), ws = wsTeams(se);
-    assert.equal(Object.keys(pl).length, ws.length, `${se.year}: every MCWS team has a place`);
+    assert.equal(Object.keys(pl).length, ws.length, `${se.year}: every MCSWS team has a place`);
     assert.equal(pl[se.post.champion].place, 1); assert.equal(pl[se.post.runnerUp].place, 2);
-    if (ws.length === 8) assert.deepEqual(Object.values(pl).map(x => x.place).sort((a, b) => a - b), [1, 2, 3, 3, 5, 5, 7, 7], '8-team MCWS places tie');
-    if (ws.length === 4) assert.deepEqual(Object.values(pl).map(x => x.place).sort((a, b) => a - b), [1, 2, 3, 4], '4-team MCWS places');
+    if (ws.length === 8) assert.deepEqual(Object.values(pl).map(x => x.place).sort((a, b) => a - b), [1, 2, 3, 3, 5, 5, 7, 7], '8-team MCSWS places tie');
+    if (ws.length === 4) assert.deepEqual(Object.values(pl).map(x => x.place).sort((a, b) => a - b), [1, 2, 3, 4], '4-team MCSWS places');
   }
   const last = Math.max(...done.map(se => se.year));
   const champ = league.seasons[last].post.champion;
   const h = mcwsHistory(league, champ, last + 1);
   assert.ok(h.apps >= 1 && h.last === last && h.best.place === 1 && h.bestYears.includes(last) && h.w > 0, 'history counts the title');
   const games = done.reduce((n, se) => n + se.games.filter(g => g.type === 'mcws' && (g.home === champ || g.away === champ)).length, 0);
-  assert.equal(h.w + h.l, games, 'MCWS W-L counts every MCWS game');
+  assert.equal(h.w + h.l, games, 'MCSWS W-L counts every MCSWS game');
   assert.equal(mcwsHistory(league, champ, done[0].year).apps, 0, 'nothing before the first season');
 }
 // Team history: head-to-head, poll history, poll records; conferences A-Z
@@ -938,3 +938,11 @@ console.log(`ok in ${Date.now() - t0} ms`);
   const set = (g, t, win) => { const h = (g.home === t) === win; g.homeR = h ? 5 : 1; g.awayR = h ? 1 : 5; };
   of(b).forEach(g => set(g, b, true)); of(a).filter(g => g.home !== b && g.away !== b).forEach((g, i) => set(g, a, i > 1));
   const now = generatePoll(z, 1).ranks.map(x => x.team); if (now[0] === a || !(now.indexOf(a) < 12 && now.includes(a))) throw new Error(`${a} is No. ${now.indexOf(a) + 1} after two bad losses`); console.log(`No. 1 with two bad losses falls to No. ${now.indexOf(a) + 1}`); }
+
+// The championship's old name turns into the new one in every saved season; a name typed in Settings stays.
+{ const { newLeague: make, migrateLeague: load, simGames: sim, currentSeason: cur } = await import('../js/league.js'), { wsLogo } = await import('../js/ws-logo.js');
+  const N = make(), q = cur(N); assert.equal(q.settings.mcwsName, "Men's College Softball World Series"); sim(q, () => true, { autoLock: true });
+  const now = JSON.stringify(N), old = JSON.parse(now.replaceAll('College Softball World Series', 'College World Series')); assert.ok(!JSON.stringify(old).includes('Softball World'));
+  load(old); assert.ok(!JSON.stringify(old).includes('College World Series') && cur(old).post.champion === q.post.champion && cur(old).games.some(g => /^Men's College Softball World Series/.test(g.label || '')));
+  assert.ok(/MCSWS|Softball/.test(wsLogo(q, { year: true })) && wsLogo(q, { size: 30 }).length < wsLogo(q).length);
+  cur(old).settings.mcwsName = 'The Finals'; load(old); assert.ok(cur(old).settings.mcwsName === 'The Finals' && wsLogo(cur(old)) === ''); console.log('series name and logo ok'); }

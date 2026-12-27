@@ -1,24 +1,25 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261226011510';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261226011510';
-import { ovr } from './sim.js?v=20261226011510';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261226011510';
-import { importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261226011510';
-import { coachDevelopment } from './offseason.js?v=20261226011510';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261226011510';
-import { hotSeat, HEAT } from './hotseat.js?v=20261226011510';
-import { setRating } from './ratings.js?v=20261226011510';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261226011510';
-import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261226011510';
-import { coachStyle } from './game.js?v=20261226011510';
-import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261226011510';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261226011510';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261226011510';
-import { libraryTeams, readLibrary } from './library.js?v=20261226011510';
-import { exportLeague, clearLeague } from './store.js?v=20261226011510';
-import { clamp, fmtPct } from './util.js?v=20261226011510';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261226011510';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261227151045';
+import { wsLogo } from './ws-logo.js?v=20261227151045';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261227151045';
+import { ovr } from './sim.js?v=20261227151045';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261227151045';
+import { importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261227151045';
+import { coachDevelopment } from './offseason.js?v=20261227151045';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261227151045';
+import { hotSeat, HEAT } from './hotseat.js?v=20261227151045';
+import { setRating } from './ratings.js?v=20261227151045';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261227151045';
+import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261227151045';
+import { coachStyle } from './game.js?v=20261227151045';
+import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261227151045';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261227151045';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261227151045';
+import { libraryTeams, readLibrary } from './library.js?v=20261227151045';
+import { exportLeague, clearLeague } from './store.js?v=20261227151045';
+import { clamp, fmtPct } from './util.js?v=20261227151045';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261227151045';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -241,7 +242,7 @@ export function renderOffseason() {
   const careers = coachCareers();
   const plan = offseasonPlan(L);
   const resumes = coachResumes(L);
-  const prestigeBadge = id => { const p = prestigeOf(L, resumes, id); return `<span class="prestige p-${prestigeLabel(p).toLowerCase()}" title="Coach prestige ${p} (50 is average), from his career record, NCAA and MCWS trips and titles">${prestigeLabel(p)} · ${p}</span>`; };
+  const prestigeBadge = id => { const p = prestigeOf(L, resumes, id); return `<span class="prestige p-${prestigeLabel(p).toLowerCase()}" title="Coach prestige ${p} (50 is average), from his career record, NCAA and MCSWS trips and titles">${prestigeLabel(p)} · ${p}</span>`; };
   const rec = t => prevRecs[t] ? `${prevRecs[t].w}-${prevRecs[t].l}` : '';
   // A rating from the players on the roster, and its change since last season.
   const ratingCell = (t, k) => `<td class="num"><b>${shown(t)[k]}</b>${final ? ` ${deltaTag(t.dev ? t[k] - t.dev.prev[k] : 0)}` : ''}</td>`;
@@ -254,7 +255,7 @@ export function renderOffseason() {
     const list = teams.filter(t => t.conference === c).sort((a, b) => a.school.localeCompare(b.school));
     return `<div class="card off-conf"><div class="row" style="margin-bottom:8px">${confLogo(c, 28)}<h2 style="margin:0">${esc(c)}</h2><span class="muted small">${list.length} team${list.length === 1 ? '' : 's'}</span><span class="spacer"></span>${step !== 1 ? '' : `<button class="btn sm" data-addto="${esc(c)}">+ Team</button>`}</div>
       ${list.length ? `<div class="table-wrap"><table class="off-table"><thead><tr><th>Team</th><th>Head coach</th><th class="num">OFF</th><th class="num">PIT</th><th class="num">DEF</th><th class="num">OVR</th>${final ? '<th>What changed</th><th></th>' : hiring ? '' : '<th>Conference</th><th></th>'}</tr></thead><tbody>
-        ${list.map(t => `<tr data-row="${esc(t.school)}"><td><span class="team">${logoImg(t, 18)}${prev[t.school] ? `<a class="team-link" href="${teamHref(t.school)}">${esc(t.school)}</a>` : esc(t.school)}</span>${!prev[t.school] ? ' <span class="badge real">New</span>' : moved(t) ? ` <span class="badge manual" title="From ${esc(prev[t.school].conference)}">Moved</span>` : ''}${prev[t.school] ? `<div class="small muted">${rec(t.school)} in ${cur.year}${t.dev ? ` · <span class="prog-tag" title="Program prestige ${t.dev.prestige} (50 is average): recent winning, NCAA bids, MCWS trips, titles and final poll ranks, newer seasons counting most">${programLabel(t.dev.prestige)} ${t.dev.prestige}</span>` : ''}</div>` : ''}</td>
+        ${list.map(t => `<tr data-row="${esc(t.school)}"><td><span class="team">${logoImg(t, 18)}${prev[t.school] ? `<a class="team-link" href="${teamHref(t.school)}">${esc(t.school)}</a>` : esc(t.school)}</span>${!prev[t.school] ? ' <span class="badge real">New</span>' : moved(t) ? ` <span class="badge manual" title="From ${esc(prev[t.school].conference)}">Moved</span>` : ''}${prev[t.school] ? `<div class="small muted">${rec(t.school)} in ${cur.year}${t.dev ? ` · <span class="prog-tag" title="Program prestige ${t.dev.prestige} (50 is average): recent winning, NCAA bids, MCSWS trips, titles and final poll ranks, newer seasons counting most">${programLabel(t.dev.prestige)} ${t.dev.prestige}</span>` : ''}</div>` : ''}</td>
           ${coachCell(t)}
           ${['off', 'pit', 'def'].map(k => ratingCell(t, k)).join('')}
           <td class="num ovr-cell"><b>${ovr(shown(t))}</b>${final ? ` ${deltaTag(t.dev ? ovr(t) - ovrOf(t.dev.prev) : 0)}` : ''}</td>${final ? `<td>${changeCell(t, plan)}</td><td><button class="btn sm" data-roster="${esc(t.school)}">Roster</button></td>` : hiring ? '' : `
@@ -266,7 +267,7 @@ export function renderOffseason() {
   // ---- coaching carousel ----
   const open = teams.filter(t => !t.coachId).sort((a, b) => a.school.localeCompare(b.school));
   const avail = availableCoaches(L, d.teams).map(c => ({ ...c, ...careers[c.id] })).sort((a, b) => b.w - a.w || a.name.localeCompare(b.name));
-  const cline = c => `${c.w}-${c.l}${c.titles ? ` · ${c.titles} title${c.titles > 1 ? 's' : ''}` : ''}${c.mcws ? ` · ${c.mcws} MCWS` : ''}`;
+  const cline = c => `${c.w}-${c.l}${c.titles ? ` · ${c.titles} title${c.titles > 1 ? 's' : ''}` : ''}${c.mcws ? ` · ${c.mcws} MCSWS` : ''}`;
   const moveLine = m => {
     const who = `<a class="team-link" href="${coachHref(m.coach)}">${esc(coachName(L, m.coach))}</a>`;
     if (m.type === 'fire') return `<span class="mv-tag fire">Out</span><span>${who} out at <b>${esc(m.school)}</b></span>`;
@@ -376,10 +377,10 @@ function hireModal(d, school) {
     <button class="btn sm ${c.kind === 'head' ? '' : 'primary'}" data-short="${i}">${c.kind === 'head' ? 'Hire away' : 'Hire'}</button></div>`; };
   const row = c => `<div class="cand"><div class="cand-main"><b>${esc(c.name)}</b>
       <div class="small muted">${c.at ? `Head coach at ${esc(c.at)}` : 'Available'}${c.seasons.length ? ` · ${c.seasons.length} season${c.seasons.length > 1 ? 's' : ''}` : ' · No seasons yet'}</div></div>
-    <div class="cand-stats"><span><b>${c.w}-${c.l}</b><span class="muted small">${c.w + c.l ? fmtPctLocal(c.pct) : ''}</span></span><span title="NCAA tournaments"><b>${c.ncaa}</b><span class="muted small">NCAA</span></span><span title="MCWS trips"><b>${c.mcws}</b><span class="muted small">MCWS</span></span><span title="National titles"><b>${c.titles}</b><span class="muted small">Titles</span></span><span title="Coach prestige (50 is average)"><b>${c.pr}</b><span class="muted small">${prestigeLabel(c.pr)}</span></span>${devOn ? `<span title="What he'd likely add to each returning player's rating this offseason. A new hire's first year is a roll: it can go better or worse than this."><b class="${c.bonus > 0 ? 'good' : c.bonus < 0 ? 'bad' : ''}">${c.bonus > 0 ? '+' : ''}${c.bonus}</b><span class="muted small">Player dev.</span></span>` : ''}</div>
+    <div class="cand-stats"><span><b>${c.w}-${c.l}</b><span class="muted small">${c.w + c.l ? fmtPctLocal(c.pct) : ''}</span></span><span title="NCAA tournaments"><b>${c.ncaa}</b><span class="muted small">NCAA</span></span><span title="MCSWS trips"><b>${c.mcws}</b><span class="muted small">MCSWS</span></span><span title="National titles"><b>${c.titles}</b><span class="muted small">Titles</span></span><span title="Coach prestige (50 is average)"><b>${c.pr}</b><span class="muted small">${prestigeLabel(c.pr)}</span></span>${devOn ? `<span title="What he'd likely add to each returning player's rating this offseason. A new hire's first year is a roll: it can go better or worse than this."><b class="${c.bonus > 0 ? 'good' : c.bonus < 0 ? 'bad' : ''}">${c.bonus > 0 ? '+' : ''}${c.bonus}</b><span class="muted small">Player dev.</span></span>` : ''}</div>
     <button class="btn sm ${c.at ? '' : 'primary'}" data-pick="${c.id}">${c.at ? 'Hire away' : 'Hire'}</button></div>`;
   modal.innerHTML = `<div class="modal-head"><h2>${esc(school)} head coach</h2><button class="btn ghost" data-x>✕</button></div>
-    <div class="modal-body"><p class="small muted" style="margin-top:0">${current ? `Replacing ${esc(coachName(L, current))}, who becomes available.` : 'This job is open.'} Hiring a coach from another program opens that job.${devOn ? ` A coach's <b>prestige</b> (career record, NCAA and MCWS trips, titles; 50 is average) adds rating points this offseason, and a new hire's prestige counts double, so a big name can turn a program around faster. It isn't guaranteed: each new hire's first year is a roll, and some flop. ${esc(school)}'s program prestige is ${T[school].dev?.prestige ?? '—'}${T[school].dev ? ` (${programLabel(T[school].dev.prestige)})` : ''}; bigger programs magnify a hire either way.` : ''}</p>
+    <div class="modal-body"><p class="small muted" style="margin-top:0">${current ? `Replacing ${esc(coachName(L, current))}, who becomes available.` : 'This job is open.'} Hiring a coach from another program opens that job.${devOn ? ` A coach's <b>prestige</b> (career record, NCAA and MCSWS trips, titles; 50 is average) adds rating points this offseason, and a new hire's prestige counts double, so a big name can turn a program around faster. It isn't guaranteed: each new hire's first year is a roll, and some flop. ${esc(school)}'s program prestige is ${T[school].dev?.prestige ?? '—'}${T[school].dev ? ` (${programLabel(T[school].dev.prestige)})` : ''}; bigger programs magnify a hire either way.` : ''}</p>
       <h3 style="margin:4px 0 6px">Shortlist</h3><div class="cand-list short-list">${short.map(srow).join('')}</div>
       <details style="margin-top:10px"><summary class="small">Every coach in the dynasty (${cands.length})</summary><div class="cand-list">${cands.map(row).join('') || '<p class="muted">No other coaches in the dynasty yet.</p>'}</div></details></div>
     <div class="modal-foot"><button class="btn" id="hm-new">+ New coach</button><span class="spacer"></span><button class="btn" data-x>Cancel</button></div>`;
@@ -483,7 +484,7 @@ function trophyCase(name, history) {
     <div class="trophy-row"><h3>${esc(wsName)} appearances <span class="count">${T.ws.length}</span></h3>${T.ws.length ? `<div class="trophy-years">${T.ws.map(x => `<a href="${x.href}">${x.y}${x.won ? ' · champion' : ''}</a>`).join('')}</div>` : `<p class="small muted" style="margin:0">None yet.</p>`}</div>
   </div>`;
 }
-// "7 MCWS trips", or "1 trip to the National Championships" for a short name.
+// "7 MCSWS trips", or "1 trip to the National Championships" for a short name.
 function finalsTrips(n) {
   const name = ctx.league.seasons[ctx.league.currentYear]?.settings?.mcwsName || '', short = wsShort(name), s = n === 1 ? '' : 's';
   return name.split(/\s+/).length >= 3 ? `${n} ${esc(short)} trip${s}` : `${n} trip${s} to the ${esc(name)}`;
@@ -511,8 +512,8 @@ function teamHistoryTab(name, t, history) {
   return `${trophyCase(name, history)}
     <div class="card" style="margin-top:16px"><h2>All-time</h2><div class="kpis kpis-sm">
       ${kpi(prog.seasons, 'Seasons')}${kpi(`${prog.w}-${prog.l}`, 'Record')}${kpi(fmtPct(prog.w / ((prog.w + prog.l) || 1)), 'Win pct')}
-      ${kpi(prog.reg, 'Reg. season titles')}${kpi(prog.conf, 'Tournament titles')}${kpi(prog.ncaa, 'NCAA')}${kpi(prog.mcws, 'MCWS')}${kpi(prog.titles, 'National titles')}
-      ${(() => { const pp = programPrestiges(L, { [name]: t })[name]; return `<div class="kpi" title="Program prestige (50 is average): recent winning, NCAA bids, MCWS trips, titles and final poll ranks, newer seasons counting most. It draws recruits and transfers.">${'<div class="v">'}${pp}</div><div class="l">Prestige · ${programLabel(pp)}</div></div>`; })()}
+      ${kpi(prog.reg, 'Reg. season titles')}${kpi(prog.conf, 'Tournament titles')}${kpi(prog.ncaa, 'NCAA')}${kpi(prog.mcws, 'MCSWS')}${kpi(prog.titles, 'National titles')}
+      ${(() => { const pp = programPrestiges(L, { [name]: t })[name]; return `<div class="kpi" title="Program prestige (50 is average): recent winning, NCAA bids, MCSWS trips, titles and final poll ranks, newer seasons counting most. It draws recruits and transfers.">${'<div class="v">'}${pp}</div><div class="l">Prestige · ${programLabel(pp)}</div></div>`; })()}
     </div></div>
     <div class="card" style="margin-top:16px"><h2>Dynasty record</h2><div class="table-wrap"><table><thead><tr><th>Season</th><th>Conference</th><th>Coach</th><th class="num">Record</th><th class="num">Conf</th><th>Conference finish</th><th>Postseason</th><th class="num">Final rank</th></tr></thead><tbody>       ${history.map(([y, h]) => `<tr><td>${y}</td><td>${(() => { const c = ctx.league.seasons[y].teams[name].conference; return `<a class="conf-cell" href="${confHref(c)}">${confLogo(c, 18)}<span>${esc(c)}</span></a>`; })()}</td><td>${coachLink(ctx.league.seasons[y].teams[name].coachId) || '—'}</td><td class="num">${h.rec.w}-${h.rec.l}</td><td class="num">${h.rec.cw}-${h.rec.cl}</td><td>${h.pos ? `${h.pos} of ${h.confSize}` : ''}${h.regChamp ? ` <span class="badge">Reg. season ${h.regShared ? 'co-champ' : 'champ'}</span>` : ''}${h.tChamp ? ' <span class="badge gold">Tournament champ</span>' : ''}</td><td>${finishCell(y, h)}</td><td class="num">${h.finalRank ?? '<span class="muted">NR</span>'}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="card" style="margin-top:16px"><h2>Ranking history</h2>
@@ -585,12 +586,12 @@ function teamScheduleRows(s, name, t, games) {
   const evName = Object.fromEntries(allEvents(s).map(ev => [ev.id, ev]));
   const venue = mcwsVenue(s);
   // Header bars for events: early-season tournaments, conference tournaments,
-  // regionals, super regionals and the MCWS.
+  // regionals, super regionals and the MCSWS.
   const group = g => {
     if (g.tourney) return { key: g.tourney, title: g.label };
     if (g.type === 'conf') { const ev = evName[g.event]; return { key: g.event, title: `${ev?.conf || ''} Tournament` }; }
     if (g.type === 'regional' || g.type === 'super') { const ev = evName[g.event]; return { key: g.event, title: ev?.name || 'NCAA Tournament' }; }
-    if (g.type === 'mcws') return { key: 'mcws', title: s.settings.mcwsName || "Men's College World Series" };
+    if (g.type === 'mcws') return { key: 'mcws', title: s.settings.mcwsName || "Men's College Softball World Series" };
     return null;
   };
   const dateBg = /^#[0-9a-f]{6}$/i.test(t.color || '') && t.color.toLowerCase() !== '#ffffff' ? t.color : (t.altColor || '#2c3e50');
@@ -599,13 +600,13 @@ function teamScheduleRows(s, name, t, games) {
   const out = [];
   for (const g of games) {
     const grp = group(g);
-    if (grp && grp.key !== last) out.push(`<div class="ts-head">${esc(grp.title)}</div>`);
+    if (grp && grp.key !== last) out.push(`<div class="ts-head">${g.type === 'mcws' ? wsLogo(s, { size: 40, on: 'sticker', label: false }) : ''}${esc(grp.title)}</div>`);
     last = grp ? grp.key : null;
     const home = g.home === name, opp = home ? g.away : g.home;
     const fin = isFinal(g), won = fin && winnerOf(g) === name;
     const inn = Math.max(g.homeLine.length, g.awayLine.length);
     // Where it's played: the host's field (a conference tournament's host when
-    // neither team is the host), or the MCWS stadium. City on top, field below.
+    // neither team is the host), or the MCSWS stadium. City on top, field below.
     const v = gameVenue(s, g), site = v.host;
     const away = site === opp;
     const where = v.city || v.stadium
@@ -811,7 +812,7 @@ export function renderCoachPage(id) {
       <div class="kpi"><div class="v">${tot.reg}</div><div class="l">Regular-season titles</div></div>
       <div class="kpi"><div class="v">${tot.ct}</div><div class="l">Conf. tournament titles</div></div>
       <div class="kpi"><div class="v">${tot.ncaa}</div><div class="l">NCAA tournaments</div></div>
-      <div class="kpi"><div class="v">${tot.mcws}</div><div class="l">MCWS trips</div></div>
+      <div class="kpi"><div class="v">${tot.mcws}</div><div class="l">MCSWS trips</div></div>
       <div class="kpi"><div class="v">${tot.titles}${tot.titles ? ' 🏆' : ''}</div><div class="l">National titles</div></div>
     </div>
     ${coachAwardsCard(id, rows.map(x => x.y))}
@@ -846,7 +847,7 @@ export function renderCoaches() {
     <div class="section-head"><h1>Coaches</h1><span class="muted">${careers.filter(c => c.now).length} head coaches · ${careers.filter(c => !c.now).length} available</span><span class="spacer"></span><button class="btn primary" id="co-add">+ Add coach</button></div>
     <div class="hint">Coaches are people in the dynasty. Change a program's coach from the Teams page, the team's page, or the Offseason. Picking a coach who leads another program hires him away and leaves that job open. Coaches without a job stay here as available.</div>
     <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
-      <thead><tr>${sortTh(st, 'name', 'Coach', { num: false, text: true })}${sortTh(st, 'now', 'Now', { num: false, title: 'Head coaches first, then available' })}${sortTh(st, 'seasons', 'Seasons')}${sortTh(st, 'w', 'W-L', { title: 'Sort by wins' })}${sortTh(st, 'pct', 'Pct')}${sortTh(st, 'ct', 'Conf. tourney titles')}${sortTh(st, 'ncaa', 'NCAA')}${sortTh(st, 'mcws', 'MCWS')}${sortTh(st, 'titles', 'Natl. titles')}<th>Career</th><th></th></tr></thead>
+      <thead><tr>${sortTh(st, 'name', 'Coach', { num: false, text: true })}${sortTh(st, 'now', 'Now', { num: false, title: 'Head coaches first, then available' })}${sortTh(st, 'seasons', 'Seasons')}${sortTh(st, 'w', 'W-L', { title: 'Sort by wins' })}${sortTh(st, 'pct', 'Pct')}${sortTh(st, 'ct', 'Conf. tourney titles')}${sortTh(st, 'ncaa', 'NCAA')}${sortTh(st, 'mcws', 'MCSWS')}${sortTh(st, 'titles', 'Natl. titles')}<th>Career</th><th></th></tr></thead>
       <tbody>${careers.map(c => `<tr><td><b>${coachLink(c.id)}</b></td><td>${c.now ? team(c.now, { rank: false }) : '<span class="badge">Available</span>'}</td>
         <td class="num">${c.seasons.length}</td><td class="num">${c.w}-${c.l}</td><td class="num">${c.w + c.l ? fmtPctLocal(c.w / (c.w + c.l)) : '—'}</td>
         <td class="num">${c.ct || ''}</td><td class="num">${c.ncaa || ''}</td><td class="num">${c.mcws || ''}</td><td class="num">${c.titles ? `<b>${c.titles}</b> 🏆` : ''}</td>
@@ -893,7 +894,7 @@ export function renderConferencePage(c) {
     const all = records(se);
     const bids = (se.post?.field || []).filter(f => f.conf === c);
     const finishes = bids.map(f => ({ team: f.team, finish: postseasonFinish(se, f.team) })).filter(x => x.finish);
-    const order = ['National champion', 'MCWS runner-up', "Men's College World Series", 'Super Regional', 'Regional champion', 'NCAA Regional', 'NCAA play-in game'];
+    const order = ['National champion', 'MCSWS runner-up', "Men's College Softball World Series", 'Super Regional', 'Regional champion', 'NCAA Regional', 'NCAA play-in game'];
     finishes.sort((x, z) => order.indexOf(x.finish) - order.indexOf(z.finish));
     // Results against other conferences, and in the NCAA tournament.
     let w = 0, l = 0, nw = 0, nl = 0;
@@ -933,7 +934,7 @@ export function renderConferencePage(c) {
   const ordered = sortBy(Object.values(members), ms, mval);
   const memberRows = ordered.filter(m => s.teams[m.team]?.conference === c), formerRows = ordered.filter(m => s.teams[m.team]?.conference !== c);
   const yearsOf = m => (m.first === m.last ? `${m.first}` : `${m.first}–${m.last}`);
-  const memberTable = rows => `<div class="table-wrap"><table class="members-table"><thead><tr>${sortTh(ms, 'team', 'Team', { num: false, text: true })}${sortTh(ms, 'years', 'Years', { num: false, title: 'Sort by first season in the conference' })}${sortTh(ms, 'seasons', 'Seasons')}${sortTh(ms, 'conf', 'Conf W-L', { title: 'Sort by conference winning percentage' })}${sortTh(ms, 'overall', 'Overall', { title: 'Sort by winning percentage' })}${sortTh(ms, 'reg', 'Reg. titles')}${sortTh(ms, 'tour', 'Tourn. titles')}${sortTh(ms, 'ncaa', 'NCAA')}${sortTh(ms, 'mcws', 'MCWS')}</tr></thead><tbody>
+  const memberTable = rows => `<div class="table-wrap"><table class="members-table"><thead><tr>${sortTh(ms, 'team', 'Team', { num: false, text: true })}${sortTh(ms, 'years', 'Years', { num: false, title: 'Sort by first season in the conference' })}${sortTh(ms, 'seasons', 'Seasons')}${sortTh(ms, 'conf', 'Conf W-L', { title: 'Sort by conference winning percentage' })}${sortTh(ms, 'overall', 'Overall', { title: 'Sort by winning percentage' })}${sortTh(ms, 'reg', 'Reg. titles')}${sortTh(ms, 'tour', 'Tourn. titles')}${sortTh(ms, 'ncaa', 'NCAA')}${sortTh(ms, 'mcws', 'MCSWS')}</tr></thead><tbody>
       ${rows.map(m => `<tr><td>${team(m.team, { rank: false })}</td><td class="small">${yearsOf(m)}</td><td class="num">${m.seasons}</td><td class="num"><b>${m.cw}-${m.cl}</b> <span class="muted small">${m.cw + m.cl ? fmtPct(m.cw / (m.cw + m.cl)) : ''}</span></td><td class="num">${m.w}-${m.l}</td><td class="num">${m.reg || ''}</td><td class="num">${m.tour || ''}</td><td class="num">${m.ncaa || ''}</td><td class="num">${m.mcws || ''}</td></tr>`).join('')}</tbody></table></div>`;
   const vsRows = Object.entries(vsConf).sort((x, z) => (z[1].w + z[1].l) - (x[1].w + x[1].l));
   app.innerHTML = `
@@ -996,7 +997,7 @@ export function renderConferencePage(c) {
 export function renderHistory() {
   const years = Object.keys(ctx.league.seasons).map(Number).sort((a, b) => b - a);
   app.innerHTML = `<div class="section-head"><h1>Dynasty history</h1></div>
-    <div class="card"><div class="table-wrap"><table><thead><tr><th>Season</th><th>National champion</th><th>Runner-up</th><th>MCWS</th><th>Final top 5</th><th>Conference tournament champions</th></tr></thead><tbody>
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Season</th><th>National champion</th><th>Runner-up</th><th>MCSWS</th><th>Final top 5</th><th>Conference tournament champions</th></tr></thead><tbody>
     ${years.map(y => {
       const se = ctx.league.seasons[y], p = se.post || {};
       const top5 = se.polls?.final?.ranks.slice(0, 5).map(x => x.team) || [];
@@ -1035,7 +1036,7 @@ export function renderSettings() {
       <div class="card stack"><h2>League</h2>
         <label class="field">League name <input type="text" id="s-name" value="${esc(L.name)}"></label>
         <label class="field">${s.year} championship name <input type="text" id="s-mcws" value="${esc(st.mcwsName)}"></label>
-        <div class="row"><label class="field" style="flex:1;min-width:160px">MCWS stadium <input type="text" id="s-venue" value="${esc(st.mcwsVenue || 'Firestone Stadium')}"></label>
+        <div class="row"><label class="field" style="flex:1;min-width:160px">MCSWS stadium <input type="text" id="s-venue" value="${esc(st.mcwsVenue || 'Firestone Stadium')}"></label>
           <label class="field" style="flex:1;min-width:140px">City <input type="text" id="s-city" value="${esc(st.mcwsCity ?? 'Akron, Ohio')}"></label></div>
         <label class="field">Poll size <select id="s-poll">${POLL_SIZES.map(n => `<option value="${n}" ${pollSizeOf(cur) === n ? 'selected' : ''}>Top ${n}</option>`).join('')}</select></label>
         <p class="small muted" style="margin-top:-6px">Polls released from now on rank this many teams. Polls already out keep their size; regenerate one on the Rankings page to resize it.</p>
@@ -1080,8 +1081,8 @@ export function renderSettings() {
         <p class="small muted">Used for every new schedule, like the format. If there aren't enough free teams that week, the event is smaller.</p>
       </div>
       <div class="card stack ncaa-card"><h2>NCAA tournament</h2>
-        <label class="field">Men's College World Series <select id="n-ws">${[[4, '4 teams: double elimination to two, then a best-of-three final'], [8, '8 teams: Bracket A and Bracket B, then a best-of-three final']].map(([v, l]) => `<option value="${v}" ${nc.wsSize === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="field">Regionals <select id="n-reg">${[nc.wsSize, nc.wsSize * 2].map(v => `<option value="${v}" ${nc.regionals === v ? 'selected' : ''}>${v} regionals${v === nc.wsSize ? ': champions go straight to the MCWS' : `: champions meet in ${v / 2} best-of-three super regionals`}</option>`).join('')}</select></label>
+        <label class="field">Men's College Softball World Series <select id="n-ws">${[[4, '4 teams: double elimination to two, then a best-of-three final'], [8, '8 teams: Bracket A and Bracket B, then a best-of-three final']].map(([v, l]) => `<option value="${v}" ${nc.wsSize === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field">Regionals <select id="n-reg">${[nc.wsSize, nc.wsSize * 2].map(v => `<option value="${v}" ${nc.regionals === v ? 'selected' : ''}>${v} regionals${v === nc.wsSize ? ': champions go straight to the MCSWS' : `: champions meet in ${v / 2} best-of-three super regionals`}</option>`).join('')}</select></label>
         <label class="field">Teams per regional <select id="n-per">${[[2, '2: best-of-three series'], [3, '3: double elimination'], [4, '4: double elimination (classic NCAA)'], [5, '5: double elimination'], [6, '6: double elimination']].map(([v, l]) => `<option value="${v}" ${nc.perRegional === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field">Play-in games <select id="n-pi">${Array.from({ length: nc.regionals + 1 }, (_, v) => `<option value="${v}" ${nc.playIns === v ? 'selected' : ''}>${v ? `${v}: at the ${v === 1 ? 'No. 1 seed' : `top ${v} seeds`}` : 'None'} (${fieldSize({ ...nc, playIns: v })} teams)</option>`).join('')}</select></label>
         <div class="kpis kpis-sm" style="margin:0"><div class="kpi"><div class="v">${fieldSize(nc)}</div><div class="l">Qualifiers</div></div><div class="kpi"><div class="v">${Object.keys(ctx.league.conferences).filter(c => !isIndependent(c) && Object.values(cur.teams).some(t => t.conference === c)).length}</div><div class="l">Automatic bids</div></div><div class="kpi"><div class="v">${Math.max(0, fieldSize(nc) - Object.keys(ctx.league.conferences).filter(c => !isIndependent(c) && Object.values(cur.teams).some(t => t.conference === c)).length)}</div><div class="l">At-large</div></div></div>
@@ -1134,7 +1135,7 @@ export function renderSettings() {
   $('#s-committee').onchange = e => { st.committee = e.target.value; reindex(); };
   $('#s-venue').onchange = e => { st.mcwsVenue = e.target.value.trim() || 'Firestone Stadium'; changed({ progress: false }); };
   $('#s-city').onchange = e => { st.mcwsCity = e.target.value.trim(); changed({ progress: false }); };
-  $('#s-mcws').onchange = e => { st.mcwsName = e.target.value.trim() || "Men's College World Series"; changed({ progress: false }); };
+  $('#s-mcws').onchange = e => { st.mcwsName = e.target.value.trim() || "Men's College Softball World Series"; changed({ progress: false }); };
   $('#s-dev').onchange = e => { st.development = e.target.value; persist(); };
   $('#s-rs').onchange = e => { st.redshirts = e.target.checked; changed({ progress: false }); };
   $('#s-vol').onchange = e => { st.volatility = Number(e.target.value); persist(); };

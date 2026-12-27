@@ -1,18 +1,19 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261226011510';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261226011510';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261226011510';
-import { ovr } from './sim.js?v=20261226011510';
-import { simGames, addGame, weekName } from './league.js?v=20261226011510';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261226011510';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261226011510';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261226011510';
-import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261226011510';
-import { fmtPct, hashStr } from './util.js?v=20261226011510';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261226011510';
-import { baseMark } from './boxscore.js?v=20261226011510';
-import { wsAwardsSection } from './views-awards.js?v=20261226011510';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261227151045';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261227151045';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261227151045';
+import { ovr } from './sim.js?v=20261227151045';
+import { simGames, addGame, weekName } from './league.js?v=20261227151045';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261227151045';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261227151045';
+import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261227151045';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261227151045';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261227151045';
+import { fmtPct, hashStr } from './util.js?v=20261227151045';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261227151045';
+import { baseMark } from './boxscore.js?v=20261227151045';
+import { wsAwardsSection } from './views-awards.js?v=20261227151045';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -20,7 +21,7 @@ const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadiu
 const ui = { week: null, day: null, schedFilter: 'all', pollWeek: null, rankTab: 'poll', postTab: null, editPoll: null, voter: null, pod: null, cmp: { held: [], hover: null }, fieldUndo: [] };
 export function resetSeasonUi() { ui.week = null; ui.day = null; ui.pollWeek = null; ui.postTab = null; ui.editPoll = null; ui.cmp = { held: [], hover: null }; ui.fieldUndo = []; }
 
-const PHASE_TEXT = { regular: 'Regular season', conf: 'Conference tournaments', selection: 'Selection', regionals: 'NCAA Regionals', supers: 'Super Regionals', mcws: "Men's College World Series", complete: 'Season complete' };
+const PHASE_TEXT = { regular: 'Regular season', conf: 'Conference tournaments', selection: 'Selection', regionals: 'NCAA Regionals', supers: 'Super Regionals', mcws: "Men's College Softball World Series", complete: 'Season complete' };
 
 function nextGame(s) {
   return s.games.filter(g => !isFinal(g)).sort((a, b) => a.week - b.week || a.order - b.order || a.id - b.id)[0] || null;
@@ -49,7 +50,7 @@ export function renderHome() {
   });
   app.innerHTML = `
     <div class="section-head"><h1>${s.year} Season</h1><span class="muted">${PHASE_TEXT[s.phase]}${nx ? ` · next: ${weekName(nx.week, s)}, ${DAY_NAMES[nx.day] || nx.day}` : ''}</span></div>
-    ${champ ? `<div class="banner" style="background:linear-gradient(120deg, ${esc(ct.color)}, #15171c)"><span class="trophy">🏆</span><div><div class="small" style="opacity:.8">${s.year} National Champion</div><div class="big">${esc(champ)}</div><div class="small" style="opacity:.8">Beat ${esc(s.post.runnerUp)} in the ${esc(s.settings.mcwsName)} Championship Series · ${recs[champ].w}-${recs[champ].l}</div></div></div><div style="height:16px"></div>` : ''}
+    ${champ ? `<div class="banner" style="background:linear-gradient(120deg, ${esc(ct.color)}, #15171c)">${wsLogo(s, { size: 104, year: true, on: 'sticker', label: false }) || '<span class="trophy">🏆</span>'}<div><div class="small" style="opacity:.8">${s.year} National Champion</div><div class="big">${esc(champ)}</div><div class="small" style="opacity:.8">Beat ${esc(s.post.runnerUp)} in the ${esc(s.settings.mcwsName)} Championship Series · ${recs[champ].w}-${recs[champ].l}</div></div></div><div style="height:16px"></div>` : ''}
     <div class="kpis">
       <div class="kpi"><div class="v">${done}<span class="muted" style="font-size:16px"> / ${total}</span></div><div class="l">Games final</div></div>
       <div class="kpi"><div class="v">${poll?.ranks[0] ? team(poll.ranks[0].team, { rank: false, size: 22 }) : '—'}</div><div class="l">No. 1 ${poll ? (poll.week === 'final' ? '(final poll)' : poll.week === 0 ? '(preseason)' : `(week ${poll.week} poll)`) : ''}</div></div>
@@ -820,7 +821,7 @@ function drawBracket(ev, seedFn, wide, { stack = false } = {}) {
   }
   // Championship column.
   if (finals.length && !sections.length && stack) {
-    // A best-of-three series stacked top to bottom (the MCWS Championship Series).
+    // A best-of-three series stacked top to bottom (the MCSWS Championship Series).
     finals.forEach((n, i) => {
       const step = H + HEAD + 10;
       pos[n.key] = { x: 0, y: HEAD + i * step };
@@ -896,13 +897,13 @@ function renderPostseasonPage() {
   const s = S(), p = s.post || {};
   const cfg = ncaaConfig(s);
   const defaultTab = s.phase === 'selection' ? 'field' : 'overview';
-  const tabs = { overview: 'Overview', conf: 'Conference tournaments', field: 'Selection', regionals: 'Regionals', ...(hasSupers(cfg) ? { supers: 'Super Regionals' } : {}), bracket: 'Bracket', participants: 'Participants', mcws: s.settings.mcwsName.replace("Men's College World Series", 'MCWS') };
+  const tabs = { overview: 'Overview', conf: 'Conference tournaments', field: 'Selection', regionals: 'Regionals', ...(hasSupers(cfg) ? { supers: 'Super Regionals' } : {}), bracket: 'Bracket', participants: 'Participants', mcws: s.settings.mcwsName.replace("Men's College Softball World Series", 'MCSWS') };
   if (!ui.postTab || !tabs[ui.postTab]) ui.postTab = defaultTab;
   const left = s.games.filter(g => g.type !== 'regular' && !isFinal(g)).length + (s.phase === 'regular' ? 1 : 0);
   app.innerHTML = `
     <div class="section-head"><h1>${s.year} Postseason</h1><span class="muted">${PHASE_TEXT[s.phase]}</span><span class="spacer"></span>
       ${s.phase !== 'complete' && s.phase !== 'regular' ? '<button class="btn" id="ps-all">🎲 Sim rest of postseason</button>' : ''}</div>
-    ${p.champion && !['overview', 'bracket'].includes(ui.postTab) ? `<div class="banner" style="background:linear-gradient(120deg, ${esc(teamInfo(p.champion).color)}, #15171c)"><span class="trophy">🏆</span><div><div class="small" style="opacity:.8">${s.year} National Champion</div><div class="big">${esc(p.champion)}</div><div class="small" style="opacity:.8">Runner-up: ${esc(p.runnerUp)}</div></div></div><div style="height:16px"></div>` : ''}
+    ${p.champion && !['overview', 'bracket'].includes(ui.postTab) ? `<div class="banner" style="background:linear-gradient(120deg, ${esc(teamInfo(p.champion).color)}, #15171c)">${wsLogo(s, { size: 104, year: true, on: 'sticker', label: false }) || '<span class="trophy">🏆</span>'}<div><div class="small" style="opacity:.8">${s.year} National Champion</div><div class="big">${esc(p.champion)}</div><div class="small" style="opacity:.8">Runner-up: ${esc(p.runnerUp)}</div></div></div><div style="height:16px"></div>` : ''}
     <div class="steps">${Object.entries(tabs).map(([k, l]) => `<a href="#/postseason" data-pt="${k}" class="${ui.postTab === k ? 'active' : ''}">${esc(l)}</a>`).join('')}</div>
     <div id="ps"></div>`;
   $$('[data-pt]').forEach(a => (a.onclick = e => { e.preventDefault(); ui.postTab = a.dataset.pt; renderPostseasonPage(); }));
@@ -960,7 +961,7 @@ function renderOverview(root) {
     const nat = shownSeed(s, c);
     const where = [v.stadium, v.city ? v.city.split(',')[0] : ''].filter(Boolean).join(', ');
     champ = `<div class="ps-champ" style="--cc:${esc(ti.color || '#0b0d10')}">
-      ${plateBadge({ head: 'Champions', mid: wsShort(s.settings.mcwsName), year: y, size: 96, title: `${y} ${s.settings.mcwsName} champions` })}
+      ${wsLogo(s, { size: 150, year: true, on: 'sticker' }) || plateBadge({ head: 'Champions', mid: wsShort(s.settings.mcwsName), year: y, size: 96, title: `${y} ${s.settings.mcwsName} champions` })}
       <div class="ps-champ-main"><div class="ps-kicker">${esc(s.settings.mcwsName)} champion${where ? ` · ${esc(where)}` : ''}</div>
         <h2><a href="${teamHref(c)}">${esc(c)}</a></h2>
         <div class="ps-champ-sub">${r.w}–${r.l}${nat ? ` · No. ${nat} national seed` : ''}${p.runnerUp ? ` · beat ${esc(p.runnerUp)} ${won}–${lost} in the finals` : ''}</div></div>
@@ -989,7 +990,7 @@ function renderOverview(root) {
   }).join('');
   const supTiles = (p.supers || []).map(ev => tile({ href: `#/postseason/${y}/supers/${ev.id}`, color: 'var(--board)', ink: '#ffffff', head: `<span>${esc(ev.name)}</span>`, team: ev.champion, body: 'In progress', sub: ev.seeds.map(esc).join(' vs ') })).join('');
   const wsEvs = p.mcwsBrackets || (p.mcws ? [p.mcws] : []);
-  const wsTiles = wsEvs.map(ev => tile({ href: `#/postseason/${y}/mcws`, color: 'var(--hi)', ink: 'var(--hi-ink)', head: `<span>${esc(wsShort(s.settings.mcwsName))}${ev.name ? ` · ${esc(ev.name)}` : ''}</span>`, team: ev.champion, body: 'In progress', sub: ev.seeds.map(esc).join(' · ') })).join('');
+  const wsTiles = wsEvs.map(ev => tile({ href: `#/postseason/${y}/mcws`, color: 'var(--hi)', ink: 'var(--hi-ink)', head: `${wsLogo(s, { size: 30, on: 'sticker', label: false })}<span>${esc(wsShort(s.settings.mcwsName))}${ev.name ? ` · ${esc(ev.name)}` : ''}</span>`, team: ev.champion, body: 'In progress', sub: ev.seeds.map(esc).join(' · ') })).join('');
 
   const sec = (title, note, tiles) => tiles ? `<div class="ps-sec"><h2>${title}</h2><span class="muted">${note}</span></div><div class="ps-tiles">${tiles}</div>` : '';
   root.innerHTML = `${track}${champ}${wsAwardsSection(s)}
@@ -1009,14 +1010,14 @@ function runMarks(s, ev, t) {
 }
 
 // The whole NCAA tournament on one page: regionals (and super regionals) on the
-// outside, the MCWS in the middle and the title series underneath. Each
+// outside, the MCSWS in the middle and the title series underneath. Each
 // winner's color runs along a line to its next stop. Click any of them and its
 // bracket opens in a pop-up.
 function renderBracket(root) {
   const s = S(), p = s.post || {}, cfg = ncaaConfig(s);
   if (!p.regionals) { root.innerHTML = `<div class="empty">The bracket fills in once the NCAA field is announced.</div>`; return; }
   const sd = t => shownSeed(s, t), supers = hasSupers(cfg), n = cfg.wsSize, short = esc(wsShort(s.settings.mcwsName));
-  // Slot k of the MCWS (path k) and the events that feed it.
+  // Slot k of the MCSWS (path k) and the events that feed it.
   const regAt = k => p.regionals.find(e => (e.path ?? p.regionals.indexOf(e)) === k);
   const supAt = k => (p.supers || []).find(e => (e.path ?? p.supers.indexOf(e)) === k);
   const feeders = k => supers ? [regAt(k), regAt(p.regionals.length - 1 - k)].filter(Boolean) : [regAt(k)].filter(Boolean);
@@ -1032,7 +1033,7 @@ function renderBracket(root) {
   const side = ks => ks.map(k => `<div class="nb-slot"><div class="nb-regs">${feeders(k).map(reg).join('')}</div>${supers ? sup(k) : ''}</div>`).join('');
   const ws = (ev, title, ks) => (ev ? pod({ ...ev, seeds: [...ev.seeds].sort((x, y) => ks.findIndex(k => slotTeam(k) === x) - ks.findIndex(k => slotTeam(k) === y)) }, title, '', 'nb-ws')
     : `<div class="nb-pod nb-ws"><span class="nb-ph"><b>${title}</b></span>${ks.map(k => (slotTeam(k) ? row(slotTeam(k)) : wait(slotName(k)))).join('')}</div>`);
-  const v = mcwsVenue(s), mid = n === 8 ? [0, 1].map(i => ws(p.mcwsBrackets?.[i], `${short} Bracket ${'AB'[i]}`, sides[i])).join('') : ws(p.mcws, short, [...sides[0], ...sides[1]]);
+  const v = mcwsVenue(s), mid = n === 8 ? [0, 1].map(i => ws(p.mcwsBrackets?.[i], `${hasWsLogo(s) ? '' : `${short} `}Bracket ${'AB'[i]}`, sides[i])).join('') : ws(p.mcws, short, [...sides[0], ...sides[1]]);
 
   // The title series as one big card.
   const fin = finalsEvent(s, cfg), games = finalsGames(s, cfg), champ = p.champion, open = finalsPair(s, cfg, fin);
@@ -1041,7 +1042,7 @@ function renderBracket(root) {
   const title = pair ? `<h2>Championship series</h2><div class="nb-title bx"><div class="gd-sides">${pair.map(tside).join('')}<div class="gd-dia"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="${esc(lead ? teamBg(lead) : '#586377')}" stroke-width="5" stroke-linejoin="round"/></svg><span><b>${champ ? 'Champs' : 'Finals'}</b><small>${champ ? `${short} ${s.year}` : 'Best of 3'}</small></span></div></div></div>
       ${games.length ? `<div class="bx-series nb-games">${games.map((g, i) => { const x = scoreLine(g); return `<button type="button" class="bx-sg" data-fin="${g.id}">${baseMark(teamBg(x.w))}Game ${i + 1}: ${esc(abbrOf(x.w))} ${x.wr}-${x.lr}</button>`; }).join('')}</div>` : ''}`
     : `<h2>Championship series</h2><div class="empty">The last two teams standing in the ${short} play a best-of-three series.</div>`;
-  root.innerHTML = `<div class="nb ${n === 8 ? 'nb-8' : 'nb-4'}${supers ? ' nb-with-sup' : ''}"><svg class="bk-lines nb-lines" aria-hidden="true"></svg><div class="nb-side">${side(sides[0])}</div><div class="nb-center">${mid}<p class="small muted">${esc([v.stadium, v.city].filter(Boolean).join(', '))}</p></div><div class="nb-side nb-right">${side(sides[1])}</div></div>${title}`;
+  root.innerHTML = `<div class="nb ${n === 8 ? 'nb-8' : 'nb-4'}${supers ? ' nb-with-sup' : ''}"><svg class="bk-lines nb-lines" aria-hidden="true"></svg><div class="nb-side">${side(sides[0])}</div><div class="nb-center">${wsLogo(s, { size: 132, year: true, cls: 'nb-logo' })}${mid}<p class="small muted">${esc([v.stadium, v.city].filter(Boolean).join(', '))}</p></div><div class="nb-side nb-right">${side(sides[1])}</div></div>${title}`;
 
   // Lines from each winner's row to his row in the next event.
   const board = $('.nb', root), next = {};
@@ -1071,14 +1072,14 @@ function renderBracket(root) {
 // The two finalists once they are known.
 const finalsPair = (s, cfg, ev) => { if (!ev) return null; if (cfg.wsSize === 8) return ev.seeds?.length === 2 ? ev.seeds : null; const f = ev.nodes.find(n => n.key === 'F1'), t = f && nodeTeams(ev, f); return t && t[0] && t[1] ? t : null; };
 
-// One regional, super regional or MCWS bracket in a pop-up.
+// One regional, super regional or MCSWS bracket in a pop-up.
 function podPopup(id) {
   const s = S(), p = s.post || {}, ev = [...(p.regionals || []), ...(p.supers || []), ...(p.mcwsBrackets || []), ...(p.mcws ? [p.mcws] : [])].find(e => e.id === id);
   if (!ev) { ui.pod = null; return; }
   const v = mcwsVenue(s), tab = id.startsWith('reg') ? 'regionals' : id.startsWith('sup') ? 'supers' : 'mcws', short = esc(wsShort(s.settings.mcwsName));
   ui.pod = id;
   modal.className = 'bk-modal';
-  modal.innerHTML = `<div class="bkm-head">${evHead({ title: tab === 'mcws' ? `${short}${ev.name ? ` ${esc(ev.name)}` : ''}` : esc(ev.name), champ: ev.champion, label: tab === 'mcws' ? (ev.id === 'mcws' ? 'Champion' : 'Bracket winner') : tab === 'supers' || !hasSupers(ncaaConfig(s)) ? `To the ${short}` : 'Advances', sub: ev.host ? hostLine(s, ev.host) : `<span class="ev-host">${esc([v.stadium, v.city].filter(Boolean).join(', '))}</span>` })}<button class="ga-x" data-x aria-label="Close">✕</button></div>
+  modal.innerHTML = `<div class="bkm-head">${evHead({ title: tab === 'mcws' ? `${short}${ev.name ? ` ${esc(ev.name)}` : ''}` : esc(ev.name), champ: ev.champion, label: tab === 'mcws' ? (ev.id === 'mcws' ? 'Champion' : 'Bracket winner') : tab === 'supers' || !hasSupers(ncaaConfig(s)) ? `To the ${short}` : 'Advances', logo: tab === 'mcws' ? wsLogo(s, { size: 64, label: false }) : '', sub: ev.host ? hostLine(s, ev.host) : `<span class="ev-host">${esc([v.stadium, v.city].filter(Boolean).join(', '))}</span>` })}<button class="ga-x" data-x aria-label="Close">✕</button></div>
     <div class="bkm-body">${eventBracket(ev, t => shownSeed(s, t))}</div>
     <div class="modal-foot"><a class="btn" href="#/postseason/${s.year}/${tab}/${esc(id)}">Full page</a><span class="spacer"></span><button class="btn primary" data-x>Close</button></div>`;
   modal.onclose = () => { if (modal.open) return; modal.className = ''; ui.pod = null; };
@@ -1389,9 +1390,9 @@ function renderSupers(root) {
   if ($('#sr-sim', root)) $('#sr-sim', root).onclick = () => simAndReport(g => g.type === 'super', 'in the super regionals');
 }
 
-// The MCWS field, like the "Participants" table on a tournament's encyclopedia
-// page: each qualifier's record entering the MCWS, coach, the regional (or
-// super regional) it won, and its MCWS history in this dynasty before this season.
+// The MCSWS field, like the "Participants" table on a tournament's encyclopedia
+// page: each qualifier's record entering the MCSWS, coach, the regional (or
+// super regional) it won, and its MCSWS history in this dynasty before this season.
 const ordinal = n => `${n}${(n % 100 >= 11 && n % 100 <= 13) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 function renderParticipants(root) {
   const s = S(), p = s.post || {}, cfg = ncaaConfig(s);
@@ -1425,16 +1426,16 @@ function renderParticipants(root) {
   }).join('');
   const done = order.filter(ev => ev.champion).length;
   root.innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">${esc(s.settings.mcwsName)} participants</h2><span class="spacer"></span><span class="muted small">${done} of ${order.length} spots filled</span></div>
-    <div class="table-wrap"><table class="participants"><thead><tr><th>School</th><th>Conference</th><th class="c">Record<div class="small">(Conf)</div></th><th>Head coach</th><th>${stageName}</th><th class="c">Previous MCWS<div class="small">appearances</div></th><th class="c">MCWS best<div class="small">finish</div></th><th class="c">MCWS W–L<div class="small">record</div></th></tr></thead>
+    <div class="table-wrap"><table class="participants"><thead><tr><th>School</th><th>Conference</th><th class="c">Record<div class="small">(Conf)</div></th><th>Head coach</th><th>${stageName}</th><th class="c">Previous MCSWS<div class="small">appearances</div></th><th class="c">MCSWS best<div class="small">finish</div></th><th class="c">MCSWS W–L<div class="small">record</div></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="small muted" style="margin-top:10px">Records are before the ${esc(s.settings.mcwsName)}, with the conference record in parentheses. MCWS history counts seasons in this dynasty before ${s.year}.</p></div>`;
+    <p class="small muted" style="margin-top:10px">Records are before the ${esc(s.settings.mcwsName)}, with the conference record in parentheses. MCSWS history counts seasons in this dynasty before ${s.year}.</p></div>`;
 }
 
 function renderMcws(root) {
   const s = S(), p = s.post || {}, cfg = ncaaConfig(s);
   const name = esc(s.settings.mcwsName);
   const v = mcwsVenue(s);
-  const venueBar = `<div class="venue-bar"><span class="venue-kicker">Home of the ${name}</span><span class="venue-name">${esc(v.stadium)}</span>${v.city ? `<span class="venue-city">${esc(v.city)}</span>` : ''}</div>`;
+  const venueBar = `<div class="venue-bar">${wsLogo(s, { size: 116, year: true, on: 'dark' })}<div class="venue-t"><span class="venue-kicker">Home of the ${name}</span><span class="venue-name">${esc(v.stadium)}</span>${v.city ? `<span class="venue-city">${esc(v.city)}</span>` : ''}</div></div>`;
   if (!p.mcws && !p.mcwsBrackets) {
     root.innerHTML = `${venueBar}<div class="empty">${cfg.wsSize === 8
       ? `Eight teams reach the ${name}. They split into Bracket A and Bracket B, each a four-team double elimination with an "if necessary" bracket final. The two bracket winners play a best-of-three Championship Series.`
@@ -1451,9 +1452,9 @@ function renderMcws(root) {
   const finals = p.mcwsFinals
     ? card(p.mcwsFinals, 'Championship Series', `${list(p.mcwsFinals)} · best of three`, { stack: true })
     : '<div class="card"><h2>Championship Series</h2><p class="muted">The Bracket A and Bracket B winners meet in a best-of-three series.</p></div>';
-  root.innerHTML = `<div class="row venue-row">${venueBar}<span class="spacer"></span>${open ? '<button class="btn primary" id="mc-sim">🎲 Sim the MCWS</button>' : ''}</div>
+  root.innerHTML = `<div class="row venue-row">${venueBar}<span class="spacer"></span>${open ? '<button class="btn primary" id="mc-sim">🎲 Sim the MCSWS</button>' : ''}</div>
     ${wsAwardsSection(s)}${p.mcws ? card(p.mcws, name, list(p.mcws)) : ''}
     ${p.mcwsBrackets ? `<div class="ws-layout"><div class="ws-brackets">${p.mcwsBrackets.map(ev => card(ev, `${name} · ${esc(ev.name)}`, `${list(ev)} · double elimination`)).join('')}</div>
       <div class="ws-finals">${finals}</div></div>` : ''}`;
-  if ($('#mc-sim', root)) $('#mc-sim', root).onclick = () => simAndReport(g => g.type === 'mcws', 'in the MCWS');
+  if ($('#mc-sim', root)) $('#mc-sim', root).onclick = () => simAndReport(g => g.type === 'mcws', 'in the MCSWS');
 }

@@ -242,15 +242,16 @@ try:
         pg.click("#ps-all"); pg.wait_for_timeout(1500)
         pg.goto(url + "#/postseason"); pg.click("[data-pt=mcws]"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/10-mcws.png", full_page=True)
-        assert "Firestone Stadium" in pg.content() and "Akron, Ohio" in pg.content(), "MCWS venue"
+        assert "Firestone Stadium" in pg.content() and "Akron, Ohio" in pg.content(), "MCSWS venue"
+        assert pg.locator(".venue-bar .ws-logo").count() == 1, "the World Series logo"
         champ = pg.locator(".banner .big").first.text_content()
         print("champion:", champ)
         pg.click("[data-pt=overview]"); pg.wait_for_timeout(300)
         assert pg.locator(".banner").count() == 0 and champ in pg.locator(".ps-champ h2").inner_text(), "overview champion banner"
-        assert pg.locator(".ps-tile").count() >= 4 + 1, "overview tiles for regionals and the MCWS"
+        assert pg.locator(".ps-tile").count() >= 4 + 1, "overview tiles for regionals and the MCSWS"
         pg.screenshot(path=f"{OUT}/10b-overview.png", full_page=True)
         pg.click("[data-pt=bracket]"); pg.wait_for_timeout(300)
-        assert pg.locator(".nb.nb-4").count() == 1 and pg.locator(".nb-pod").count() == 5, "4-team bracket: four regionals and the MCWS"
+        assert pg.locator(".nb.nb-4").count() == 1 and pg.locator(".nb-pod").count() == 5, "4-team bracket: four regionals and the MCSWS"
         seeds = pg.evaluate("[...document.querySelectorAll('.nb-seed')].map(e => e.textContent.trim()).filter(Boolean).map(Number)")
         assert set(seeds) == {1, 2, 3, 4}, f"only the four hosts show a seed {seeds}"
         pg.locator("[data-pod]").first.click(); pg.wait_for_timeout(200)
@@ -260,7 +261,7 @@ try:
         # A game opened from the pop-up comes back to it when it closes.
         pg.locator("dialog.bk-modal .bgame.final").first.click(); pg.wait_for_selector("dialog.bx-modal"); pg.click("dialog [data-x]"); pg.wait_for_selector("dialog.bk-modal[open]")
         pg.locator("dialog [data-x]").first.click(); pg.wait_for_timeout(200); assert not pg.locator("dialog[open]").count(), "the pop-up closes"
-        assert pg.locator(".nb-run").count() >= 16 and pg.locator(".nb-r.win").count() == 5 and pg.locator(".nb-lines .lit").count() == 4, "winners in color, with a line to the MCWS"
+        assert pg.locator(".nb-run").count() >= 16 and pg.locator(".nb-r.win").count() == 5 and pg.locator(".nb-lines .lit").count() == 4, "winners in color, with a line to the MCSWS"
         pg.screenshot(path=f"{OUT}/10c-bracket.png", full_page=True)
         # The commissioner gives Player of the Year to someone else, and it survives a reload.
         pg.goto(url + "#/awards"); pg.wait_for_selector("[data-awc]"); assert pg.locator("[data-awc]").count() == 5
@@ -332,7 +333,7 @@ try:
         pg.screenshot(path=f"{OUT}/13-conferences.png")
         pg.goto(url + "#/conference/Horizon"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/14-conference.png", full_page=True)
-        # NCAA tournament editor: 16 two-team regionals, super regionals, 8-team MCWS for next season
+        # NCAA tournament editor: 16 two-team regionals, super regionals, 8-team MCSWS for next season
         pg.goto(url + "#/settings"); pg.wait_for_selector("#n-ws")
         # Neutral-site tournaments can be changed, added and removed.
         assert pg.locator("[data-mid]:checked").count() == 5; pg.uncheck("[data-mid=split]"); pg.wait_for_timeout(150); pg.uncheck("[data-mid=dh-tue]"); pg.wait_for_timeout(500); pg.locator(".mid-kinds").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/18-midweek.png")
@@ -531,7 +532,7 @@ try:
         ov = pg.url; pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(200); assert pg.evaluate("document.documentElement.scrollWidth") <= 390; pg.locator(".ws-aw").screenshot(path=f"{OUT}/16l-ws-phone.png"); pg.set_viewport_size({"width": 1400, "height": 900})
         pg.locator(".ws-aw .aw-card").click(); pg.wait_for_selector(".trophies"); assert pg.locator(".trophies .plate").count() >= 2; pg.screenshot(path=f"{OUT}/16m-mop.png"); pg.goto(ov); pg.wait_for_selector("[data-pt]"); pg.click("[data-pt=overview]"); pg.wait_for_timeout(200)
         pg.click("[data-pt=participants]"); pg.wait_for_timeout(300)
-        assert pg.locator("table.participants tbody tr").count() == 8, "eight MCWS participants"
+        assert pg.locator("table.participants tbody tr").count() == 8, "eight MCSWS participants"
         assert "8 of 8 spots filled" in pg.content()
         pg.screenshot(path=f"{OUT}/16i-participants.png", full_page=True)
         pg.goto(url + "#/history"); pg.wait_for_timeout(300)

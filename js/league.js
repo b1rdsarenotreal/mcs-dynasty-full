@@ -1,27 +1,27 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261226011510';
-import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261226011510';
-import { simulate, simulateLine } from './lineups.js?v=20261226011510';
-import { ensureRosters, usedNames } from './roster.js?v=20261226011510';
-import { estimateHitsErrors } from './sim.js?v=20261226011510';
-import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261226011510';
-import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261226011510';
-import { guestClass, readGuests, isGuest } from './guests.js?v=20261226011510';
-import { awardsOf, settleAwards } from './awards.js?v=20261226011510';
-import { seasonStats } from './stats.js?v=20261226011510';
-import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261226011510';
-import { replayRatings, ensureBase } from './ratings.js?v=20261226011510';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261226011510';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261226011510';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261226011510';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261227151045';
+import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261227151045';
+import { simulate, simulateLine } from './lineups.js?v=20261227151045';
+import { ensureRosters, usedNames } from './roster.js?v=20261227151045';
+import { estimateHitsErrors } from './sim.js?v=20261227151045';
+import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261227151045';
+import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261227151045';
+import { guestClass, readGuests, isGuest } from './guests.js?v=20261227151045';
+import { awardsOf, settleAwards } from './awards.js?v=20261227151045';
+import { seasonStats } from './stats.js?v=20261227151045';
+import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261227151045';
+import { replayRatings, ensureBase } from './ratings.js?v=20261227151045';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261227151045';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261227151045';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261227151045';
 
 export const SCHEMA_VERSION = 4;
 
 export function defaultSettings() {
   return {
-    volatility: 1, runRule: true, tiebreaker: true, confTourney: {}, confFormat: {}, index: 'npi', committee: 'tiers', npi: { ...NPI_DIALS }, mcwsName: "Men's College World Series", mcwsVenue: 'Firestone Stadium', mcwsCity: 'Akron, Ohio', development: 'normal', form: 'normal',
+    volatility: 1, runRule: true, tiebreaker: true, confTourney: {}, confFormat: {}, index: 'npi', committee: 'tiers', npi: { ...NPI_DIALS }, mcwsName: "Men's College Softball World Series", mcwsVenue: 'Firestone Stadium', mcwsCity: 'Akron, Ohio', development: 'normal', form: 'normal',
     regWeeks: DEFAULT_REG_WEEKS, midweek: 'mixed', midweekFreq: 'half', tourneyWeeks: 3, midweekStart: 4, midweekSkipLast: true, ncaa: { ...DEFAULT_NCAA },
   };
 }
@@ -296,7 +296,7 @@ export function rebuildSchedule(season, prev = null) {
 // js/offseason.js; this part keeps the draft and the coaches.
 export { RATING_KEYS };
 // ---------- coaches and development ----------
-// Every coach's career in the dynasty: record, seasons, NCAA and MCWS trips, titles.
+// Every coach's career in the dynasty: record, seasons, NCAA and MCSWS trips, titles.
 export function coachResumes(league) {
   const out = {};
   for (const y of Object.keys(league.seasons).map(Number).sort((a, b) => a - b)) {
@@ -313,7 +313,7 @@ export function coachResumes(league) {
   return out;
 }
 // Prestige, 0-100 (50 = an average head coach): winning percentage, how often
-// his teams make the NCAA tournament, MCWS trips and national titles. A short
+// his teams make the NCAA tournament, MCSWS trips and national titles. A short
 // career counts for less, so a coach with one great season isn't an "Elite"
 // name yet. A coach with no seasons in the dynasty is a little below average.
 // A coach hired from the shortlist starts from his pedigree (`seed`, e.g. 58
@@ -331,7 +331,7 @@ export const prestigeOf = (league, resumes, id) => coachPrestige(resumes[id], le
 export const prestigeLabel = p => (p >= 80 ? 'Elite' : p >= 66 ? 'Proven' : p >= 54 ? 'Solid' : p >= 44 ? 'Average' : 'Struggling');
 // Program prestige, 0-100 (50 = an average program): how good a school has
 // been lately. Each past season counts its winning percentage, NCAA bid,
-// MCWS trip, national title and final poll rank, and older seasons fade
+// MCSWS trip, national title and final poll rank, and older seasons fade
 // (each year back counts 75% as much). A school with little history leans
 // on its current talent, so a powerhouse starts out looking like one.
 export const PRESTIGE_FADE = 0.75;
@@ -690,9 +690,9 @@ export function seasonWeeks(season) {
 export function weekName(w, season) {
   if (season) {
     const W = postWeeks(season);
-    const names = { [W.conf]: 'Conf. Tournaments', [W.regional]: 'Regionals', [W.mcws]: 'MCWS' };
+    const names = { [W.conf]: 'Conf. Tournaments', [W.regional]: 'Regionals', [W.mcws]: 'MCSWS' };
     if (W.super) names[W.super] = 'Super Regionals';
-    if (W.finals) names[W.finals] = 'MCWS Finals';
+    if (W.finals) names[W.finals] = 'MCSWS Finals';
     if (names[w]) return names[w];
   }
   return `Week ${w}`;
@@ -709,6 +709,16 @@ export function ensureIndependent(league) {
   delete league.conferences[INDEPENDENT].retired;
 }
 
+// Baseball already has the MCWS, so the owner renamed the championship. Seasons
+// saved under the old name take the new one; a name typed in Settings stays.
+const OLD_SERIES = "Men's College World Series", SERIES = "Men's College Softball World Series";
+function renameSeries(league) {
+  for (const se of Object.values(league.seasons || {})) {
+    if (se.settings?.mcwsName !== OLD_SERIES) continue;
+    se.settings.mcwsName = SERIES;
+    for (const g of se.games) if (g.type === 'mcws' && g.label) g.label = g.label.replace(OLD_SERIES, SERIES);
+  }
+}
 export function migrateLeague(league) {
   ensureIndependent(league);
   sortConferences(league);
@@ -717,6 +727,7 @@ export function migrateLeague(league) {
   // Regionals and super regionals are named after the host's city.
   for (const se of Object.values(league.seasons || {})) citySiteNames(se);
   if (league.seasons?.[league.currentYear]) { applyEarlyDh(league.seasons[league.currentYear]); refreshPolls(league.seasons[league.currentYear]); }
+  renameSeries(league);
   const v = league.schema || 1;
   if (v >= SCHEMA_VERSION) return league;
   if (v < 4) {
