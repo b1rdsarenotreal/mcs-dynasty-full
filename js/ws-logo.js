@@ -4,7 +4,7 @@
 // Under 72 pixels it's a simpler drawing with five arches. `year` takes the
 // place of "Akron, Ohio". `on`: 'panel' (the page), 'dark' (black panels) or
 // 'sticker' (a white edge all the way round, for any other background).
-import { esc, wsShort } from './util.js?v=20261227151045';
+import { esc, wsShort } from './util.js?v=20261227152244';
 
 const NAVY = '#10233f', BRICK = { brick: '#c9683f', pier: '#b1532e', dome: '#8f2f22', line: '#f0b18c', word: '#ffffff' };
 const LOOK = {
@@ -24,9 +24,9 @@ function yearMark(y, c) {
 // The logo carries the short name MCSWS, so it's only shown while the
 // championship has that name (it can be changed in Settings).
 export const hasWsLogo = season => wsShort(season.settings?.mcwsName) === 'MCSWS';
-export function wsLogo(season, { size = 120, year = false, on = 'panel', cls = '', label = true } = {}) {
+export function wsLogo(season, { size = 120, year = false, on = 'panel', cls = '', label = true, title = '' } = {}) {
   if (!hasWsLogo(season)) return '';
   const c = LOOK[on], tiny = size < 72, name = `${year ? `${season.year} ` : ''}${season.settings.mcwsName}`;
   const edge = on === 'sticker' ? `<path d="${EDGE[tiny ? 1 : 0]}" fill="#ffffff" stroke="#ffffff" stroke-width="30" stroke-linejoin="round"></path>` : '';
-  return `<svg class="ws-logo ${cls}" width="${size}" height="${size}" viewBox="${on === 'sticker' ? '0 -20 640 640' : '20 0 600 600'}" ${label ? `role="img" aria-label="${esc(name)} logo"` : 'aria-hidden="true"'}>${edge}${tiny ? small(c) : full(c) + (year ? yearMark(season.year, c) : place(c))}</svg>`;
+  return `<svg class="ws-logo ${cls}" width="${size}" height="${size}" viewBox="${on === 'sticker' ? '0 -20 640 640' : '20 0 600 600'}" ${label ? `role="img" aria-label="${esc(title || `${name} logo`)}"` : 'aria-hidden="true"'}>${title ? `<title>${esc(title)}</title>` : ''}${edge}${tiny ? small(c) : full(c) + (year ? yearMark(season.year, c) : place(c))}</svg>`;
 }

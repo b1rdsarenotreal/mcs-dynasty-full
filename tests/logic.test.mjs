@@ -945,4 +945,4 @@ console.log(`ok in ${Date.now() - t0} ms`);
   const now = JSON.stringify(N), old = JSON.parse(now.replaceAll('College Softball World Series', 'College World Series')); assert.ok(!JSON.stringify(old).includes('Softball World'));
   load(old); assert.ok(!JSON.stringify(old).includes('College World Series') && cur(old).post.champion === q.post.champion && cur(old).games.some(g => /^Men's College Softball World Series/.test(g.label || '')));
   assert.ok(/MCSWS|Softball/.test(wsLogo(q, { year: true })) && wsLogo(q, { size: 30 }).length < wsLogo(q).length);
-  cur(old).settings.mcwsName = 'The Finals'; load(old); assert.ok(cur(old).settings.mcwsName === 'The Finals' && wsLogo(cur(old)) === ''); console.log('series name and logo ok'); }
+  cur(old).settings.mcwsName = 'The Finals'; load(old); assert.ok(wsLogo(q, { title: 'Champs' }).includes('<title>Champs</title>')); assert.ok(cur(old).settings.mcwsName === 'The Finals' && wsLogo(cur(old)) === ''); console.log('series name and logo ok'); }

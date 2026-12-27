@@ -461,12 +461,12 @@ try:
         # Trophy case: the 2016 champion has a national-title badge in its header and on Program history
         champ = pg.evaluate("(async () => { const m = await import('./js/store.js'); const L = await m.loadLeague(); return L.seasons[2016].post.champion; })()")
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
-        assert pg.locator(".team-hero .hero-trophies .plate").count() >= 1, "national-title badge in the team header"
+        assert pg.locator(".team-hero .hero-trophies .ws-logo").count() >= 1, "national-title badge in the team header"
         pg.click("[data-ttab='history']"); pg.wait_for_selector(".trophy-case")
         pg.click("[data-ttab='book']"); pg.wait_for_selector(".rec-grid"); pg.screenshot(path=f"{OUT}/18-book.png", full_page=True); assert pg.locator("h2", has_text="Award winners").count() == 1 and pg.locator(".aw-year").count() >= 1, "award winners in the record book"
         pg.click("[data-ttab='history']"); pg.wait_for_selector(".trophy-case")
-        assert "2016" in pg.locator(".trophy-case .trophy-row").first.inner_text() or pg.locator(".trophy-case .trophy-row").first.locator(".plate title", has_text="2016").count() == 1, "2016 national title in the trophy case"
-        assert pg.locator(".trophy-case .trophy-row").first.locator(".plate").count() >= 1
+        assert "2016" in pg.locator(".trophy-case .trophy-row").first.inner_text() or pg.locator(".trophy-case .trophy-row").first.locator(".ws-logo title", has_text="2016").count() == 1, "2016 national title in the trophy case"
+        assert pg.locator(".trophy-case .trophy-row").first.locator(".ws-logo").count() >= 1
         pg.screenshot(path=f"{OUT}/16d-trophy-case.png", full_page=True)
         pg.goto(url + "#/awards"); pg.wait_for_selector("#aw-scope"); assert "National winners" in pg.content(); pg.select_option("#aw-scope", "Big Ten"); pg.wait_for_timeout(200); assert "Big Ten winners" in pg.content(); pg.goto(url + "#/awards")
         pg.select_option("#season-picker select", "2016"); pg.wait_for_selector(".aw-card"); assert pg.locator(".ws-aw .aw-team li").count() == 12 and "Most Outstanding Player" in pg.inner_text(".ws-aw") and "frontrunner" not in pg.content() and "Final" in pg.inner_text(".section-head"); pg.screenshot(path=f"{OUT}/17-awards.png", full_page=True)

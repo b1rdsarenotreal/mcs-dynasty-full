@@ -303,7 +303,7 @@ list, where seeds are set, and conference tournaments still show every seed.
 It's the **Men's College Softball World Series, MCSWS** (the owner: baseball already has the MCWS). Internal keys keep the old letters
 (`mcws`, `mcwsName`). `renameSeries` in `js/league.js` converts saved seasons; a name typed in Settings stays. `js/ws-logo.js` is his pick (16A on the
 design canvas): the front of Firestone Stadium, from his photos, across a diamond. Outlines only, no company or NCAA marks. It says MCSWS, so `wsLogo` returns ''
-if the name is changed. It replaces the conference tab on World Series game cards and mustn't cover the diamond.
+if the name is changed. National titles on team pages use it too (`natBadge`), with the year. It replaces the conference tab on World Series game cards and mustn't cover the diamond.
 
 ## Play-in games (December 2026)
 
