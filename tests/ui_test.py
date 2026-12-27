@@ -462,6 +462,11 @@ try:
         champ = pg.evaluate("(async () => { const m = await import('./js/store.js'); const L = await m.loadLeague(); return L.seasons[2016].post.champion; })()")
         pg.goto(url + "#/team/" + champ); pg.wait_for_selector(".team-hero")
         assert pg.locator(".team-hero .hero-trophies .ws-logo").count() >= 1, "national-title badge in the team header"
+        # Bars in a team's schedule: the conference's color and logo, the World Series logo, and the NCAA logo once one is loaded.
+        pg.select_option("#season-picker select", "2016"); pg.locator("[data-ttab]").first.click(); pg.wait_for_selector(".ts-head .ws-logo"); bars = lambda: pg.evaluate("[...document.querySelectorAll('.ts-head')].filter(b => b.style.background).map(b => [b.innerText, !!b.querySelector('.conf-logo, .conf-badge')])")
+        assert len(bars()) == 1 and "TOURNAMENT" in bars()[0][0].upper() and bars()[0][1], bars()
+        assert pg.locator(".ts-head .wide").count() == 0; here = pg.url; pic = f"{OUT}/test-logo.svg"; open(pic, "w").write('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80"><rect width="300" height="80" fill="#456"/></svg>')
+        pg.goto(url + "#/settings"); pg.set_input_files("#s-ncaa", pic); pg.wait_for_selector("#s-ncaa-out"); pg.goto(here); pg.wait_for_selector(".ts-head .wide img"); pg.goto(url + "#/settings"); pg.click("#s-ncaa-out"); pg.wait_for_selector("#s-ncaa-out", state="detached"); pg.goto(here); pg.wait_for_selector(".team-hero"); pg.select_option("#season-picker select", "2017"); pg.wait_for_selector(".team-hero")
         pg.click("[data-ttab='history']"); pg.wait_for_selector(".trophy-case")
         pg.click("[data-ttab='book']"); pg.wait_for_selector(".rec-grid"); pg.screenshot(path=f"{OUT}/18-book.png", full_page=True); assert pg.locator("h2", has_text="Award winners").count() == 1 and pg.locator(".aw-year").count() >= 1, "award winners in the record book"
         pg.click("[data-ttab='history']"); pg.wait_for_selector(".trophy-case")

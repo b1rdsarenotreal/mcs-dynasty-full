@@ -305,6 +305,11 @@ It's the **Men's College Softball World Series, MCSWS** (the owner: baseball alr
 design canvas): the front of Firestone Stadium, from his photos, across a diamond. Outlines only, no company or NCAA marks. It says MCSWS, so `wsLogo` returns ''
 if the name is changed. National titles on team pages use it too (`natBadge`), with the year. It replaces the conference tab on World Series game cards and mustn't cover the diamond.
 
+## Bars in team schedules
+
+The owner's idea: a conference tournament's bar (`bar` in `teamScheduleRows`) has the conference's color and logo; the World Series has its logo; regionals and
+super regionals have the NCAA logo he loads in Settings (`league.ncaaLogo`, in his browser only). **Never commit the NCAA's logo or draw it:** the site is public.
+
 ## Play-in games (December 2026)
 
 The owner found 16 teams too few and 24 too many. `ncaa.playIns` (0 to one per regional) adds that many teams. The game

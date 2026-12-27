@@ -1,25 +1,25 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261227152244';
-import { wsLogo } from './ws-logo.js?v=20261227152244';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261227152244';
-import { ovr } from './sim.js?v=20261227152244';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261227152244';
-import { importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261227152244';
-import { coachDevelopment } from './offseason.js?v=20261227152244';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261227152244';
-import { hotSeat, HEAT } from './hotseat.js?v=20261227152244';
-import { setRating } from './ratings.js?v=20261227152244';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261227152244';
-import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261227152244';
-import { coachStyle } from './game.js?v=20261227152244';
-import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261227152244';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261227152244';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261227152244';
-import { libraryTeams, readLibrary } from './library.js?v=20261227152244';
-import { exportLeague, clearLeague } from './store.js?v=20261227152244';
-import { clamp, fmtPct } from './util.js?v=20261227152244';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261227152244';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261227154008';
+import { wsLogo } from './ws-logo.js?v=20261227154008';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261227154008';
+import { ovr } from './sim.js?v=20261227154008';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261227154008';
+import { importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261227154008';
+import { coachDevelopment } from './offseason.js?v=20261227154008';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261227154008';
+import { hotSeat, HEAT } from './hotseat.js?v=20261227154008';
+import { setRating } from './ratings.js?v=20261227154008';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261227154008';
+import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261227154008';
+import { coachStyle } from './game.js?v=20261227154008';
+import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261227154008';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261227154008';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261227154008';
+import { libraryTeams, readLibrary } from './library.js?v=20261227154008';
+import { exportLeague, clearLeague } from './store.js?v=20261227154008';
+import { clamp, fmtPct } from './util.js?v=20261227154008';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261227154008';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -594,10 +594,15 @@ function teamScheduleRows(s, name, t, games) {
   // regionals, super regionals and the MCSWS.
   const group = g => {
     if (g.tourney) return { key: g.tourney, title: g.label };
-    if (g.type === 'conf') { const ev = evName[g.event]; return { key: g.event, title: `${ev?.conf || ''} Tournament` }; }
-    if (g.type === 'regional' || g.type === 'super') { const ev = evName[g.event]; return { key: g.event, title: ev?.name || 'NCAA Tournament' }; }
-    if (g.type === 'mcws') return { key: 'mcws', title: s.settings.mcwsName || "Men's College Softball World Series" };
+    if (g.type === 'conf') { const ev = evName[g.event]; return { key: g.event, title: `${ev?.conf || ''} Tournament`, conf: ev?.conf }; }
+    if (g.type === 'regional' || g.type === 'super') { const ev = evName[g.event]; return { key: g.event, title: ev?.name || 'NCAA Tournament', logo: ctx.league.ncaaLogo ? `<span class="ts-hl wide"><img src="${esc(ctx.league.ncaaLogo)}" alt="NCAA"></span>` : '' }; }
+    if (g.type === 'mcws') return { key: 'mcws', title: s.settings.mcwsName || "Men's College Softball World Series", logo: wsLogo(s, { size: 40, on: 'sticker', label: false }) };
     return null;
+  };
+  // A conference tournament's bar is the conference's color, with its logo.
+  const bar = x => {
+    const c = x.conf && confColor(x.conf);
+    return `<div class="ts-head"${c ? ` style="background:${esc(c)};color:${esc(readableOn(c))}"` : ''}>${x.conf ? `<span class="ts-hl">${confLogo(x.conf, 28)}</span>` : x.logo || ''}<span>${esc(x.title)}</span></div>`;
   };
   const dateBg = /^#[0-9a-f]{6}$/i.test(t.color || '') && t.color.toLowerCase() !== '#ffffff' ? t.color : (t.altColor || '#2c3e50');
   const dateFg = readableOn(dateBg);
@@ -605,7 +610,7 @@ function teamScheduleRows(s, name, t, games) {
   const out = [];
   for (const g of games) {
     const grp = group(g);
-    if (grp && grp.key !== last) out.push(`<div class="ts-head">${g.type === 'mcws' ? wsLogo(s, { size: 40, on: 'sticker', label: false }) : ''}${esc(grp.title)}</div>`);
+    if (grp && grp.key !== last) out.push(bar(grp));
     last = grp ? grp.key : null;
     const home = g.home === name, opp = home ? g.away : g.home;
     const fin = isFinal(g), won = fin && winnerOf(g) === name;
@@ -1043,6 +1048,7 @@ export function renderSettings() {
         <label class="field">${s.year} championship name <input type="text" id="s-mcws" value="${esc(st.mcwsName)}"></label>
         <div class="row"><label class="field" style="flex:1;min-width:160px">MCSWS stadium <input type="text" id="s-venue" value="${esc(st.mcwsVenue || 'Firestone Stadium')}"></label>
           <label class="field" style="flex:1;min-width:140px">City <input type="text" id="s-city" value="${esc(st.mcwsCity ?? 'Akron, Ohio')}"></label></div>
+        <div class="field">NCAA tournament logo <div class="row">${L.ncaaLogo ? `<span class="ts-hl wide"><img src="${esc(L.ncaaLogo)}" alt="Your NCAA tournament logo"></span>` : ''}<label class="btn">${L.ncaaLogo ? 'Change logo' : 'Load logo'} <input type="file" id="s-ncaa" accept="image/*" hidden></label>${L.ncaaLogo ? '<button class="btn" id="s-ncaa-out">Remove</button>' : ''}</div><span class="small muted">Shows on the regional and super regional bars in team schedules. It stays in this browser and in your backups.</span></div>
         <label class="field">Poll size <select id="s-poll">${POLL_SIZES.map(n => `<option value="${n}" ${pollSizeOf(cur) === n ? 'selected' : ''}>Top ${n}</option>`).join('')}</select></label>
         <p class="small muted" style="margin-top:-6px">Polls released from now on rank this many teams. Polls already out keep their size; regenerate one on the Rankings page to resize it.</p>
         <label class="field">Ratings between seasons <select id="s-dev">${Object.entries({ none: 'Team ratings stay the same', small: 'Players change a little', normal: 'Normal player development', big: 'Big swings' }).map(([k, l]) => `<option value="${k}" ${st.development === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -1138,6 +1144,8 @@ export function renderSettings() {
   const reindex = () => { if (s.phase === 'selection' && !s.post?.fieldConfirmed) proposeField(s); changed(); toast(`${s.year} now uses the ${indexName(s)}${st.committee === 'index' ? ', straight down the index' : ' with the committee tiers'}.`); };
   $('#s-index').onchange = e => { st.index = e.target.value; if (st.index === 'npi' && !st.npi) st.npi = { ...NPI_DIALS }; reindex(); };
   $('#s-committee').onchange = e => { st.committee = e.target.value; reindex(); };
+  $('#s-ncaa').onchange = async e => { try { L.ncaaLogo = await imageFileToDataUrl(e.target.files[0], 480); changed({ progress: false }); ctx.render(); toast('Logo loaded.'); } catch (err) { toast(err.message, true); } };
+  if ($('#s-ncaa-out')) $('#s-ncaa-out').onclick = () => { delete L.ncaaLogo; changed({ progress: false }); ctx.render(); };
   $('#s-venue').onchange = e => { st.mcwsVenue = e.target.value.trim() || 'Firestone Stadium'; changed({ progress: false }); };
   $('#s-city').onchange = e => { st.mcwsCity = e.target.value.trim(); changed({ progress: false }); };
   $('#s-mcws').onchange = e => { st.mcwsName = e.target.value.trim() || "Men's College Softball World Series"; changed({ progress: false }); };
@@ -1180,7 +1188,7 @@ export function renderSettings() {
   $('#s-reset').onclick = async () => {
     if (!confirm('Delete this dynasty and start over from 2016? Download a backup first if you want to keep it.')) return;
     await clearLeague();
-    const lib = L.library; ctx.league = newLeague(); if (lib) ctx.league.library = lib; if (L.guests) ctx.league.guests = L.guests; if (L.brackets) ctx.league.brackets = L.brackets; ctx.league.viewYear = ctx.league.currentYear;
+    const lib = L.library; ctx.league = newLeague(); if (lib) ctx.league.library = lib; if (L.guests) ctx.league.guests = L.guests; if (L.ncaaLogo) ctx.league.ncaaLogo = L.ncaaLogo; if (L.brackets) ctx.league.brackets = L.brackets; ctx.league.viewYear = ctx.league.currentYear;
     await flushSave(); location.hash = '#/home'; ctx.render(); toast('New league created.');
   };
 }

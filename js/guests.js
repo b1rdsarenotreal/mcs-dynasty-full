@@ -9,11 +9,11 @@
 // talent has moved. `shape` is points added to single ratings; `hit` is a
 // two-way pitcher's grade as a hitter.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261227152244';
-import { makePlayer, overall } from './roster.js?v=20261227152244';
-import { usHome } from './hotbeds.js?v=20261227152244';
-import { worldHome } from './names-world.js?v=20261227152244';
-import { classLean, CLASS_SD, FRESHMAN_GAP } from './offseason.js?v=20261227152244';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261227154008';
+import { makePlayer, overall } from './roster.js?v=20261227154008';
+import { usHome } from './hotbeds.js?v=20261227154008';
+import { worldHome } from './names-world.js?v=20261227154008';
+import { classLean, CLASS_SD, FRESHMAN_GAP } from './offseason.js?v=20261227154008';
 
 const POS = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'], BAT = ['con', 'pow', 'eye', 'spd'], ARM = ['stf', 'ctl', 'mov', 'sta'];
 const cl = x => clamp(Math.round(x), 30, 99), text = (v, n) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, n);
