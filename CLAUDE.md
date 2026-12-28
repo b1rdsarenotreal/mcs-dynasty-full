@@ -229,7 +229,7 @@ the Rankings page is the same diamonds (`.wks-poll`).
 
 **Cards or list** (his pick, 17C on the design canvas): `viewSwitch` beside the day's heading, `gameBoard` in `js/ui.js` and `.lb-*`. The list is a dark ballpark
 scoreboard, every game inning by inning, runs as diamonds in the team's color. One set of markup, laid out by container width: below 1080 px the time and
-series go on a line above the teams, below 620 the innings go. The choice is kept on the device (`VIEW_KEY`), not in the league; cards are the default. Anything new on
+series go on a line above the teams, below 620 the innings go. Every row shows the logo its card would (`logo` in `boardRow`: conference, NCAA or MCSWS). The choice is kept on the device (`VIEW_KEY`), not in the league; cards are the default. Anything new on
 a game card has to go on a list row too.
 
 ## Neutral-site tournaments (December 2026)

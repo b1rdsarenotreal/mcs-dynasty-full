@@ -15,13 +15,13 @@
 //
 // Coaches only ever move when the commissioner moves them.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228082530';
-import { records } from './standings.js?v=20261228082530';
-import { ovr } from './sim.js?v=20261228082530';
-import { fitExpected, expectedPct } from './hotseat.js?v=20261228082530';
-import { wsTeams } from './postseason.js?v=20261228082530';
-import { overall, isPitcher } from './roster.js?v=20261228082530';
-import { playerName } from './names.js?v=20261228082530';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228093348';
+import { records } from './standings.js?v=20261228093348';
+import { ovr } from './sim.js?v=20261228093348';
+import { fitExpected, expectedPct } from './hotseat.js?v=20261228093348';
+import { wsTeams } from './postseason.js?v=20261228093348';
+import { overall, isPitcher } from './roster.js?v=20261228093348';
+import { playerName } from './names.js?v=20261228093348';
 
 export const SKILLS = { dev: 'Development', rec: 'Recruiting', mgr: 'Team manager' };
 export const SKILL_KEYS = Object.keys(SKILLS);

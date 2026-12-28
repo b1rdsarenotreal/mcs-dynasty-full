@@ -643,6 +643,14 @@ try:
                 if r["truncatedCount"]: print(f"  {w}px {path}: {r['truncatedCount']} names shortened, e.g. {r['truncated'][:3]}")
             lp.close()
         for i in layout_issues: print("LAYOUT", i)
+        # The list shows the logo a card hangs above its diamond, at every width.
+        lg = b.new_page(viewport={"width": 1400, "height": 900}); lg.on("pageerror", lambda e: errors.append(str(e))); lg.goto(url + "#/schedule"); lg.wait_for_selector(".game")
+        lg.evaluate("[...document.querySelectorAll('[data-week]')].find(b => b.dataset.week === '9').click()"); lg.wait_for_timeout(200); lg.click("[data-day='Sat']"); lg.wait_for_timeout(200); tabs = lg.locator(".games .gd-tab").count(); assert tabs > 5
+        lg.click("[data-view=list]"); lg.wait_for_selector(".lb-row")
+        for w in (1400, 820, 390):
+            lg.set_viewport_size({"width": w, "height": 900}); lg.wait_for_timeout(120)
+            assert lg.evaluate("[...document.querySelectorAll('.lb-row')].filter(r => [...r.querySelectorAll('.lb-mark, .lb-conf')].filter(e => e.offsetParent).length === 1).length") == tabs, f"one logo a row at {w}"
+        lg.close()
         assert not layout_issues, "layout problems"
         # mobile
         m = b.new_page(viewport={"width": 390, "height": 844})

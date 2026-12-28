@@ -1,20 +1,20 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261228082530';
-import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228082530';
-import { LOGO_ALIASES } from './data.js?v=20261228082530';
-import { ovr, winProbability } from './sim.js?v=20261228082530';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228082530';
-import { latestPoll, pollRankMap } from './polls.js?v=20261228082530';
-import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228082530';
-import { wsLogo } from './ws-logo.js?v=20261228082530';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228082530';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228082530';
-import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228082530';
-import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228082530';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228082530';
-import { esc, hexCode } from './util.js?v=20261228082530';
+import { saveLeague } from './store.js?v=20261228093348';
+import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228093348';
+import { LOGO_ALIASES } from './data.js?v=20261228093348';
+import { ovr, winProbability } from './sim.js?v=20261228093348';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228093348';
+import { latestPoll, pollRankMap } from './polls.js?v=20261228093348';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228093348';
+import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228093348';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228093348';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228093348';
+import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228093348';
+import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228093348';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228093348';
+import { esc, hexCode } from './util.js?v=20261228093348';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -137,7 +137,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261228082530';
+export { wsShort } from './util.js?v=20261228093348';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -323,14 +323,16 @@ function boardRow(s, g, n) {
       ${Array.from({ length: n }, (_, i) => `<span class="lb-i ${c}">${cell(arr, i, t)}</span>`).join('')}<span class="lb-gap ${c}"></span><b class="lb-r ${c}">${fin ? R : ''}</b><span class="lb-x ${c}">${fin ? H ?? '' : ''}</span><span class="lb-x ${c}">${fin ? E ?? '' : ''}</span>`;
   };
   const pc = fav ? Math.round(fav.home * 100) : 0, ev = g.type === 'regional' || g.type === 'super';
-  const mark = !fin ? `<span class="lb-mark lb-dia"${fav ? ` title="Win chance: ${esc(g.away)} ${100 - pc}%, ${esc(g.home)} ${pc}%"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>${oddsLine(g, fav, null)}</svg><b>${fav ? fav.pct : 'vs'}</b></span>`
-    : conf ? `<a class="lb-mark lb-tile" href="${confHref(conf)}" title="${esc(conf)}" tabindex="-1">${confLogo(conf, 28)}</a>`
-      : g.type === 'mcws' ? `<span class="lb-mark">${wsLogo(s, { size: 40, on: 'sticker', label: false })}</span>`
-        : ev ? `<span class="lb-mark lb-tile lb-ncaa"><img src="${esc(ncaaLogoFor(ctx.league))}" alt="NCAA" onerror="this.parentNode.classList.add('none')"></span>` : '<span class="lb-mark"></span>';
+  const dia = fin ? '' : `<span class="lb-dia"${fav ? ` title="Win chance: ${esc(g.away)} ${100 - pc}%, ${esc(g.home)} ${pc}%"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>${oddsLine(g, fav, null)}</svg><b>${fav ? fav.pct : 'vs'}</b></span>`;
+  // The same logo a card hangs above its diamond: the conference's (its tournament too), the NCAA's or the World Series'.
+  // It has its own column, and moves to the line above the teams when there's less room.
+  const logo = (cls, size) => conf ? `<a class="${cls} lb-tile" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ''}" tabindex="-1">${confLogo(conf, size)}</a>`
+    : g.type === 'mcws' && hasWsLogo(s) ? `<a class="${cls} lb-ws" href="#/postseason/${s.year}/mcws" title="${esc(s.settings.mcwsName)}" tabindex="-1">${wsLogo(s, { size: size + 14, on: 'sticker', label: false })}</a>`
+      : ev ? `<a class="${cls} lb-tile lb-ncaa" href="#/postseason/${s.year}/${g.type === 'super' ? 'supers' : 'regionals'}/${esc(g.event)}" title="NCAA ${g.type === 'super' ? 'Super Regional' : 'Regional'}" tabindex="-1"><img src="${esc(ncaaLogoFor(ctx.league))}" alt="NCAA" onerror="this.parentNode.remove()"></a>` : '';
   const abbr = conf ? esc(confInfo(conf).abbr || conf) : '';
   return `<li class="lb-row${fin ? '' : ' lb-up'}" data-game="${g.id}" tabindex="0">
     <span class="lb-when">${when}</span>
-    ${mark}<span class="lb-info"><b class="lb-t2">${when}</b><span class="lb-tag">${tag}</span><span class="lb-sub">${fin ? decisionLine(s, g) : [abbr, where].filter(Boolean).join(' · ')}</span>${abbr ? `<b class="lb-conf">${abbr}</b>` : ''}</span>
+    ${logo('lb-mark', 28)}${dia}<span class="lb-info"><b class="lb-t2">${when}</b><span class="lb-tag">${tag}</span><span class="lb-sub">${fin ? decisionLine(s, g) : [abbr, where].filter(Boolean).join(' · ')}</span>${logo('lb-conf', 18)}</span>
     <span class="lb-act">${fin ? '<span class="ga-link">Box score ›</span>' : ready ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : ''}</span>
     ${line('a', g.away, g.awayLine, g.awayR, g.awayH, g.awayE)}${line('h', g.home, g.homeLine, g.homeR, g.homeH, g.homeE)}</li>`;
 }
