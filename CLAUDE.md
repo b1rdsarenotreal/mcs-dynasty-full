@@ -308,7 +308,8 @@ if the name is changed. National titles on team pages use it too (`natBadge`), w
 ## Bars in team schedules
 
 The owner's idea: a conference tournament's bar (`bar` in `teamScheduleRows`) has the conference's color and logo; the World Series has its logo; regionals and
-super regionals have the NCAA logo he loads in Settings (`league.ncaaLogo`, in his browser only). **Never commit the NCAA's logo or draw it:** the site is public.
+super regionals have the NCAA's (`ncaaLogoFor`: Wikimedia's copy, or his own link in Settings, `league.ncaaLogo`), linked to like every other logo. **Never commit the NCAA's logo
+file or draw it:** the site is public.
 
 ## Play-in games (December 2026)
 

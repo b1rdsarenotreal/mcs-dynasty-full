@@ -4,7 +4,7 @@
 // Under 72 pixels it's a simpler drawing with five arches. `year` takes the
 // place of "Akron, Ohio". `on`: 'panel' (the page), 'dark' (black panels) or
 // 'sticker' (a white edge all the way round, for any other background).
-import { esc, wsShort } from './util.js?v=20261227154008';
+import { esc, wsShort } from './util.js?v=20261227160444';
 
 const NAVY = '#10233f', BRICK = { brick: '#c9683f', pier: '#b1532e', dome: '#8f2f22', line: '#f0b18c', word: '#ffffff' };
 const LOOK = {

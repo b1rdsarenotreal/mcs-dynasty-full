@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261227154008';
-import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261227154008';
-import { cityPoint, miles } from './geo.js?v=20261227154008';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261227154008';
-import { seasonStats } from './stats.js?v=20261227154008';
-import { records } from './standings.js?v=20261227154008';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261227160444';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261227160444';
+import { cityPoint, miles } from './geo.js?v=20261227160444';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261227160444';
+import { seasonStats } from './stats.js?v=20261227160444';
+import { records } from './standings.js?v=20261227160444';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);

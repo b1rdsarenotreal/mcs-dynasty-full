@@ -93,6 +93,10 @@ export function logoFor(team, aliases = {}) {
 }
 
 // A conference's own logo first, then ESPN's for its name, or null.
+// The NCAA's wordmark for regionals and super regionals: the commissioner's own
+// link (Settings) or Wikimedia's copy. Only ever linked to, like every other logo.
+export const NCAA_LOGO = 'https://upload.wikimedia.org/wikipedia/commons/3/33/NCAA_wordmark_blue.svg';
+export const ncaaLogoFor = league => (/^https?:/i.test(league.ncaaLogo || '') ? league.ncaaLogo : NCAA_LOGO);
 export function confLogoFor(name, info) {
   if (info?.logo) return https(info.logo);
   const n = norm(name), f = CONF_FILE[n] || CONF_FILE[n.replace(/ (conference|league)$/, '')];
