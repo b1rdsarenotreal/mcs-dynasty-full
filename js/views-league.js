@@ -1,29 +1,29 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261228134302';
-import { ncaaLogoFor } from './logos.js?v=20261228134302';
-import { wsLogo } from './ws-logo.js?v=20261228134302';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261228134302';
-import { ovr } from './sim.js?v=20261228134302';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261228134302';
-import { setSkill, aideCandidate, hireAide, syncStaffs, importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, restartSeason, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261228134302';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261228134302';
-import { skillSquares, skillLine, skillStats, skillWords, staffCard, staffModal, aidesLine, coachTree } from './views-coaching.js?v=20261228134302';
-import { SKILLS, SKILL_KEYS, AIDES, shownSkills } from './coaching.js?v=20261228134302';
-import { hotSeat, HEAT } from './hotseat.js?v=20261228134302';
-import { setRating } from './ratings.js?v=20261228134302';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261228134302';
-import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261228134302';
-import { gameDate, timeText } from './times.js?v=20261228134302';
-import { resetSeasonUi } from './views-season.js?v=20261228134302';
-import { coachStyle } from './game.js?v=20261228134302';
-import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261228134302';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261228134302';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261228134302';
-import { libraryTeams, readLibrary } from './library.js?v=20261228134302';
-import { exportLeague, clearLeague } from './store.js?v=20261228134302';
-import { clamp, fmtPct } from './util.js?v=20261228134302';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261228134302';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261228135908';
+import { ncaaLogoFor } from './logos.js?v=20261228135908';
+import { wsLogo } from './ws-logo.js?v=20261228135908';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261228135908';
+import { ovr } from './sim.js?v=20261228135908';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261228135908';
+import { setSkill, aideCandidate, hireAide, syncStaffs, importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, restartSeason, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261228135908';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261228135908';
+import { skillSquares, skillLine, skillStats, skillWords, staffCard, staffModal, aidesLine, coachTree } from './views-coaching.js?v=20261228135908';
+import { SKILLS, SKILL_KEYS, AIDES, shownSkills } from './coaching.js?v=20261228135908';
+import { hotSeat, HEAT } from './hotseat.js?v=20261228135908';
+import { setRating } from './ratings.js?v=20261228135908';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261228135908';
+import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261228135908';
+import { gameDate, timeText } from './times.js?v=20261228135908';
+import { resetSeasonUi } from './views-season.js?v=20261228135908';
+import { coachStyle } from './game.js?v=20261228135908';
+import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261228135908';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261228135908';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261228135908';
+import { libraryTeams, readLibrary } from './library.js?v=20261228135908';
+import { exportLeague, clearLeague } from './store.js?v=20261228135908';
+import { clamp, fmtPct } from './util.js?v=20261228135908';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261228135908';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 

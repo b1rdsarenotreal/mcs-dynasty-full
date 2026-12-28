@@ -650,6 +650,8 @@ try:
         for w in (1400, 820, 390):
             lg.set_viewport_size({"width": w, "height": 900}); lg.wait_for_timeout(120)
             assert lg.evaluate("[...document.querySelectorAll('.lb-row')].filter(r => [...r.querySelectorAll('.lb-mark, .lb-conf')].filter(e => e.offsetParent).length === 1).length") == tabs, f"one logo a row at {w}"
+            tint = lg.evaluate("(() => { const bg = r => getComputedStyle(r).backgroundColor, rows = [...document.querySelectorAll('.lb-row')], c = rows.filter(r => r.querySelector(\"a.lb-tile[href*='/conference/'], a.lb-tile[href*='/conf']\")); return [c.length, c.every(r => r.classList.contains('lb-cg') && bg(r) !== 'rgba(0, 0, 0, 0)'), rows.filter(r => !c.includes(r)).every(r => !r.classList.contains('lb-cg') && bg(r) === 'rgba(0, 0, 0, 0)')] })()")
+            assert tint[1] and tint[2], f"conference games, and only those, have a hint of the conference's color: {tint}"
         lg.close()
         assert not layout_issues, "layout problems"
         # mobile

@@ -1,10 +1,10 @@
 // Coaching pages' shared pieces: a coach's three ratings, a team's staff, and
 // the box where assistants are named and replaced.
 
-import { ctx, S, modal, $, $$, esc, toast, changed, teamHref, contrast, readableOn } from './ui.js?v=20261228134302';
-import { coachName, coachResumes, prestigeOf } from './league.js?v=20261228134302';
-import { SKILLS, SKILL_KEYS, AIDES, skillNote, skillLabel, shownSkills, skillMove, aidePool } from './coaching.js?v=20261228134302';
-import { playerHref } from './boxscore.js?v=20261228134302';
+import { ctx, S, modal, $, $$, esc, toast, changed, teamHref, contrast, readableOn } from './ui.js?v=20261228135908';
+import { coachName, coachResumes, prestigeOf } from './league.js?v=20261228135908';
+import { SKILLS, SKILL_KEYS, AIDES, skillNote, skillLabel, shownSkills, skillMove, aidePool } from './coaching.js?v=20261228135908';
+import { playerHref } from './boxscore.js?v=20261228135908';
 
 const coachHref = id => `#/coach/${encodeURIComponent(id)}`;
 const PAPER = '#f3f8f3';
