@@ -10,11 +10,11 @@
 //   bats, throws, con, pow, eye, spd, fld, and for pitchers stf, ctl, mov, sta }
 //   Ratings are on the team scale, 40-99. A two-way player has both sets.
 
-import { rng, normal, hashStr, clamp } from './util.js?v=20261228103436';
-import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261228103436';
-import { worldName, worldHome } from './names-world.js?v=20261228103436';
-import { cityPoint, miles } from './geo.js?v=20261228103436';
-import { playerName } from './names.js?v=20261228103436';
+import { rng, normal, hashStr, clamp } from './util.js?v=20261228130305';
+import { usHome, homeIn, INTL_SHARE, pickCountry, countryEdge, COUNTRIES } from './hotbeds.js?v=20261228130305';
+import { worldName, worldHome } from './names-world.js?v=20261228130305';
+import { cityPoint, miles } from './geo.js?v=20261228130305';
+import { playerName } from './names.js?v=20261228130305';
 
 export const CLASS = ['', 'FR', 'SO', 'JR', 'SR'];
 // His class, with R- once he has redshirted.
@@ -192,7 +192,7 @@ const baseOf = t => ({ school: t.school, city: t.city, ...(t.base || { off: t.of
 const GLOVE = { C: 0.45, SS: 0.45, CF: 0.4, '2B': 0.35, '3B': 0.3, RF: 0.2, LF: 0.2, '1B': 0.2 };
 const ORDER_OF_NEED = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B'];
 export const canPlay = (p, pos) => p.con !== undefined && (p.pos === pos || (p.alt || []).includes(pos));
-function fitAt(p, pos) {
+export function fitAt(p, pos) {
   const off = p.pos === pos ? 0 : (p.alt || []).includes(pos) ? 3 : pos === 'C' ? 60 : 45;
   return batOvr(p) + (p.fld - off * 1.5) * GLOVE[pos] - off * 0.3;
 }

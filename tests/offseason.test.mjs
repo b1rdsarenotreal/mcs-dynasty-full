@@ -77,7 +77,7 @@ plan = syncOffseason(L); syncOffseason(L);
 assert.ok(!plan.entries.find(e => e.id === sent.id)?.override, 'a call to a school that left no longer counts'); delete d.calls.portal[sent.id]; plan = syncOffseason(L);
 assert.ok(d.step === 1 && d.calls.sign[star.id] === weak && d.pool.some(p => p.id === star.id), 'back to step 1, with the same recruits and calls'); assert.ok(d.pool.length >= oldPool && d.pool.every((p, i) => p.nat === i + 1), 'and more recruits if they are needed');
 assert.ok(Math.abs(d.teams.Auburn.off - 74) <= 3 && Math.abs(d.teams.Auburn.pit - 61) <= 4, `Auburn ${d.teams.Auburn.off} / ${d.teams.Auburn.pit}`); check(plan.rosters, d.teams);
-assert.ok(plan.signees.Auburn.filter(x => x.p.stars > 1).length >= 3 && plan.classes.Auburn && plan.rosters.Auburn.players.filter(p => p.cls === 1).every(p => plan.signees.Auburn.some(x => x.id === p.id)), 'Auburn recruits');
+assert.ok(plan.signees.Auburn.filter(x => x.p.stars > 1).length >= 3 && plan.classes.Auburn && plan.rosters.Auburn.players.filter(p => p.cls === 1 && !p.early).every(p => plan.signees.Auburn.some(x => x.id === p.id)), 'Auburn recruits');
 // A conference move changes nothing about who signs.
 { const pool = d.pool, was = snap(plan); d.step = 5; d.teams.Houston.conference = 'Big 12'; plan = syncOffseason(L); assert.ok(d.pool === pool && d.step === 5 && snap(plan) === was); d.step = 1; }
 d.calls.sign[d.pool[0].id] = weak; plan = syncOffseason(L); const star2 = d.pool[0];
@@ -183,3 +183,34 @@ console.log(`offseason ok: ${moved.length} transfers, ${d.pool.length} recruits,
   const g = n.games.find(x => x.type === 'regular'), A = n.teams[g.home], B = n.teams[g.away]; Object.assign(B, { off: A.off, pit: A.pit, def: A.def }); const N = 3000; let w = 0;
   for (let i = 0; i < N; i++) { const up = i % 2; n.iq[g.home] = up ? 0.8 : -0.48; n.iq[g.away] = up ? -0.48 : 0.8; const x = simResult(n, { ...g, neutral: true, id: 9e5 }, i + 1); w += (x.home.R > x.away.R) === !!up; }
   console.log(`a great manager against a poor one, same teams: ${(w / N * 100).toFixed(1)}%`); assert.ok(w / N > 0.515 && w / N < 0.61); console.log('coaching ok'); }
+
+// Transfers keep playing: most regulars who change schools have a job at the next one, and most
+// players who leave to play more get to. And a new school's first players sat out the year before.
+{
+  const { seasonStats } = await import('../js/stats.js'), { classOf } = await import('../js/roster.js'), { signedEarly } = await import('../js/offseason.js');
+  const M = newLeague(); let kept = 0, regulars = 0, got = 0, benched = 0, early = null;
+  const plays = (st, p, s) => { const T = st.teams[s]; return p.pos === 'P' ? (st.pit[p.id]?.outs || 0) > T.pit.outs * 0.17 : (st.bat[p.id]?.gs || 0) > T.g * 0.45; };
+  for (let y = 0; y < 4; y++) {
+    const a = currentSeason(M); simGames(a, () => true, { autoLock: true }); beginOffseason(M);
+    if (y === 0) { addTeam(M, M.draft.teams, { school: 'Brand New', city: 'Dayton, Ohio', conference: Object.values(M.draft.teams)[0].conference, off: 68, pit: 68, def: 68 }); syncOffseason(M); }
+    const b = startNextSeason(M);
+    if (y === 0) {
+      const L0 = b.rosters['Brand New'].players; early = L0.filter(p => p.early);
+      assert.ok(early.length >= 14 && early.every(p => p.rs === b.year - 1 && /^R-/.test(classOf(p)) && p.pot >= 30), 'signed while the school was being built');
+      assert.ok(L0.filter(p => !p.early && !p.from).every(p => p.cls === 1 && !p.rs), 'and true freshmen, besides any transfers');
+      assert.ok(early.filter(p => p.cls === 4).length >= 2 && early.filter(p => p.cls < 4).length > early.length / 2);
+      assert.ok(Object.entries(b.rosters).every(([s, r]) => s === 'Brand New' || !r.players.some(p => p.early)), 'only at a new school');
+    }
+    simGames(b, () => true, { autoLock: true });
+    const sa = seasonStats(a), sb = seasonStats(b);
+    for (const e of b.recruiting.portal) { const p = a.rosters[e.from].players.find(q => q.id === e.id), now = plays(sb, p, e.to); if (plays(sa, p, e.from)) { regulars++; kept += now; } else { benched++; got += now; } }
+  }
+  assert.ok(kept / regulars > 0.72 && kept < regulars, `regulars who still play: ${kept} of ${regulars}`); assert.ok(got / benched > 0.72, `bench players who get to play: ${got} of ${benched}`);
+  // The oldest play their last year when the race for their spots has begun, and nobody is redshirted twice.
+  const group = [2, 3, 4, 4, 4, 1].map((cls, i) => ({ id: `t${i}`, cls, pos: 'LF', con: 60, pow: 60, eye: 60, fld: 60 })); group[0].rs = 2015;
+  signedEarly(group, 2017, { fifth: true }); assert.deepEqual(group.map(p => [p.cls, p.rs]), [[2, 2015], [2, 2016], [4, 2016], [4, 2016], [4, 2016], [1, undefined]]);
+  // Added during a season, a school gets the same; in the dynasty's first season nobody does.
+  const se = currentSeason(M); addTeam(M, se.teams, { school: 'Midyear', city: 'Akron, Ohio', conference: Object.values(se.teams)[0].conference }); assert.ok(se.rosters.Midyear.players.filter(p => p.cls > 1 || p.early).every(p => p.early));
+  const Z = newLeague(), z = currentSeason(Z); addTeam(Z, z.teams, { school: 'First Year', city: 'Akron, Ohio', conference: Object.values(z.teams)[0].conference }); assert.ok(!z.rosters['First Year'].players.some(p => p.early));
+  console.log(`transfers: ${kept} of ${regulars} regulars still play, ${got} of ${benched} from the bench get to`);
+}

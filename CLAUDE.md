@@ -94,12 +94,21 @@ schedule preview (`draftSchedule`) has to stay the one `startNextSeason` builds;
 `draft.scheduleSeed` is the shuffle.
 
 Balance to keep, checked over 18 seasons: league average OVR 70-73, spread
-(SD) 5.5-7.5, 90+ players 7-27, about 80 transfers for 45 teams, player change
+(SD) 5.5-7.5, 90+ players 7-27, about 70 transfers for 45 teams, player change
 -2 / +2 / +7 at the 5th, 50th and 95th percentiles. `nationalClass` leans the
 class toward `league.talentLevel` to stop drift; `CARRY` and the half share of
 potential set how long a season's results last (all of it lasting makes
 talent run away; too little makes bad teams improve the most). Teams that
 beat expectations should develop a bit better than teams that fell short.
+
+**Transfers go where they play** (the owner's complaint: on his save 45 of 70 regulars who moved up lost their job). `jobEdge` in
+`js/offseason.js` compares a player with the man whose job he'd take; at 0 he's a regular a bit over half the time, at +4 nearly always. A destination
+below `least` is out, except for the few with `dream`. He still wants some to go wrong, so don't make it airtight. Over 9-year dynasties about 13% of regulars
+who transfer lose their job (32% before), about 85% of bench players get one (63% before), about 70 transfers a year for 45 teams, balance unchanged.
+
+**A new school's first players sat out a year** (`signedEarly`, the owner's rule): the program was being built, so that was their redshirt and they have a year of
+eligibility more. `p.early` marks them, `p.pot` is fixed first so the extra year isn't extra growth, and two or more stay seniors so the school can recruit in its first year.
+Same for a team added during a season, not in a dynasty's first season, not with redshirts off. `season.early`: the season under way got it once.
 
 ## Recruiting during the season (December 2026)
 

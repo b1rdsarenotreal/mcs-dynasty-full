@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228103436';
-import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261228103436';
-import { cityPoint, miles } from './geo.js?v=20261228103436';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster } from './roster.js?v=20261228103436';
-import { seasonStats } from './stats.js?v=20261228103436';
-import { records } from './standings.js?v=20261228103436';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228130305';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261228130305';
+import { cityPoint, miles } from './geo.js?v=20261228130305';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster, fitAt, canPlay, pickLineup } from './roster.js?v=20261228130305';
+import { seasonStats } from './stats.js?v=20261228130305';
+import { records } from './standings.js?v=20261228130305';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -191,6 +191,37 @@ export function incumbent(list, pos) {
   return (pos === 'P' ? l[1] ?? (l[0] ?? 50) - 6 : l[0]) ?? 45;
 }
 
+// ---------- playing time ----------
+// How a player compares with the man whose job he'd take on this roster, in rating
+// points. Checked against five real seasons: at 0 he's a regular a bit more than half
+// the time, at +4 nearly always, at -4 one time in ten. A hitter needs a spot in
+// the lineup he can play, a pitcher one of the top two arms.
+export function jobEdge(p, list, usual = null) {
+  if (isPitcher(p)) { const a = list.filter(q => q !== p && isPitcher(q)).map(armOvr).sort((x, y) => y - x); return a.length < 2 ? 12 : armOvr(p) - a[1]; }
+  const lu = usual || usualNine(list.filter(q => q !== p));
+  let best = -99;
+  for (const { p: q, pos } of lu) best = Math.max(best, pos === 'DP' ? batOvr(p) - batOvr(q) : canPlay(p, pos) ? fitAt(p, pos) - fitAt(q, pos) : -99);
+  return lu.length < 9 ? Math.max(best, 6) : best;
+}
+const usualNine = list => { const by = new Map(list.map(q => [q.id, q])); return pickLineup({ players: list }).map(x => ({ p: by.get(x.id), pos: x.pos })); };
+// What he can expect at his school once everyone is in place.
+export const roleText = m => (m >= 2 ? 'Should play' : m >= -3 ? 'Fights for a job' : 'Backup');
+
+// ---------- a new school's first players ----------
+// The owner's rule: the players a new school starts with signed while it was
+// being built. They sat out that year, so it's their redshirt and they have a year of
+// eligibility more than they would. In their second year of college they're
+// redshirt freshmen, and so on. About a third of the oldest group (two at least) are in
+// their fifth year, so they play this one season and the school has spots to recruit for.
+// The extra year isn't extra growth: they head for the same potential.
+// `fifth`: all of the oldest are (the race for their spots has begun).
+export function signedEarly(players, year, { fifth = false } = {}) {
+  const group = players.filter(p => p.cls >= 2 && !p.rs), oldest = group.filter(p => p.cls === 4).sort((a, b) => hashStr(`fifth|${a.id}`) - hashStr(`fifth|${b.id}`));
+  const last = new Set(fifth ? oldest : oldest.slice(0, Math.max(2, Math.round(oldest.length / 3))));
+  for (const p of group) { p.pot ??= potential(p); p.rs = year - 1; p.early = true; if (!last.has(p)) p.cls--; }
+  return players;
+}
+
 // The roster a school new to the dynasty starts with: players built for the
 // ratings it was given, minus this year's freshmen. It signs those like
 // everybody else.
@@ -309,18 +340,18 @@ export function planOffseason(ctx) {
       const u = rng(hashStr(`portal|${year}|${p.id}`))(), b = st.bat[p.id], a = st.pit[p.id], ovr = overall(p);
       const plays = !T || (isPitcher(p) ? (a?.outs || 0) > T.pit.outs * 0.17 : (b?.gs || 0) > T.g * 0.45);
       const why = [[0.03, 'fresh start']];
-      if (!plays && p.cls >= 3) why.push([ovr > lv - 16 ? 0.17 : 0.09, 'more playing time']); else if (!plays) why.push([0.07, 'more playing time']);
+      if (!plays && p.cls >= 3) why.push([ovr > lv - 16 ? 0.2 : 0.11, 'more playing time']); else if (!plays) why.push([0.085, 'more playing time']);
       if (changed) why.push([0.09, t.coachId ? 'coaching change' : 'no head coach']); else if (!t.coachId) why.push([0.1, 'no head coach']);
       if (wpOf(s) < 0.42) why.push([0.04, 'losing season']);
       if (plays && ovr > lv + 7 && appeal[s] < 0.4) why.push([0.15, 'moving up']);
       const chance = why.reduce((n, [w]) => n + w, 0);
       if (forced === undefined && u >= chance) continue;
-      lost.push({ id: p.id, p, from: s, reason: forced !== undefined && u >= chance ? 'commissioner' : why.sort((x, y) => y[0] - x[0])[0][1], u: forced !== undefined ? -1 : u });
+      lost.push({ id: p.id, p, from: s, edge0: jobEdge(p, R[s]), plays, reason: forced !== undefined && u >= chance ? 'commissioner' : why.sort((x, y) => y[0] - x[0])[0][1], u: forced !== undefined ? -1 : u });
     }
     // Never more than five from one school unless its commissioner says so.
     lost.sort((x, y) => x.u - y.u); entries.push(...lost.filter((e, i) => i < 5 || e.u < 0));
   }
-  for (const [p, from] of homeless) entries.push({ id: p.id, p, from, reason: 'program left', u: 0 });
+  for (const [p, from] of homeless) entries.push({ id: p.id, p, from, edge0: 0, plays: false, reason: 'program left', u: 0 });
 
   // Where they go. The best players choose first: a program's standing, a
   // chance to play, the coach and the trip home, with plenty of personal taste.
@@ -330,6 +361,8 @@ export function planOffseason(ctx) {
   const stay = e => { e.to = null; if (R[e.from]) R[e.from].push(e.p); };
   const join = (e, s) => { e.to = s; R[s].push({ ...e.p, from: e.from }); took[s] = (took[s] || 0) + 1; };
   for (const e of entries) if (forceP[e.id] !== undefined) { e.override = true; if (forceP[e.id] && R[forceP[e.id]]) join(e, forceP[e.id]); else stay(e); }
+  // The usual lineup of a roster as it stands.
+  const nines = {}, nine = s => { const c = nines[s]; return c && c.list === R[s] && c.n === R[s].length ? c.lu : (nines[s] = { list: R[s], n: R[s].length, lu: usualNine(R[s]) }).lu; };
   // Players still looking hold no roster spot until they choose.
   const undecided = {};
   for (const e of entries) if (!e.override) undecided[e.from] = (undecided[e.from] || 0) + 1;
@@ -337,6 +370,12 @@ export function planOffseason(ctx) {
     if (e.override) continue;
     undecided[e.from]--;
     const r = rng(hashStr(`dest|${year}|${e.id}`)), ovr = overall(e.p), wantUp = e.reason === 'moving up';
+    // Nobody changes schools to sit (the owner: that should be the exception). A player who
+    // has a job wants one at the next school, and one who hasn't wants a better chance than
+    // he has now. He can misjudge it by a point or two, and about one regular in six (one
+    // in twenty of the rest) would rather be part of a big program, whatever his role.
+    const x = rng(hashStr(`role|${year}|${e.id}`)), dream = x() < (e.plays ? 0.16 : 0.05), off = normal(x) * 1.3;
+    const least = dream ? -Infinity : e.plays ? Math.min(1, e.edge0) : e.reason === 'program left' ? -6 : Math.max(0, Math.min(1.5, e.edge0 + 2));
     let best = null, bv = -Infinity;
     for (const s of schools) {
       const taste = normal(r); // drawn for every school, so one change doesn't reshuffle the rest
@@ -349,7 +388,9 @@ export function planOffseason(ctx) {
       if (isPitcher(e.p) ? n > PITCHERS : n >= 3 || hittersOf(list).length > HITTERS) continue;
       const edge = ovr - incumbent(list, e.p.pos);
       if (edge < -17) continue; // they aren't interested in him
-      const v = appeal[s] * (wantUp ? 1.7 : 1) + clamp(edge / 5, -1.6, 1.2) * (e.reason === 'more playing time' ? 1.5 : 1) + zCoach[s] * 0.35 - far(teams[e.from]?.city || '', s) / 1500 - (took[s] || 0) * 0.5 + taste * 1.05;
+      const job = jobEdge(e.p, list, nine(s)) + off;
+      if (job < least) continue;
+      const v = appeal[s] * (wantUp ? 1.7 : 1) + clamp(job / 4, -1.6, 1.2) * (dream ? 0.3 : e.reason === 'more playing time' ? 1.5 : 1) + zCoach[s] * 0.35 - far(teams[e.from]?.city || '', s) / 1500 - (took[s] || 0) * 0.5 + taste * 1.05;
       if (v > bv) { bv = v; best = s; }
     }
     if (best && bv > -1.3) join(e, best); else if (R[e.from]) { stay(e); e.withdrew = true; } else e.to = null;
@@ -379,8 +420,10 @@ export function planOffseason(ctx) {
         if (d) for (const p of own) for (const x of keys) if (p[x] !== undefined) p[x] = cl(p[x] + d);
       }
     }
+    if (!t.dev && ctx.redshirts !== false) signedEarly(own, year);
     delete note[s].own;
   }
+  for (const e of entries) { const s = e.to || e.from, p = R[s]?.find(q => q.id === e.id); if (p) e.role = jobEdge(p, R[s]); }
 
   // 5. Uniform numbers, and each team's ratings from its players.
   const rosters = {}, levels = {};

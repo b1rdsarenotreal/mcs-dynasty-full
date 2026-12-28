@@ -1,22 +1,22 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261228103436';
-import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261228103436';
-import { simulate, simulateLine } from './lineups.js?v=20261228103436';
-import { ensureRosters, usedNames } from './roster.js?v=20261228103436';
-import { estimateHitsErrors } from './sim.js?v=20261228103436';
-import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261228103436';
-import { newRace, sendRecruit, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261228103436';
-import { rateCoaches, growSkills, skillsOf, recruitPull, fillAides, newAide, aideOutlook, rollSkills, SKILL_KEYS, AIDES } from './coaching.js?v=20261228103436';
-import { guestClass, readGuests, isGuest } from './guests.js?v=20261228103436';
-import { awardsOf, settleAwards } from './awards.js?v=20261228103436';
-import { seasonStats } from './stats.js?v=20261228103436';
-import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261228103436';
-import { replayRatings, ensureBase } from './ratings.js?v=20261228103436';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261228103436';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261228103436';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228103436';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261228130305';
+import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261228130305';
+import { simulate, simulateLine } from './lineups.js?v=20261228130305';
+import { ensureRosters, usedNames } from './roster.js?v=20261228130305';
+import { estimateHitsErrors } from './sim.js?v=20261228130305';
+import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, signedEarly, RATING_KEYS } from './offseason.js?v=20261228130305';
+import { newRace, sendRecruit, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261228130305';
+import { rateCoaches, growSkills, skillsOf, recruitPull, fillAides, newAide, aideOutlook, rollSkills, SKILL_KEYS, AIDES } from './coaching.js?v=20261228130305';
+import { guestClass, readGuests, isGuest } from './guests.js?v=20261228130305';
+import { awardsOf, settleAwards } from './awards.js?v=20261228130305';
+import { seasonStats } from './stats.js?v=20261228130305';
+import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261228130305';
+import { replayRatings, ensureBase } from './ratings.js?v=20261228130305';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261228130305';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261228130305';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228130305';
 
 export const SCHEMA_VERSION = 4;
 
@@ -227,9 +227,27 @@ export function addTeam(league, teams, fields) {
   else if (newName.trim()) teams[fields.school].coachId = newCoach(league, newName);
   // Added during a season, the team gets players right away.
   const se = Object.values(league.seasons).find(s => s.teams === teams);
-  if (se) ensureRosters(se, takenNames(league));
+  if (se) { ensureRosters(se, takenNames(league)); newSchools(league, se, [fields.school]); }
   syncStaffs(league);
   return teams[fields.school];
+}
+
+// The players a school new to the dynasty starts with have a redshirt year behind
+// them (signedEarly in js/offseason.js). Not in the dynasty's first season, when everyone is new.
+// Once recruiting is under way the oldest play their last season, so nobody's spot goes away.
+function newSchools(league, se, list) {
+  const before = league.seasons[se.year - 1]; if (!before || se.settings?.redshirts === false) return 0;
+  list = list.filter(s => !before.teams[s] && se.rosters?.[s]);
+  for (const s of list) signedEarly(se.rosters[s].players, se.year, { fifth: (se.recruits?.w ?? 0) > 0 });
+  if (list.length) se.rosterRev = (se.rosterRev || 0) + 1;
+  return list.length;
+}
+// The schools that joined for the season under way when this came in, one time.
+function upgradeNewSchools(league) {
+  const se = currentSeason(league); if (!se?.rosters || se.early) return;
+  se.early = true;
+  if (league.draft || se.phase === 'complete') return;
+  if (newSchools(league, se, Object.keys(se.teams)) && se.recruits?.pool && se.recruits.w <= 0) restartRace(se, se.recruits.pool);
 }
 
 // Removes the team and its unplayed games. Played games stay in the record.
@@ -741,7 +759,7 @@ export function startNextSeason(league) {
   const season = newSeason(year, teams, prev.settings, prev, scheduleSeed);
   // Custom tournament brackets: the builder's latest version.
   for (const id of Object.keys(season.settings.customBrackets || {})) { const b = (league.brackets || []).find(x => x.id === id); if (b) season.settings.customBrackets[id] = JSON.parse(JSON.stringify(b)); }
-  season.rosters = plan.rosters; season.nextPid = 1; season.rosterRev = 1;
+  season.rosters = plan.rosters; season.nextPid = 1; season.rosterRev = 1; season.early = true;
   season.coachMoves = moves;
   archiveRace(prev, plan);
   season.recruiting = {
@@ -808,7 +826,7 @@ export function migrateLeague(league) {
   if (league.seasons?.[league.currentYear]) { applyEarlyDh(league.seasons[league.currentYear]); refreshPolls(league.seasons[league.currentYear]); }
   renameSeries(league);
   const v = league.schema || 1;
-  if (v >= SCHEMA_VERSION) { syncStaffs(league); return league; }
+  if (v >= SCHEMA_VERSION) { syncStaffs(league); upgradeNewSchools(league); return league; }
   if (v < 4) {
     for (const se of Object.values(league.seasons)) {
       // Seasons already scheduled keep their length; new schedules use the settings.
