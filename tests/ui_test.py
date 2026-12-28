@@ -42,32 +42,30 @@ try:
         l5 = pg.locator("[data-l5]").first; l5.hover(); assert pg.locator(".wk-pop .l5-row > div").count() == min(5, l5.locator("path:not(.run)").count())
         pg.screenshot(path=f"{OUT}/01c-last5.png")
         pg.mouse.move(5, 5); assert not pg.locator(".wk-pop").is_visible(), "closes when the mouse leaves"
-        pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".bp")
         # open a game and simulate in the editor, then save
-        d0 = pg.locator(".if-stop.on").get_attribute("data-day"); pg.locator("[data-next]").first.click()
+        assert pg.locator(".bp-stop.on").get_attribute("data-day") == "" and pg.locator(".day-group").count() == pg.locator(".bp-stop").count() - 1 >= 4, "a week opens with every day"; pg.locator("[data-next]").first.click()
         assert "Week 2" in pg.inner_text(".sch-hero h1"), "a finished week's base leads to the next week"
-        pg.click("#w-day"); pg.wait_for_timeout(300); d1 = pg.locator(".if-stop.on").get_attribute("data-day"); pg.locator("[data-next]").first.click()
-        assert pg.locator(".if-stop.on").get_attribute("data-day") != d1, "and a finished day's to the next day"
+        pg.locator(".bp-stop").nth(1).click(); pg.click("#w-day"); pg.wait_for_timeout(300); d1 = pg.locator(".bp-stop.on").get_attribute("data-day"); assert d1 and pg.locator(".bp-stop.run").count() == 1; pg.locator("[data-next]").first.click()
+        assert pg.locator(".bp-stop.on").get_attribute("data-day") not in ("", d1), "and a finished day's to the next day"
         # Conference games hang a tab with the conference's logo, clear of the diamond;
         # the rank is by the name and both records are on their own line.
-        pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
-        # The last four days are the bases; the on-deck circle and pitching rubber
-        # only show up in weeks with a fifth and a sixth day.
-        SPOTS = "[...document.querySelectorAll('.if-stop:not(.if-none)')].map(b => [b.dataset.day, b.classList[1].slice(3)])"
+        pg.click("[data-week='10']"); pg.wait_for_selector(".bp")
+        # A base for every game day in order, however many, and home plate last.
+        SPOTS = "[...document.querySelectorAll('.bp-stop')].slice(1).map(b => [b.dataset.day, b.querySelector('svg').classList[0].slice(3), +b.querySelector('small').textContent.match(/\\d+/)[0]])"
         def check_spots(where):
-            got = pg.evaluate(SPOTS); n = len(got); order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            want = {5: ["deck"], 6: ["deck", "mound"], 7: ["deck", "deck2", "mound"]}.get(n, []) + ["first", "second", "third", "home"][max(0, 4 - n):]
-            assert [k for _, k in got] == want, (where, got)
-            if where < 13: assert [d for d, _ in got] == [d for d in order if d in dict(got)], (where, got)
-            return n
+            got = pg.evaluate(SPOTS); order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            assert [k for _, k, _ in got] == ["base"] * (len(got) - 1) + ["home"] and [d for d, _, _ in got] == [d for d in order if d in [x[0] for x in got]], (where, got)
+            assert sum(n for _, _, n in got) == pg.locator(".games .game").count() and pg.locator(".day-group").count() == len(got), (where, "every game is on the page")
+            return len(got)
         sizes = set()
         for w in range(1, 13): pg.click(f"[data-week='{w}']"); sizes.add(check_spots(w))
         assert 4 in sizes and max(sizes) > 4, f"weeks with four days and with more: {sizes}"
-        pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
+        pg.click("[data-week='10']"); pg.wait_for_selector(".bp")
         big = {}
         for day in ("Fri", "Sat", "Sun"):
             pg.click(f"[data-day='{day}']"); pg.wait_for_selector(".game.gd")
-            assert pg.locator(".if-stop.on").get_attribute("data-day") == day
+            assert pg.locator(".bp-stop.on").get_attribute("data-day") == day
             big[day] = pg.evaluate("[...document.querySelectorAll('.game.conf-game')].filter(g => g.querySelector('.gd-tab').title.startsWith('Big Ten')).map(g => g.querySelector('.ga-tag').textContent.includes('DH'))")
         assert not big["Fri"] and big["Sat"] and all(big["Sat"]) and big["Sun"] and not any(big["Sun"]), f"Big Ten: Saturday doubleheader, then Sunday: {big}"
         # The diamond's line is split by win chance, and is all one color after.
@@ -85,10 +83,12 @@ try:
         assert "Final" in row.inner_text() and int(row.locator(".lb-r").nth(0).inner_text()) == sum(int(x) for x in row.locator(".lb-i.lb-a").all_inner_texts() if x.strip().isdigit()), "innings add up to the runs"
         for w in (1400, 1120, 820, 390):
             pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(120); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"list fits at {w}"
+            assert w == 390 or pg.evaluate("[...document.querySelectorAll('.lb-name')].every(e => e.scrollWidth <= e.clientWidth + 1)"), f"names and records in full at {w}"
         pg.set_viewport_size({"width": int(os.environ.get("VW", "1400")), "height": 1000}); row.locator(".lb-tag").click(); pg.wait_for_selector("dialog[open] .bx"); pg.click("#bx-clear"); pg.wait_for_timeout(500)
         if pg.locator("dialog[open]").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
-        pg.wait_for_timeout(600); pg.reload(); pg.wait_for_selector(".lb-row"); assert pg.locator(".lb-row").count() == len(cards), "still the list after a reload"
+        pg.wait_for_timeout(600); pg.reload(); pg.wait_for_selector(".lb-row"); assert pg.locator(".lb-row").count() == len(cards), "still the list after a reload"; assert pg.locator(".lb-day").count() == pg.locator(".bp-stop").count() - 1
         pg.click("[data-view=cards]"); pg.wait_for_selector(".games .game")
+        pg.locator(".bp-stop:not(.done)").nth(1).click(); pg.wait_for_timeout(150)
         # First pitch: on every card, earliest first, and it can be changed without a score.
         assert pg.locator(".game .ga-time").count() == pg.locator(".game.upcoming").count() > 0 and "times in your time zone" in pg.inner_text(".day-head")
         mins = pg.evaluate("[...document.querySelectorAll('.ga-time')].map(e => { const [, h, m, x] = e.textContent.match(/(\\d+):(\\d+) ([AP])M/); return (h % 12 + (x === 'P' ? 12 : 0)) * 60 + +m; })"); assert mins == sorted(mins), mins
@@ -152,7 +152,7 @@ try:
         pg.click("dialog[open] [data-x]"); pg.wait_for_timeout(100)
         pg.click("#w-rest") if pg.locator("#w-rest").count() else None
         pg.on("dialog", lambda d: d.accept())
-        pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".bp")
         if pg.locator("#w-rest").count(): pg.click("#w-rest"); pg.wait_for_timeout(1500)
         pg.goto(url + "#/standings"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/04-standings.png", full_page=True)
@@ -539,7 +539,7 @@ try:
         pg.goto(url + "#/home"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/16-new-season.png", full_page=True)
         # 2017 runs 12 weeks with midweek doubleheaders / Tue-Wed sets
-        pg.goto(url + "#/schedule"); pg.wait_for_selector(".infield")
+        pg.goto(url + "#/schedule"); pg.wait_for_selector(".bp")
         chips = pg.evaluate("[...document.querySelectorAll('[data-week]')].map(c => c.dataset.week)")
         assert chips[-1] == "12", chips
         pg.click("[data-week='3']"); pg.wait_for_timeout(200)

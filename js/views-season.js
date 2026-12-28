@@ -1,20 +1,20 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, gameBoard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261228094940';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261228094940';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261228094940';
-import { ovr } from './sim.js?v=20261228094940';
-import { simGames, addGame, weekName } from './league.js?v=20261228094940';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261228094940';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261228094940';
-import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228094940';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261228094940';
-import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261228094940';
-import { fmtPct, hashStr } from './util.js?v=20261228094940';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261228094940';
-import { byFirstPitch, gameDate, zoneText } from './times.js?v=20261228094940';
-import { baseMark } from './boxscore.js?v=20261228094940';
-import { wsAwardsSection } from './views-awards.js?v=20261228094940';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, gameBoard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261228101246';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261228101246';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261228101246';
+import { ovr } from './sim.js?v=20261228101246';
+import { simGames, addGame, weekName } from './league.js?v=20261228101246';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261228101246';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261228101246';
+import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228101246';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261228101246';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261228101246';
+import { fmtPct, hashStr } from './util.js?v=20261228101246';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261228101246';
+import { byFirstPitch, gameDate, zoneText } from './times.js?v=20261228101246';
+import { baseMark } from './boxscore.js?v=20261228101246';
+import { wsAwardsSection } from './views-awards.js?v=20261228101246';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -152,35 +152,21 @@ function weekDays(s, week, games) {
   return Object.values(days).sort((a, b) => dayIndex(a.day, type) - dayIndex(b.day, type));
 }
 
-// The week as an infield. The last four days are the bases, ending at home
-// plate. A fifth day is the on-deck circle, a sixth the pitching rubber and a
-// seventh the other on-deck circle; those only appear in weeks that need them.
-function infield(days, picked, { count, left, leftNote }) {
-  const X = days.length, skip = Math.max(0, 4 - X), extra = Math.max(0, X - 4);
-  const SPOTS = ['first', 'second', 'third', 'home'], CORNER = [[316, 180], [170, 34], [24, 180], [170, 326]];
-  const spots = [...[[], ['deck'], ['deck', 'mound'], ['deck', 'deck2', 'mound']][Math.min(3, extra)], ...SPOTS.slice(skip)];
-  const shown = days.slice(-spots.length);
+// The week as a straight base path (the owner's idea, instead of a diamond that took up too
+// much room): the whole week first, then a base for every game day, however many there are,
+// ending at home plate. The line fills in as days are finished.
+const BASE = { all: '<path d="M22 3 30.500 11.500 22 20 13.500 11.500Z"/><path d="M32.500 13.500 41 22 32.500 30.500 24 22Z"/><path d="M11.500 13.500 20 22 11.500 30.500 3 22Z"/><path d="M22 24 30.500 32.500 22 41 13.500 32.500Z"/>', base: '<path d="M22 4 40 22 22 40 4 22Z"/>', home: '<path d="M6 7H38V23L22 39 6 23Z"/>' };
+function basePath(days, picked, { count, all }) {
   const isDone = d => d.games.length > 0 && !d.wait && d.games.every(isFinal);
-  const SHAPE = { deck: '<circle cx="34" cy="34" r="27"/>', mound: '<rect x="2" y="25" width="64" height="18" rx="4"/>', home: '<path d="M8 8H60V34L34 62 8 34Z"/>', base: '<path d="M34 4 64 34 34 64 4 34Z"/>' };
-  const RING = { deck: '<circle cx="34" cy="34" r="35"/>', mound: '<rect x="-6" y="17" width="80" height="34" rx="9"/>', home: '<path d="M-2 -2H70V38L34 75 -2 38Z"/>', base: '<path d="M34 -9 77 34 34 77 -9 34Z"/>' };
-  const kind = k => (k.startsWith('deck') ? 'deck' : k === 'mound' || k === 'home' ? k : 'base');
-  const stops = shown.map((d, i) => {
-    const k = spots[i], done = isDone(d), n = count(d), sure = d.games.length + d.wait;
-    const note = done ? `${n} final` : !sure ? 'if needed' : `${n} game${n === 1 ? '' : 's'}`;
-    return `<button type="button" class="if-stop if-${k}${done ? ' done' : ''}${d.day === picked ? ' on' : ''}" data-day="${d.day}" aria-pressed="${d.day === picked}">
-      <svg viewBox="0 0 68 68" aria-hidden="true"><g class="if-ring">${RING[kind(k)]}</g><g class="if-shape">${SHAPE[kind(k)]}</g>${done ? `<path class="if-tick" d="${k === 'mound' ? 'M28 34l4 4 8-8' : 'M24 34l7 7 13-14'}"/>` : ''}</svg>
-      <span class="if-lab"><b><span class="if-full">${esc(DAY_NAMES[d.day] || d.day)}</span><span class="if-abbr">${esc(d.day)}</span></b><small>${note}</small></span></button>`;
-  });
-  const unused = SPOTS.slice(0, skip).map(k => `<span class="if-stop if-${k} if-none" aria-hidden="true"><svg viewBox="0 0 68 68"><g class="if-shape">${SHAPE.base}</g></svg><span class="if-lab"><small>No games</small></span></span>`);
-  // The basepath fills in as days are finished.
-  const path = [[170, 326], ...CORNER.slice(0, skip)];
-  const bases = shown.slice(-(4 - skip));
-  let run = 0; while (run < bases.length && isDone(bases[run])) run++;
-  const pts = run ? [...path, ...CORNER.slice(skip, skip + run)] : [];
-  const mound = spots.includes('mound');
-  return `<div class="infield${mound ? ' has-mound' : ''}" role="group" aria-label="Game days">
-    <svg class="if-dirt" viewBox="0 0 340 370" aria-hidden="true"><path class="if-grass" d="M170 34 316 180 170 326 24 180Z"/>${mound ? '<circle class="if-hill" cx="170" cy="198" r="44"/>' : ''}${pts.length ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}"/>` : ''}</svg>
-    <div class="if-left"><b>${left}</b><span>${leftNote}</span></div>${unused.join('')}${stops.join('')}</div>`;
+  let run = true;
+  const stop = (k, day, name, note, done, line, label) => `<button type="button" class="bp-stop${done ? ' done' : ''}${line ? ' run' : ''}${picked === day ? ' on' : ''}" data-day="${day || ''}" aria-pressed="${picked === day}" aria-label="${esc(label)}">
+      <svg class="bp-${k}" viewBox="-5 -5 54 54" aria-hidden="true"><g class="bp-ring">${k === 'home' ? '<path d="M-1 0H45V26L22 49 -1 26Z"/>' : '<path d="M22 -5 49 22 22 49 -5 22Z"/>'}</g><g class="bp-shape">${BASE[k]}</g>${done && k !== 'all' ? '<path class="bp-tick" d="M14.500 22.500 20 28 30 17"/>' : ''}</svg>
+      <b>${name}</b><small>${note}</small></button>`;
+  const word = (n, w) => `${n}<span class="bp-w"> ${w}</span>`;
+  return `<div class="bp${days.length > 5 ? ' bp-many' : ''}" role="group" aria-label="Game days">${stop('all', null, '<span class="bp-full">Full week</span><span class="bp-abbr">All</span>', word(all, all === 1 ? 'game' : 'games'), false, false, `Full week, ${all} games`)}${days.map((d, i) => {
+    const done = isDone(d), n = count(d), sure = d.games.length + d.wait, name = DAY_NAMES[d.day] || d.day; run &&= done;
+    return stop(i === days.length - 1 ? 'home' : 'base', d.day, `<span class="bp-full">${esc(name)}</span><span class="bp-abbr">${esc(d.day)}</span>`, done ? word(n, 'final') : sure ? word(n, n === 1 ? 'game' : 'games') : 'if needed', done, run, `${name}, ${n} ${done ? 'final' : n === 1 ? 'game' : 'games'}`);
+  }).join('')}</div>`;
 }
 
 // Cards or the list: this device's choice, kept for next time.
@@ -220,9 +206,9 @@ export function renderSchedule() {
   const unplayed = games.filter(g => !isFinal(g));
   const days = weekDays(s, ui.week, games);
   const firstOpenDay = unplayed[0]?.day;
-  // The day on screen: the one picked, or the next one to play.
-  if (!days.some(d => d.day === ui.day)) ui.day = firstOpenDay ?? days[days.length - 1]?.day ?? null;
-  const today = days.find(d => d.day === ui.day) || { games: [], wait: 0, maybe: 0 };
+  // On screen: every day of the week, or the one picked on the base path.
+  if (!days.some(d => d.day === ui.day)) ui.day = null;
+  const today = days.find(d => d.day === ui.day), onView = today ? [today] : days;
   // Filter (All games unless the commissioner picks another; the sim buttons
   // still cover the whole week). A game counts as ranked if either team was
   // ranked in the poll in effect when it was played (the latest poll if not).
@@ -233,7 +219,7 @@ export function renderSchedule() {
   const sf = ui.schedFilter, filtering = sf !== 'all';
   const keep = sf === 'ranked' ? g => rankedIn(g) >= 1 : sf === 'top' ? g => rankedIn(g) === 2
     : sf.startsWith('conf:') ? (c => g => s.teams[g.home]?.conference === c || s.teams[g.away]?.conference === c)(sf.slice(5)) : () => true;
-  const shown = games.filter(g => g.day === ui.day && keep(g));
+  const lists = onView.map(d => ({ ...d, list: d.games.filter(keep), name: DAY_NAMES[d.day] || esc(d.day) })), shown = lists.flatMap(d => d.list), sure = onView.reduce((n, d) => n + d.games.length + d.wait, 0);
   const filterName = sf === 'ranked' ? 'ranked-team' : sf === 'top' ? 'ranked vs. ranked' : sf.startsWith('conf:') ? sf.slice(5) : '';
   const fchip = (v, label, extra = '') => `<button type="button" class="fchip ${sf === v ? 'active' : ''}" data-sf="${esc(v)}" aria-pressed="${sf === v}"${extra}>${label}</button>`;
   const filterBar = `<div class="sched-filter" role="group" aria-label="Filter games">
@@ -244,27 +230,35 @@ export function renderSchedule() {
   const isDone = w => s.games.filter(g => g.week === w).every(isFinal);
   const finals = s.games.filter(isFinal).length;
   const regLeft = s.games.filter(g => g.type === 'regular' && !isFinal(g)).length;
-  const R = regWeeksOf(s), dayName = DAY_NAMES[ui.day] || esc(ui.day || '');
+  const R = regWeeksOf(s);
   const post0 = week.some(g => g.type !== 'regular');
-  const openDays = days.filter(d => d.wait || d.games.some(g => !isFinal(g))).length;
   const wkBtn = w => { const name = w > R ? weekName(w, s) : `Week ${w}`;
     return `<button type="button" class="wk ${w === ui.week ? 'active' : ''} ${isDone(w) ? 'done' : ''}" data-week="${w}" aria-pressed="${w === ui.week}" aria-label="${esc(name)}${isDone(w) ? ', finished' : ''}" title="${esc(name)}"><span class="wk-d"><i></i><b>${w > R ? '' : w}</b></span>${w > R ? `<span>${esc(name)}</span>` : ''}</button>`; };
   const regW = weeks.filter(w => w <= R), postW = weeks.filter(w => w > R);
-  // Once the day is final, a base to press for the next one (or next week).
-  const later = days[days.indexOf(today) + 1], nextWeek = weeks.find(w => w > ui.week);
-  const dayDone = today.games.length > 0 && !today.wait && today.games.every(isFinal);
+  // Once the day (or the week) is final, a base to press for the next one.
+  const later = today && days[days.indexOf(today) + 1], nextWeek = weeks.find(w => w > ui.week);
+  const dayDone = onView.some(d => d.games.length) && onView.every(d => !d.wait && d.games.every(isFinal));
   const go = !dayDone ? null : later ? { day: later.day, label: DAY_NAMES[later.day] || later.day } : nextWeek ? { week: nextWeek, label: weekName(nextWeek, s) } : s.phase === 'selection' ? { href: '#/postseason', label: 'Selection' } : null;
   const nextBase = go ? `<button type="button" class="nx" data-next><span>Next<b>${esc(go.label)}</b></span><svg viewBox="0 0 100 100" aria-hidden="true"><path class="nx-b" d="M50 5 95 50 50 95 5 50Z"/><path class="nx-a" d="M34 50H65M53 37 66 50 53 63"/></svg></button>` : '';
-  const waiting = today.wait || today.maybe;
-  const empty = filtering && today.games.length ? `No ${esc(filterName)} games on ${dayName}. <button class="btn sm" id="sf-clear">Show all games</button>`
-    : waiting ? `${dayName}'s matchups are set once the games before it are final.${today.wait ? '' : ' It is only played if necessary.'}` : 'No games this week.';
+  const count = (n, of) => (filtering ? `${n} of ${of} games` : `${of} game${of === 1 ? '' : 's'}`);
+  const unset = d => `${d.name}'s matchups are set once the games before it are final.${d.wait ? '' : ' It is only played if necessary.'}`;
+  const empty = filtering && games.length ? `No ${esc(filterName)} games ${today ? `on ${lists[0].name}` : 'this week'}. <button class="btn sm" id="sf-clear">Show all games</button>`
+    : today ? unset(lists[0]) : 'No games this week.';
+  const dayTitle = d => `${d.name}${d.games[0] ? `, ${gameDate(s, d.games[0])}` : ''}`, sureOf = d => d.games.length + d.wait;
+  // Days with nothing to show are left out when filtering.
+  const groups = lists.filter(d => d.list.length || (!filtering && (d.wait || d.maybe)));
+  const list = !shown.length && (today || !groups.length) ? `<div class="empty">${empty}</div>`
+    : schedView === 'list' ? gameBoard(today ? [{ games: shown }] : groups.map(d => ({ games: d.list, title: dayTitle(d), note: sureOf(d) ? count(d.list.length, sureOf(d)) : 'if needed', done: !d.wait && d.games.length > 0 && d.games.every(isFinal), text: d.list.length ? '' : unset(d) })))
+      : today ? `<div class="games">${shown.map(gameCard).join('')}</div>`
+        : groups.map(d => `<section class="day-group"><h3 class="day-sub">${dayTitle(d)} <span class="muted small">${sureOf(d) ? count(d.list.length, sureOf(d)) : 'if needed'}</span></h3>${d.list.length ? `<div class="games">${d.list.map(gameCard).join('')}</div>` : `<div class="empty">${unset(d)}</div>`}</section>`).join('');
   app.innerHTML = `
     <section class="sch-hero">
       <div class="sch-lead">
         <div class="sch-kick">${s.year} schedule<span>${finals} of ${s.games.length} games final</span></div>
         <h1>${esc(weekName(ui.week, s))}</h1>
-        <div class="wks" role="group" aria-label="Week">${regW.map(wkBtn).join('')}</div>
-        ${postW.length ? `<div class="wks wks-post" role="group" aria-label="Postseason">${postW.map(wkBtn).join('')}</div>` : ''}
+        <div class="wks-all"><div class="wks" role="group" aria-label="Week">${regW.map(wkBtn).join('')}</div>
+        ${postW.length ? `<div class="wks wks-post" role="group" aria-label="Postseason">${postW.map(wkBtn).join('')}</div>` : ''}</div>
+        ${days.length ? basePath(days, ui.day, { count: d => (filtering ? d.games.filter(keep).length : sureOf(d)), all: filtering ? games.filter(keep).length : days.reduce((n, d) => n + sureOf(d), 0) }) : ''}
         <div class="sch-acts">
           ${firstOpenDay ? `<button class="btn primary" id="w-day">🎲 Sim ${DAY_NAMES[firstOpenDay] || firstOpenDay}</button>` : ''}
           ${unplayed.length ? `<button class="btn" id="w-sim">🎲 Sim week${post0 ? '' : ` (${unplayed.length})`}</button>` : ''}
@@ -272,17 +266,15 @@ export function renderSchedule() {
           ${ui.week <= R ? '<button class="btn" id="w-add">+ Add game</button>' : ''}
         </div>
       </div>
-      ${days.length ? infield(days, ui.day, { count: d => (filtering ? d.games.filter(keep).length : d.games.length + d.wait),
-        ...(post0 ? { left: openDays, leftNote: openDays === 1 ? 'day to play' : 'days to play' } : { left: unplayed.length, leftNote: unplayed.length === 1 ? 'game to play' : 'games to play' }) }) : ''}
     </section>
     ${filterBar}
     ${tourneyStandings(s, games)}
-    ${ui.day ? `<div class="day-row"><h2 class="day-head">${dayName}${today.games[0] ? `, ${gameDate(s, today.games[0])}` : ''} <span class="muted small">${filtering ? `${shown.length} of ${today.games.length} games` : `${today.games.length + today.wait} game${today.games.length + today.wait === 1 ? '' : 's'}`}${today.games[0] ? ` · times in your time zone (${esc(zoneText(s, today.games[0]))})` : ''}</span></h2><div class="day-side">${nextBase}${viewSwitch()}</div></div>` : ''}
-    ${shown.length ? (schedView === 'list' ? gameBoard(shown) : `<div class="games">${shown.map(gameCard).join('')}</div>`) : `<div class="empty">${empty}</div>`}
+    ${days.length ? `<div class="day-row"><h2 class="day-head">${today ? dayTitle(lists[0]) : 'Full week'} <span class="muted small">${count(shown.length, sure)}${shown[0] ? ` · times in your time zone (${esc(zoneText(s, shown[0]))})` : ''}</span></h2><div class="day-side">${nextBase}${viewSwitch()}</div></div>` : ''}
+    ${list}
     ${nextBase && shown.length > 3 ? `<div class="nx-end">${nextBase}</div>` : ''}
-    <p class="small muted" style="margin-top:16px">Pick a day on the diamond. Click a game to enter its line score by inning or simulate it. Percentages are pre-game win chances from the teams' OFF, PIT and DEF ratings and the day's starting pitchers (Friday aces, Saturday and Sunday starters, midweek arms). Rotation order and starters can be changed in the game editor. Records show the conference record in parentheses.</p>`;
+    <p class="small muted" style="margin-top:16px">Pick a base to see one day, or Full week for all of them. Click a game to enter its line score by inning or simulate it. Percentages are pre-game win chances from the teams' OFF, PIT and DEF ratings and the day's starting pitchers (Friday aces, Saturday and Sunday starters, midweek arms). Rotation order and starters can be changed in the game editor. Records show the conference record in parentheses.</p>`;
   $$('[data-week]').forEach(b => (b.onclick = () => { ui.week = Number(b.dataset.week); ui.day = null; renderSchedule(); }));
-  $$('[data-day]').forEach(b => (b.onclick = () => { ui.day = b.dataset.day; renderSchedule(); $(`[data-day="${ui.day}"]`)?.focus({ preventScroll: true }); }));
+  $$('[data-day]').forEach(b => (b.onclick = () => { ui.day = b.dataset.day || null; renderSchedule(); $(`[data-day="${ui.day || ''}"]`)?.focus({ preventScroll: true }); }));
   $$('[data-next]').forEach(b => (b.onclick = () => {
     if (go.href) { location.hash = go.href; return; }
     if (go.week) { ui.week = go.week; ui.day = null; } else ui.day = go.day;
@@ -296,15 +288,15 @@ export function renderSchedule() {
   const tsd = $('details.tstand'); if (tsd) tsd.ontoggle = () => { ui.tstandOpen = tsd.open; };
   if ($('#sf-clear')) $('#sf-clear').onclick = () => { ui.schedFilter = 'all'; renderSchedule(); };
   bindGameCards();
-  if ($('#w-day')) $('#w-day').onclick = () => { ui.day = firstOpenDay; simAndReport(g => g.week === ui.week && g.day === firstOpenDay, `on ${DAY_NAMES[firstOpenDay] || firstOpenDay}`); };
-  if ($('#w-sim')) $('#w-sim').onclick = () => { ui.day = null; simAndReport(g => g.week === ui.week, `in ${weekName(ui.week, s)}`); };
+  if ($('#w-day')) $('#w-day').onclick = () => { if (ui.day) ui.day = firstOpenDay; simAndReport(g => g.week === ui.week && g.day === firstOpenDay, `on ${DAY_NAMES[firstOpenDay] || firstOpenDay}`); };
+  if ($('#w-sim')) $('#w-sim').onclick = () => { simAndReport(g => g.week === ui.week, `in ${weekName(ui.week, s)}`); };
   if ($('#w-rest')) $('#w-rest').onclick = () => {
     if (!confirm(`Simulate all ${regLeft} remaining regular-season games? Every result stays editable.`)) return;
     simAndReport(g => g.type === 'regular', 'in the regular season');
   };
   if ($('#w-add')) $('#w-add').onclick = () => {
     const g = addGame(s, { week: ui.week, day: 'Tue' });
-    ui.day = 'Tue';
+    if (ui.day) ui.day = 'Tue';
     openGame(g.id, { isNew: true });
   };
 }

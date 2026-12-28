@@ -214,12 +214,10 @@ under way once when `POLL_RULES` goes up, never edited polls.
 ## Schedule page (December 2026)
 
 The owner picked this design: the diamond is the linchpin of the look.
-`infield` in `js/views-season.js` draws a week's game days as bases. The last
-four days are always the bases, ending at home plate; a fifth day is the
-on-deck circle, a sixth the pitching rubber, a seventh the other on-deck
-circle, and those only appear when needed. `weekDays` lists the days, with
-postseason days whose matchups aren't set yet. One day's games show at a time
-(`ui.day`). `gameCard` in `js/ui.js` is the two-color card: conference games
+The week's days were bases of a big infield until he asked for less space: now `basePath` in `js/views-season.js` is a straight line under the week
+counter, a base for every game day, however many, ending at home plate. **The page opens on the full week** (his idea), every day's games under its own
+heading; a base shows only that day (`ui.day`, null is the full week). `weekDays` lists the days, with postseason days whose matchups aren't set yet. The
+Recruiting page still has the infield (`.infield`, `.if-*`). `gameCard` in `js/ui.js` is the two-color card: conference games
 hang a tab with the conference logo that must not cover the diamond; the diamond's line is split by each team's win
 chance and turns all the winner's color (`oddsLine`, the owner's idea); the rank
 sits by the name, and the record line is overall (conference). Last 5 in the
@@ -228,8 +226,8 @@ opponents in a panel on hover (`bindPopups`, shared with the poll). The poll's w
 the Rankings page is the same diamonds (`.wks-poll`).
 
 **Cards or list** (his pick, 17C on the design canvas): `viewSwitch` beside the day's heading, `gameBoard` in `js/ui.js` and `.lb-*`. The list is a ballpark
-scoreboard in the site's own light colors (he had the black changed to white), every game inning by inning, runs as diamonds in the team's color. One set of markup, laid out by container width: below 1080 px the time and
-series go on a line above the teams, below 620 the innings go. Every row shows the logo its card would (`logo` in `boardRow`: conference, NCAA or MCSWS). The choice is kept on the device (`VIEW_KEY`), not in the league; cards are the default. Anything new on
+scoreboard in the site's own light colors (he had the black changed to white), every game inning by inning, runs as diamonds in the team's color. One set of markup, laid out by container width: below 1200 px the time and
+series go on a line above the teams, below 620 the innings go. The innings start right after the longest name and record on the page (one subgrid for the whole board, `--name`), and a week gets a bar per day. Every row shows the logo its card would (`logo` in `boardRow`: conference, NCAA or MCSWS). The choice is kept on the device (`VIEW_KEY`), not in the league; cards are the default. Anything new on
 a game card has to go on a list row too.
 
 ## Neutral-site tournaments (December 2026)

@@ -111,7 +111,7 @@ try:
             pg.click(f"[data-pspan='{k}']"); assert pg.locator(".rec-list li").count() > 50, k
         assert "No-hitters" in pg.inner_text("#app") and "Week" in pg.inner_text(".rec-list")
         # Score entry: this season's head to head once two teams have met, and not before.
-        pg.goto(url + "#/schedule"); pg.click("[data-week='10']"); pg.wait_for_selector(".infield")
+        pg.goto(url + "#/schedule"); pg.click("[data-week='10']"); pg.wait_for_selector(".bp"); pg.locator(".bp-stop").nth(1).click(); pg.wait_for_timeout(150)
         def met():
             out = []
             for i in range(min(8, pg.locator(".game.upcoming").count())):
@@ -122,7 +122,7 @@ try:
             return out
         first = met()
         for _ in range(6):
-            if pg.locator(".if-stop.on").get_attribute("data-day") == "Sun": break
+            if pg.locator(".bp-stop.on").get_attribute("data-day") == "Sun": break
             pg.click("#w-day"); pg.wait_for_timeout(300); pg.locator("[data-next]").first.click(); pg.wait_for_timeout(200)
         last = met(); print("head to head, first and last day:", first, last)
         assert 0 in first and max(last) >= 1, "met earlier in the weekend"

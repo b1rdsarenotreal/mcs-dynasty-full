@@ -1,20 +1,20 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261228094940';
-import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228094940';
-import { LOGO_ALIASES } from './data.js?v=20261228094940';
-import { ovr, winProbability } from './sim.js?v=20261228094940';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228094940';
-import { latestPoll, pollRankMap } from './polls.js?v=20261228094940';
-import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228094940';
-import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228094940';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228094940';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228094940';
-import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228094940';
-import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228094940';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228094940';
-import { esc, hexCode } from './util.js?v=20261228094940';
+import { saveLeague } from './store.js?v=20261228101246';
+import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228101246';
+import { LOGO_ALIASES } from './data.js?v=20261228101246';
+import { ovr, winProbability } from './sim.js?v=20261228101246';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228101246';
+import { latestPoll, pollRankMap } from './polls.js?v=20261228101246';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228101246';
+import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228101246';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228101246';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228101246';
+import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228101246';
+import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228101246';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228101246';
+import { esc, hexCode } from './util.js?v=20261228101246';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -137,7 +137,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261228094940';
+export { wsShort } from './util.js?v=20261228101246';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -304,12 +304,13 @@ export function gameCard(g) {
 // The same day as a list (the owner's pick, 17C): one ballpark scoreboard, every game inning by
 // inning. Innings with runs are diamonds in the team's color. Without room for that it's teams, runs,
 // hits and errors, with the time and the series on a line above.
-export function gameBoard(games) {
-  const s = S(), n = Math.max(7, ...games.filter(isFinal).map(g => Math.max(g.homeLine.length, g.awayLine.length)));
+// Takes groups of games, a day each: `title` puts a bar with the day's name above them.
+export function gameBoard(groups) {
+  const s = S(), fin = groups.flatMap(d => d.games).filter(isFinal), n = Math.max(7, ...fin.map(g => Math.max(g.homeLine.length, g.awayLine.length)));
   const inn = Array.from({ length: n }, (_, i) => i);
-  return `<div class="lb"><div class="lb-board" style="--n:${n};--iw:${n <= 9 ? 34 : n <= 12 ? 28 : 23}px">
+  return `<div class="lb"><div class="lb-board${fin.length ? '' : ' lb-ahead'}" style="--n:${n};--iw:${n <= 9 ? 34 : n <= 12 ? 28 : 23}px">
     <div class="lb-head" aria-hidden="true"><span class="lb-when"></span><span></span>${inn.map(i => `<span class="lb-i">${i + 1}</span>`).join('')}<span class="lb-gap"></span><b>R</b><span>H</span><span>E</span></div>
-    <ul>${games.map(g => boardRow(s, g, n)).join('')}</ul></div></div>`;
+    <ul>${groups.map(d => `${d.title ? `<li class="lb-day${d.done ? ' done' : ''}"><h3>${baseMark(d.done ? '#009cde' : 'none', d.done ? '#009cde' : 'var(--muted)')}${d.title}</h3><span>${d.note}</span></li>` : ''}${d.games.map(g => boardRow(s, g, n)).join('')}${d.text ? `<li class="lb-text">${d.text}</li>` : ''}`).join('')}</ul></div></div>`;
 }
 function boardRow(s, g, n) {
   const fin = isFinal(g), w = fin ? winnerOf(g) : null, conf = gameConf(s, g), fav = fin ? null : favorite(s, g), ready = s.teams[g.home] && s.teams[g.away];
