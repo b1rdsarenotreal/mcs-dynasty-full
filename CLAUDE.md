@@ -227,8 +227,8 @@ full standings is small diamonds, wins in a row joined, with the scores and
 opponents in a panel on hover (`bindPopups`, shared with the poll). The poll's week picker on
 the Rankings page is the same diamonds (`.wks-poll`).
 
-**Cards or list** (his pick, 17C on the design canvas): `viewSwitch` beside the day's heading, `gameBoard` in `js/ui.js` and `.lb-*`. The list is a dark ballpark
-scoreboard, every game inning by inning, runs as diamonds in the team's color. One set of markup, laid out by container width: below 1080 px the time and
+**Cards or list** (his pick, 17C on the design canvas): `viewSwitch` beside the day's heading, `gameBoard` in `js/ui.js` and `.lb-*`. The list is a ballpark
+scoreboard in the site's own light colors (he had the black changed to white), every game inning by inning, runs as diamonds in the team's color. One set of markup, laid out by container width: below 1080 px the time and
 series go on a line above the teams, below 620 the innings go. Every row shows the logo its card would (`logo` in `boardRow`: conference, NCAA or MCSWS). The choice is kept on the device (`VIEW_KEY`), not in the league; cards are the default. Anything new on
 a game card has to go on a list row too.
 
