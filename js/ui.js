@@ -1,19 +1,19 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261227161823';
-import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261227161823';
-import { LOGO_ALIASES } from './data.js?v=20261227161823';
-import { ovr, winProbability } from './sim.js?v=20261227161823';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261227161823';
-import { latestPoll, pollRankMap } from './polls.js?v=20261227161823';
-import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261227161823';
-import { wsLogo } from './ws-logo.js?v=20261227161823';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261227161823';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261227161823';
-import { DAY_ORDER } from './schedule.js?v=20261227161823';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261227161823';
-import { esc, hexCode } from './util.js?v=20261227161823';
+import { saveLeague } from './store.js?v=20261227194613';
+import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261227194613';
+import { LOGO_ALIASES } from './data.js?v=20261227194613';
+import { ovr, winProbability } from './sim.js?v=20261227194613';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261227194613';
+import { latestPoll, pollRankMap } from './polls.js?v=20261227194613';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261227194613';
+import { wsLogo } from './ws-logo.js?v=20261227194613';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261227194613';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261227194613';
+import { DAY_ORDER } from './schedule.js?v=20261227194613';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261227194613';
+import { esc, hexCode } from './util.js?v=20261227194613';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -136,7 +136,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261227161823';
+export { wsShort } from './util.js?v=20261227194613';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));

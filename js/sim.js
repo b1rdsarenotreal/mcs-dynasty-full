@@ -4,7 +4,7 @@
 // after 5, and from the 8th inning each half starts with a runner on second.
 // A simulation is only a suggestion — the commissioner reviews and saves it.
 
-import { rng as makeRng } from './util.js?v=20261227161823';
+import { rng as makeRng } from './util.js?v=20261227194613';
 
 export const OVR_WEIGHTS = { off: 0.4, pit: 0.4, def: 0.2 };
 const ovrExact = t => t.off * OVR_WEIGHTS.off + t.pit * OVR_WEIGHTS.pit + t.def * OVR_WEIGHTS.def;
@@ -15,6 +15,10 @@ export function ovr(t) { return Math.round(t.off * OVR_WEIGHTS.off + t.pit * OVR
 const BASE = { k: 0.262, bb: 0.098, hbp: 0.018, hr: 0.0245, tri: 0.0068, dbl: 0.036, sgl: 0.135, err: 0.027 };
 const TALENT = 21; // rating points per unit of talent gap (lower = fewer upsets)
 
+// How often a batter can reach base: above 42% it counts half, and never over
+// 48%. Keeps mismatches one-sided without 20 and 30 run games.
+export const ON_SOFT = 0.42;
+export const onBase = on => Math.min(0.48, ON_SOFT + (on - ON_SOFT) * 0.5);
 function paProbs(off, pit, def, home, vol) {
   const t = (off - pit) / TALENT / vol;
   const d = (def - 70) / TALENT / vol;
@@ -29,6 +33,8 @@ function paProbs(off, pit, def, home, vol) {
     sgl: BASE.sgl * Math.exp(0.26 * t) * hitDef,
     err: BASE.err * Math.exp(-0.5 * d),
   };
+  const on = Object.values(p).reduce((a, b) => a + b, 0) - p.k;
+  if (on > ON_SOFT) for (const k in p) if (k !== 'k') p[k] *= onBase(on) / on;
   // Keep at least 28% of plate appearances ending in an out on a ball in play.
   const sum = Object.values(p).reduce((a, b) => a + b, 0);
   if (sum > 0.72) for (const k in p) p[k] *= 0.72 / sum;

@@ -67,6 +67,18 @@ for (const [h, a, he] of LINES) {
   assert.ok(Math.abs(w1 - w2) / N < 0.08, `win rate ${w1 / N} vs ${w2 / N}`); assert.ok(Math.abs(r1 - r2) / N / 2 < 0.7, `runs ${r1 / N / 2} vs ${r2 / N / 2}`);
 }
 
+// Even the widest mismatch in a big league stays believable: 20 runs is rare, 30 never happens
+// (the owner caught 39-0 and a 25-run inning), and the better team still wins.
+{
+  const [A, B] = [s.teams.Oklahoma, s.teams.Michigan], keep = [{ ...A }, { ...B }], gm = { ...g, home: 'Oklahoma', away: 'Michigan', neutral: true, id: 999998 }, N = 1500;
+  Object.assign(A, { off: 92, pit: 92, def: 80 }); Object.assign(B, { off: 54, pit: 51, def: 58 });
+  let c20 = 0, top = 0, inning = 0, w = 0;
+  for (let i = 0; i < N; i++) { const x = simResult(s, gm, i + 1); c20 += x.home.R >= 20; top = Math.max(top, x.home.R); inning = Math.max(inning, ...x.homeLine); w += x.home.R > x.away.R; }
+  console.log(`widest mismatch: 20+ ${(c20 / N * 100).toFixed(1)}%, most ${top}, biggest inning ${inning}, won ${(w / N * 100).toFixed(1)}%`);
+  assert.ok(c20 / N < 0.06 && top < 34 && inning < 22 && w / N > 0.95);
+  Object.assign(A, keep[0]); Object.assign(B, keep[1]);
+}
+
 // Coaches manage like real ones: rates per team per game from 20 real college
 // box scores (about 1 pinch hitter, 1.3 pinch runners, 2.2 pitchers, one
 // complete game in four or five, 3.7 pitches a batter).

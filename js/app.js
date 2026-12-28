@@ -1,17 +1,17 @@
 // App shell: loading the dynasty, the top bar, and page routing.
 
-import { loadLeague, saveLeague } from './store.js?v=20261227161823';
-import { loadLogoTable } from './logos.js?v=20261227161823';
-import { newLeague, afterChange, migrateLeague, syncRecruits } from './league.js?v=20261227161823';
-import { ctx, app, cache, persist, esc } from './ui.js?v=20261227161823';
-import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261227161823';
-import { renderRecruiting, renderRecruit } from './views-recruiting.js?v=20261227161823';
-import { bindSearch } from './search.js?v=20261227161823';
-import { renderRecords } from './views-records.js?v=20261227161823';
-import { renderAwards } from './views-awards.js?v=20261227161823';
-import { renderBrackets } from './views-brackets.js?v=20261227161823';
-import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261227161823';
-import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261227161823';
+import { loadLeague, saveLeague } from './store.js?v=20261227194613';
+import { loadLogoTable } from './logos.js?v=20261227194613';
+import { newLeague, afterChange, migrateLeague, syncRecruits } from './league.js?v=20261227194613';
+import { ctx, app, cache, persist, esc } from './ui.js?v=20261227194613';
+import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261227194613';
+import { renderRecruiting, renderRecruit } from './views-recruiting.js?v=20261227194613';
+import { bindSearch } from './search.js?v=20261227194613';
+import { renderRecords } from './views-records.js?v=20261227194613';
+import { renderAwards } from './views-awards.js?v=20261227194613';
+import { renderBrackets } from './views-brackets.js?v=20261227194613';
+import { renderStats, renderPlayer, statTabs } from './views-players.js?v=20261227194613';
+import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261227194613';
 
 const VIEWS = { home: 'Home', schedule: 'Schedule', standings: 'Standings', rankings: 'Rankings', recruiting: 'Recruiting', postseason: 'Postseason', offseason: 'Offseason', teams: 'Teams', stats: 'Stats', conferences: 'Conferences', history: 'History', coaches: 'Coaches', records: 'Records', settings: 'Settings' };
 // One tab on the top bar with the rest in a menu under it.

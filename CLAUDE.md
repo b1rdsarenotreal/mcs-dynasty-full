@@ -159,10 +159,14 @@ older saved boxes don't have them.
 
 The owner gave box scores of 271 international men's games (2022-2026) and asked for the feel of men's softball, not a one-to-one match.
 `BASE` in `js/game.js` goes about two thirds of the way from the old rates to evenly matched senior and U-23 games. Per team per game, old /
-men's / now: runs 4.3 / 3.5 / 4.1, average .260 / .222 / .238, strikeouts 19% / 32% / 27%, walks 8% / 10.6% / 9.8%, doubles 1.4 / .8 / 1.1, shutouts
-20% / 29% / 23%, pitchers 2.3 / 1.9 / 2.1, complete games 19% / 38% / 26%, pinch runners fewer, wild pitches .5 / 1.1 / .8, 3.8 pitches a batter. The caps
+men's / now: runs 4.3 / 3.5 / 3.9, average .260 / .222 / .232, strikeouts 19% / 32% / 27%, walks 8% / 10.6% / 9.8%, doubles 1.4 / .8 / 1.1, shutouts
+20% / 29% / 21%, pitchers 2.3 / 1.9 / 2.1, complete games 19% / 38% / 26%, pinch runners fewer, wild pitches .5 / 1.1 / .8, 3.8 pitches a batter. The caps
 on plate appearances that don't end with a ball in play out (.74, and .72 in `js/sim.js`) went up with strikeouts: lower ones blunt mismatches. `js/sim.js` moved in step, and
 `winProbability` still fits. Long-run balance didn't change.
+
+Those higher caps also let strong lineups reach base over half the time against weak pitching (few strikeouts to use up the cap): the owner got 39-0, 36-0 and
+a 25-run inning in 2020. `onBase` in `js/sim.js` (used by both engines) is a separate limit on reaching base: it counts half above .42 and stops at .48. On his
+68-team 2020, games of 20+ runs per 1,000: 8 before the retune, 11 with it (20 in his actual season), 2 now, none of 30+; favorites win as often as before.
 
 ## The owner's own recruits (December 2026)
 

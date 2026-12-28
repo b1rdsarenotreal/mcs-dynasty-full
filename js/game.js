@@ -10,8 +10,9 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261227161823';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261227161823';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261227194613';
+import { ON_SOFT, onBase } from './sim.js?v=20261227194613';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261227194613';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 // Set about two thirds of the way from the old numbers (MCS Dynasty's) to 271
@@ -82,6 +83,10 @@ function paProbs(bs, b, fs, p, home, vol, tiredBf) {
     sgl: BASE.sgl * Math.exp(0.26 * t + 0.17 * con + 0.04 * spd - 0.12 * mov - 0.06 * stf) * hitDef,
     err: BASE.err * Math.exp(-0.5 * d + 0.05 * spd),
   };
+  // Reaching base has its own limit. Without one a strong lineup facing weak
+  // pitching (few strikeouts) reached so often that innings never ended.
+  let on = 0; for (const k of CODES) if (k !== 'k') on += q[k];
+  if (on > ON_SOFT) { const to = onBase(on); for (const k of CODES) if (k !== 'k') q[k] *= to / on; }
   let sum = 0; for (const k of CODES) sum += q[k];
   if (sum > 0.74) { for (const k of CODES) q[k] *= 0.74 / sum; sum = 0.74; }
   q.sum = sum;
