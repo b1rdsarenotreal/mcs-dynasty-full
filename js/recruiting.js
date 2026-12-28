@@ -19,13 +19,13 @@
 // goes in order, best first, each holding a spot at the school he'd pick, so an
 // early commitment never takes the spot of a better recruit who wants it.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228130305';
-import { cityPoint, miles } from './geo.js?v=20261228130305';
-import { canadaPoint } from './hotbeds.js?v=20261228130305';
-import { overall, current } from './roster.js?v=20261228130305';
-import { records, isFinal, winnerOf } from './standings.js?v=20261228130305';
-import { regWeeksOf, postWeeks } from './postseason.js?v=20261228130305';
-import { openSpots, incumbent, recruitValue, ceilingText } from './offseason.js?v=20261228130305';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228134302';
+import { cityPoint, miles } from './geo.js?v=20261228134302';
+import { canadaPoint } from './hotbeds.js?v=20261228134302';
+import { overall, current } from './roster.js?v=20261228134302';
+import { records, isFinal, winnerOf } from './standings.js?v=20261228134302';
+import { regWeeksOf, postWeeks } from './postseason.js?v=20261228134302';
+import { openSpots, incumbent, recruitValue, ceilingText } from './offseason.js?v=20261228134302';
 
 export const HISTORY = 150, SIGNING_DAY = 99;
 const roll = key => rng(hashStr(key))();
@@ -186,6 +186,24 @@ export function advanceRace(season, facts, through = weeksDone(season)) {
       news('flip', p.id, to, { from: c.c }); c.c = to; c.cw = w; c.flip = 1; c.l = [[to, 100]]; if (c.h) note(c, w, [[to, 100]]);
     }
     for (const [p, c, i] of today) { c.c = i; c.cw = w; c.l = [[i, 100]]; delete c.v; if (c.h) note(c, w, [[i, 100]]); news('commit', p.id, i); }
+  }
+  return n;
+}
+
+// A roster changed so that fewer spots open up: the last to commit there look around again.
+// The commissioner's own calls stay.
+export function reopenFull(season, schools) {
+  const R = season.recruits; if (!R?.pool) return 0;
+  let n = 0;
+  for (const s of schools) {
+    const i = R.schools.indexOf(s), left = openSpots((season.rosters[s]?.players || []).filter(p => p.cls < 4));
+    const mine = R.pool.filter(p => R.cards[p.id].c === i).sort((a, b) => (R.cards[b.id].f || 0) - (R.cards[a.id].f || 0) || R.cards[a.id].cw - R.cards[b.id].cw || a.nat - b.nat);
+    for (const p of mine) {
+      const c = R.cards[p.id], k = left.indexOf(p.pos); if (k >= 0) { left.splice(k, 1); continue; }
+      if (c.f) continue;
+      delete c.c; delete c.cw; c.l = []; delete c.n; if (c.d !== SIGNING_DAY) c.d = Math.max(c.d, R.w + 2);
+      R.news.push({ w: Math.max(0, R.w), k: 'open', id: p.id, s: i, full: 1 }); n++;
+    }
   }
   return n;
 }

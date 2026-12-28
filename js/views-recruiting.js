@@ -3,15 +3,15 @@
 // commitments, visits, each team's class, and a page for every recruit.
 // The look is the owner's pick: 15A to 15D on the design board.
 
-import { ctx, app, S, $, $$, esc, toast, changed, logoImg, teamInfo, teamHref, teamBlock, teamBg, readableOn } from './ui.js?v=20261228130305';
-import { overall, playerIndex } from './roster.js?v=20261228130305';
-import { playerHref } from './boxscore.js?v=20261228130305';
-import { records } from './standings.js?v=20261228130305';
-import { regWeeksOf } from './postseason.js?v=20261228130305';
-import { weekName, offseasonPlan } from './league.js?v=20261228130305';
-import { cityPoint } from './geo.js?v=20261228130305';
-import { ceilingText } from './offseason.js?v=20261228130305';
-import { SIGNING_DAY, HISTORY, WANTS, wants, wantLevel, tripHome, classesSoFar, movers, roomFor, sendRecruit } from './recruiting.js?v=20261228130305';
+import { ctx, app, S, $, $$, esc, toast, changed, logoImg, teamInfo, teamHref, teamBlock, teamBg, readableOn } from './ui.js?v=20261228134302';
+import { overall, playerIndex } from './roster.js?v=20261228134302';
+import { playerHref } from './boxscore.js?v=20261228134302';
+import { records } from './standings.js?v=20261228134302';
+import { regWeeksOf } from './postseason.js?v=20261228134302';
+import { weekName, offseasonPlan } from './league.js?v=20261228134302';
+import { cityPoint } from './geo.js?v=20261228134302';
+import { ceilingText } from './offseason.js?v=20261228134302';
+import { SIGNING_DAY, HISTORY, WANTS, wants, wantLevel, tripHome, classesSoFar, movers, roomFor, sendRecruit } from './recruiting.js?v=20261228134302';
 
 const ui = { base: '', show: 50, status: '', pos: '', state: '', team: '', weeks: 3 };
 const TABS = { '': 'Home', top: 'Top recruits', classes: 'Class rankings', commits: 'Commitments', visits: 'Visits', team: 'By team' };
@@ -71,7 +71,7 @@ const classRow = x => `<a class="rx-cls" href="${teamPage(x.school)}"><span clas
 // ---------- what happened ----------
 
 const NEWS = {
-  commit: (p, t) => `${link(p)} commits to <b>${esc(t)}</b>`, flip: (p, t, f) => `${link(p)} flips from ${esc(f)} to <b>${esc(t)}</b>`, open: (p, t) => `${link(p)} backs out of his commitment to <b>${esc(t)}</b>`,
+  commit: (p, t) => `${link(p)} commits to <b>${esc(t)}</b>`, flip: (p, t, f) => `${link(p)} flips from ${esc(f)} to <b>${esc(t)}</b>`, open: (p, t, f, x) => (x.full ? `${link(p)} is looking again: <b>${esc(t)}</b> has no spot left for him` : `${link(p)} backs out of his commitment to <b>${esc(t)}</b>`),
   call: (p, t) => `${link(p)} goes to <b>${esc(t)}</b> on your call`, lead: (p, t, f) => `<b>${esc(t)}</b> passes ${esc(f)} for ${link(p)}`, visit: (p, t) => `${link(p)} visited <b>${esc(t)}</b>`,
   cut: (p, t, f, x) => `${link(p)} is down to ${word(x.n)} schools, with <b>${esc(t)}</b> in front`,
 };
@@ -219,7 +219,7 @@ export function renderRecruit(id) {
   const spots = s => { const x = classesSoFar(cur).find(y => y.school === s); return x ? Math.max(0, x.spots.filter(k => k === p.pos).length - x.list.filter(q => q.pos === p.pos).length) : 0; };
   const row = ([t, v]) => { const i = B.R.schools.indexOf(t), far = tripHome(p.home, cityPoint(cur.teams[t].city)), been = B.R.news.find(x => x.id === id && x.k === 'visit' && x.s === i), r = recs[t], k = spots(t); const place = p.country && p.country !== 'CAN' ? 'From overseas' : far < 15 ? 'In his hometown' : `${Math.round(far / 10) * 10 >= 1000 ? (Math.round(far / 10) * 10).toLocaleString('en-US') : Math.max(10, Math.round(far / 10) * 10)} miles from home`;
     return `<div class="rx-sch">${logo(t, 40)}<span class="rx-grow"><a class="rx-name" href="${teamPage(t)}">${esc(t)}</a><small>${r && r.w + r.l ? `${r.w}-${r.l} this season` : 'Season not started'}</small></span><span><span>${place}</span><small>${k ? `${pl(k, `spot`)} open at ${p.pos === 'P' ? 'pitcher' : POS[p.pos].toLowerCase()}` : 'No spot open now'}</small></span><span>${been ? `Visited ${B.when(been.w)}` : c.v?.[0] === i && B.s.phase !== 'complete' ? `Visits ${B.when(c.v[1])}` : 'No visit yet'}</span><strong>${v}%</strong></div>`; };
-  const SAY = { commit: x => `Commits to ${x.t}`, flip: x => `Flips from ${B.R.schools[x.from]} to ${x.t}`, open: x => `Backs out at ${x.t}`, call: x => `Sent to ${x.t} by you`, lead: x => `${x.t} takes the lead`, visit: x => `Visited ${x.t}`, cut: x => `Down to ${word(x.n)} schools` };
+  const SAY = { commit: x => `Commits to ${x.t}`, flip: x => `Flips from ${B.R.schools[x.from]} to ${x.t}`, open: x => (x.full ? `No spot left at ${x.t}` : `Backs out at ${x.t}`), call: x => `Sent to ${x.t} by you`, lead: x => `${x.t} takes the lead`, visit: x => `Visited ${x.t}`, cut: x => `Down to ${word(x.n)} schools` };
   const story = [...(B.signing && to ? [{ w: 99, t: to, txt: B.how[id]?.flip ? `Flips from ${B.how[id].flip} and signs with ${to}` : `Signs with ${to}`, when: 'Signing Day' }] : []), ...B.R.news.filter(x => x.id === id).map(x => ({ ...x, t: B.R.schools[x.s] })).reverse().map(x => ({ t: x.k === 'cut' ? null : x.t, txt: SAY[x.k](x), when: B.when(x.w) })), { t: null, txt: `Ranked No. ${p.nat} in the class`, when: 'Preseason' }];
   const canCall = cur.phase !== 'complete', rooms = canCall ? roomFor(cur, p).sort((a, b) => a.localeCompare(b)) : [];
   app.innerHTML = `<section class="rx-prof" style="border-bottom-color:${lead ? esc(teamBg(lead)) : 'var(--optic)'}"><div><div class="rx-kick">Class of ${B.R.year} recruit</div><h1>${esc(p.name)}</h1><div class="rx-facts">${stars(p.stars)}<span>${POS[p.pos]}${p.alt?.length ? `, also ${p.alt.join(', ')}` : ''}</span><span>Bats ${p.bats}, throws ${p.throws}</span><span>${esc(p.home)}</span></div><dl class="rx-stats">${stat(p.nat, 'in the class')}${stat(same.indexOf(p) + 1, `at ${POS[p.pos].toLowerCase()}`)}${stat(near.indexOf(p) + 1, `from ${esc(stateOf(p))}`)}</dl></div><div class="rx-rates">${rate('Now', overall(p))}${rate('Ceiling', ceilingText(p))}</div></section>

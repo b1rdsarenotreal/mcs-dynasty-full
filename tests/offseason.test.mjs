@@ -1,6 +1,6 @@
 // The player-driven offseason. Run with `node tests/offseason.test.mjs`
 import assert from 'node:assert/strict';
-import { newLeague, currentSeason, simGames, beginOffseason, syncOffseason, startNextSeason, addTeam, draftRemoveTeam, hireCoach, migrateLeague, afterChange, draftSchedule } from '../js/league.js';
+import { newLeague, currentSeason, simGames, beginOffseason, syncOffseason, startNextSeason, addTeam, draftRemoveTeam, hireCoach, migrateLeague, afterChange, draftSchedule, syncRecruits } from '../js/league.js';
 import { overall, current, rosterLevels, isPitcher, playerIndex, refreshTeam } from '../js/roster.js';
 import { slim } from '../js/store.js';
 
@@ -198,7 +198,7 @@ console.log(`offseason ok: ${moved.length} transfers, ${d.pool.length} recruits,
       const L0 = b.rosters['Brand New'].players; early = L0.filter(p => p.early);
       assert.ok(early.length >= 14 && early.every(p => p.rs === b.year - 1 && /^R-/.test(classOf(p)) && p.pot >= 30), 'signed while the school was being built');
       assert.ok(L0.filter(p => !p.early && !p.from).every(p => p.cls === 1 && !p.rs), 'and true freshmen, besides any transfers');
-      assert.ok(early.filter(p => p.cls === 4).length >= 2 && early.filter(p => p.cls < 4).length > early.length / 2);
+      assert.ok(L0.every(p => p.cls < 4 || p.from), 'no seniors, bar a transfer');
       assert.ok(Object.entries(b.rosters).every(([s, r]) => s === 'Brand New' || !r.players.some(p => p.early)), 'only at a new school');
     }
     simGames(b, () => true, { autoLock: true });
@@ -206,11 +206,27 @@ console.log(`offseason ok: ${moved.length} transfers, ${d.pool.length} recruits,
     for (const e of b.recruiting.portal) { const p = a.rosters[e.from].players.find(q => q.id === e.id), now = plays(sb, p, e.to); if (plays(sa, p, e.from)) { regulars++; kept += now; } else { benched++; got += now; } }
   }
   assert.ok(kept / regulars > 0.72 && kept < regulars, `regulars who still play: ${kept} of ${regulars}`); assert.ok(got / benched > 0.72, `bench players who get to play: ${got} of ${benched}`);
-  // The oldest play their last year when the race for their spots has begun, and nobody is redshirted twice.
+  // Nobody is redshirted twice, and with redshirts off there are still no seniors.
   const group = [2, 3, 4, 4, 4, 1].map((cls, i) => ({ id: `t${i}`, cls, pos: 'LF', con: 60, pow: 60, eye: 60, fld: 60 })); group[0].rs = 2015;
-  signedEarly(group, 2017, { fifth: true }); assert.deepEqual(group.map(p => [p.cls, p.rs]), [[2, 2015], [2, 2016], [4, 2016], [4, 2016], [4, 2016], [1, undefined]]);
+  { const moved = { id: 'tr', cls: 4, pos: 'LF', con: 60, pow: 60, eye: 60, fld: 60, from: 'UCLA' }; signedEarly([moved], 2017); assert.ok(moved.cls === 4 && !moved.rs && !moved.early, 'a transfer played last season'); }
+  const off = structuredClone(group); signedEarly(group, 2017); assert.deepEqual(group.map(p => [p.cls, p.rs]), [[2, 2015], [2, 2016], [3, 2016], [3, 2016], [3, 2016], [1, undefined]]);
+  signedEarly(off, 2017, false); assert.deepEqual(off.map(p => [p.cls, p.rs, p.early]), [[2, 2015, undefined], [3, undefined, undefined], [3, undefined, undefined], [3, undefined, undefined], [3, undefined, undefined], [1, undefined, undefined]]);
   // Added during a season, a school gets the same; in the dynasty's first season nobody does.
   const se = currentSeason(M); addTeam(M, se.teams, { school: 'Midyear', city: 'Akron, Ohio', conference: Object.values(se.teams)[0].conference }); assert.ok(se.rosters.Midyear.players.filter(p => p.cls > 1 || p.early).every(p => p.early));
+  assert.ok(se.rosters.Midyear.players.every(p => p.cls < 4));
+  // A season that began with those seniors left as seniors: they become juniors once, and
+  // recruits who took their spots look again, except where the commissioner sent them.
+  {
+    const { sendRecruit } = await import('../js/recruiting.js'), { openSpots } = await import('../js/offseason.js');
+    M.seasons[se.year - 1].teams.Midyear = undefined; delete M.seasons[se.year - 1].teams.Midyear;
+    const own = se.rosters.Midyear.players.filter(p => p.early && p.cls === 3); for (const p of own) p.cls = 4; se.early = true; syncRecruits(M);
+    const R = se.recruits, i = R.schools.indexOf('Midyear'), used = new Set(), picks = [];
+    for (const p of own) { const q = R.pool.find(q => q.pos === p.pos && !used.has(q.id) && R.cards[q.id].c === undefined); if (q) { used.add(q.id); picks.push(q.id); } }
+    assert.ok(R.w > 0 && picks.length >= 2); sendRecruit(se, picks[0], 'Midyear'); for (const id of picks.slice(1)) Object.assign(R.cards[id], { c: i, cw: R.w, l: [[i, 100]] });
+    migrateLeague(M); assert.ok(own.every(p => p.cls === 3)); assert.equal(R.cards[picks[0]].c, i, 'the commissioner\'s call stays');
+    const left = openSpots(se.rosters.Midyear.players.filter(p => p.cls < 4)), still = picks.slice(1).filter(id => R.cards[id].c === i); assert.ok(still.length <= left.length && still.length < picks.length - 1, 'no more commitments than spots');
+    const was = JSON.stringify([se.rosters.Midyear, R.cards]); migrateLeague(M); assert.equal(JSON.stringify([se.rosters.Midyear, R.cards]), was, 'only once');
+  }
   const Z = newLeague(), z = currentSeason(Z); addTeam(Z, z.teams, { school: 'First Year', city: 'Akron, Ohio', conference: Object.values(z.teams)[0].conference }); assert.ok(!z.rosters['First Year'].players.some(p => p.early));
   console.log(`transfers: ${kept} of ${regulars} regulars still play, ${got} of ${benched} from the bench get to`);
 }

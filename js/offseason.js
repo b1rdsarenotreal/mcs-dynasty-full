@@ -8,12 +8,12 @@
 // same answer every time for the same draft, so changing a coach or sending a
 // player somewhere else reworks only what that change touches.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228130305';
-import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261228130305';
-import { cityPoint, miles } from './geo.js?v=20261228130305';
-import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster, fitAt, canPlay, pickLineup } from './roster.js?v=20261228130305';
-import { seasonStats } from './stats.js?v=20261228130305';
-import { records } from './standings.js?v=20261228130305';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228134302';
+import { usHome, INTL_SHARE, pickCountry, countryEdge, canadaPoint } from './hotbeds.js?v=20261228134302';
+import { cityPoint, miles } from './geo.js?v=20261228134302';
+import { HIT_NEEDS, HITTERS, PITCHERS, BAT_KEYS, ARM_KEYS, batOvr, armOvr, overall, isPitcher, current, makePlayer, rosterLevels, fitRoster, buildRoster, fitAt, canPlay, pickLineup } from './roster.js?v=20261228134302';
+import { seasonStats } from './stats.js?v=20261228134302';
+import { records } from './standings.js?v=20261228134302';
 
 export const RATING_KEYS = ['off', 'pit', 'def'];
 export const starsLabel = n => '★'.repeat(n);
@@ -211,14 +211,16 @@ export const roleText = m => (m >= 2 ? 'Should play' : m >= -3 ? 'Fights for a j
 // The owner's rule: the players a new school starts with signed while it was
 // being built. They sat out that year, so it's their redshirt and they have a year of
 // eligibility more than they would. In their second year of college they're
-// redshirt freshmen, and so on. About a third of the oldest group (two at least) are in
-// their fifth year, so they play this one season and the school has spots to recruit for.
+// redshirt freshmen, and so on; nobody is a senior in the school's first season, bar a
+// transfer who joins in the portal.
 // The extra year isn't extra growth: they head for the same potential.
-// `fifth`: all of the oldest are (the race for their spots has begun).
-export function signedEarly(players, year, { fifth = false } = {}) {
-  const group = players.filter(p => p.cls >= 2 && !p.rs), oldest = group.filter(p => p.cls === 4).sort((a, b) => hashStr(`fifth|${a.id}`) - hashStr(`fifth|${b.id}`));
-  const last = new Set(fifth ? oldest : oldest.slice(0, Math.max(2, Math.round(oldest.length / 3))));
-  for (const p of group) { p.pot ??= potential(p); p.rs = year - 1; p.early = true; if (!last.has(p)) p.cls--; }
+// With redshirts off there's no redshirt year, but still no seniors.
+export function signedEarly(players, year, redshirts = true) {
+  for (const p of players) {
+    if (p.rs || p.from || p.cls < (redshirts ? 2 : 4)) continue; // transfers played last season
+    p.pot ??= potential(p); p.cls--;
+    if (redshirts) { p.rs = year - 1; p.early = true; }
+  }
   return players;
 }
 
@@ -420,7 +422,7 @@ export function planOffseason(ctx) {
         if (d) for (const p of own) for (const x of keys) if (p[x] !== undefined) p[x] = cl(p[x] + d);
       }
     }
-    if (!t.dev && ctx.redshirts !== false) signedEarly(own, year);
+    if (!t.dev) signedEarly(own, year, ctx.redshirts !== false);
     delete note[s].own;
   }
   for (const e of entries) { const s = e.to || e.from, p = R[s]?.find(q => q.id === e.id); if (p) e.role = jobEdge(p, R[s]); }

@@ -107,8 +107,9 @@ below `least` is out, except for the few with `dream`. He still wants some to go
 who transfer lose their job (32% before), about 85% of bench players get one (63% before), about 70 transfers a year for 45 teams, balance unchanged.
 
 **A new school's first players sat out a year** (`signedEarly`, the owner's rule): the program was being built, so that was their redshirt and they have a year of
-eligibility more. `p.early` marks them, `p.pot` is fixed first so the extra year isn't extra growth, and two or more stay seniors so the school can recruit in its first year.
-Same for a team added during a season, not in a dynasty's first season, not with redshirts off. `season.early`: the season under way got it once.
+eligibility more. `p.early` marks them, `p.pot` is fixed first so the extra year isn't extra growth. **No player on the made-up first roster is a senior** (the owner's words; a portal transfer can be), so few spots open in its first year.
+Same for a team added during a season, not in a dynasty's first season; with redshirts off seniors still become juniors, untagged. `season.early` (`EARLY`) is the version of
+this the season under way has had. `reopenFull` lets go of the last commitments at a school whose spots went away, never the commissioner's own.
 
 ## Recruiting during the season (December 2026)
 
