@@ -13,7 +13,7 @@ time.sleep(1)
 errors = []
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = p.chromium.launch(env={**os.environ, "TZ": "America/Los_Angeles"})
         pg = b.new_page(viewport={"width": int(os.environ.get("VW", "1400")), "height": 1000})
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errors.append(m.text))
@@ -78,6 +78,11 @@ try:
         assert "(" in pg.locator(".conf-game .gd-rec").first.inner_text() and "." not in pg.locator(".gd-rec").first.inner_text()
         pg.goto(url + "#/schedule"); pg.click("[data-week='2']"); pg.wait_for_timeout(200)
         assert pg.locator(".game", has_text="Desert Invitational").count() >= 8; pg.screenshot(path=f"{OUT}/18-showcase-week.png")
+        # First pitch: on every card, earliest first, and it can be changed without a score.
+        assert pg.locator(".game .ga-time").count() == pg.locator(".game.upcoming").count() > 0 and "times in your time zone" in pg.inner_text(".day-head")
+        mins = pg.evaluate("[...document.querySelectorAll('.ga-time')].map(e => { const [, h, m, x] = e.textContent.match(/(\\d+):(\\d+) ([AP])M/); return (h % 12 + (x === 'P' ? 12 : 0)) * 60 + +m; })"); assert mins == sorted(mins), mins
+        pg.locator(".game .ga-where").first.click(); pg.click("dialog[open] .ed-info summary"); pg.fill("#m-time", "23:45"); pg.press("#m-time", "Tab"); pg.wait_for_timeout(400); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        assert pg.locator(".ga-time").last.inner_text().startswith("11:45"), "a new time moves the game down the list"
         pg.click(".tstand summary"); pg.wait_for_timeout(100); assert "Neutral site: Desert Sun Softball Park, Palm Springs, Calif. · 16 teams, 5 games each" in pg.inner_text(".tstand"); pg.locator(".tstand").screenshot(path=f"{OUT}/18-showcase-table.png"); pg.click(".tstand summary")
         order_js = "[...document.querySelectorAll('.game[data-game]')].map(e => e.dataset.game).join(',')"
         before = pg.evaluate(order_js)

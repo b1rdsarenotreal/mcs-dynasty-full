@@ -11,18 +11,19 @@
 // swap home and away.
 //
 // Early-season tournaments: in the first weeks (3 by default, a setting),
-// some teams play a Thursday-to-Sunday round robin instead of a weekend
-// series: 5 or 6 teams, never two from the same conference, 4 or 5 games
-// each, hosted by one of them. Every team plays one or two of them.
+// some teams go to a tournament at one of the schools instead of a weekend
+// series: 3 to 5 teams, never two from the same conference. It's only a way to
+// get games in, so teams at the same one can play 4, 5 or 6; see `campusGames`.
+// Every team plays one or two tournaments.
 // Before those are drawn, the big neutral-site tournaments (showcases, a
 // setting) invite their teams: see `showcasesOf` and `showcaseWeek`.
 // Teams play midweek about every other week (a setting; or every week), with
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261228020928';
-import { cityPoint, miles } from './geo.js?v=20261228020928';
-import { rng, shuffle, hashStr } from './util.js?v=20261228020928';
+import { isIndependent } from './standings.js?v=20261228025913';
+import { cityPoint, miles } from './geo.js?v=20261228025913';
+import { rng, shuffle, hashStr } from './util.js?v=20261228025913';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -302,6 +303,53 @@ function showcaseRounds(teams, list, k, met, r) {
   return null;
 }
 
+// Tournaments at a school have one field (the owner's rules): 4 to 6 games a team, not
+// always the same number, two meetings at most, 4 games a day on the field and
+// never more than 2 a day for a team. With 3 teams that makes it 4 games each.
+// Nobody plays the last game at night and the first one the next morning.
+export const CAMPUS = { teams: [3, 5], games: [4, 6], meetings: 2, perDay: 4, teamDay: 2 };
+// The most two teams meet in a regular season, and in a day the most a team plays.
+export const MAX_MEETINGS = 5, MAX_PER_DAY = 2;
+const orders = l => (l.length < 2 ? [l] : l.flatMap((x, i) => orders([...l.slice(0, i), ...l.slice(i + 1)]).map(o => [x, ...o])));
+// The games of one: [{ day, slot, a, b }], slot 0 first on the day. `met` says which pairs have already played.
+export function campusGames(list, host, r, met = () => false) {
+  const n = list.length, P = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) P.push([i, j]);
+  let best = null;
+  for (let go = 0; go < 200 && !(best && (go >= 30 || best.bad < 1)); go++) {
+    const want = list.map(() => { const x = r(); return n === 3 || x < 0.45 ? 4 : x < 0.85 ? 5 : 6; });
+    if (want.reduce((a, b) => a + b, 0) % 2) { const i = Math.floor(r() * n); want[i] += want[i] < 6 ? 1 : -1; }
+    const total = want.reduce((a, b) => a + b, 0) / 2, days = total > 12 || r() < (total > 8 ? 0.6 : 0.35) ? 4 : 3;
+    const left = [...want], times = {}, D = Array.from({ length: days }, () => ({ g: [], c: Array(n).fill(0) }));
+    let k = 0;
+    for (; k < total; k++) {
+      let pick = null, low = Infinity;
+      D.forEach((d, di) => { if (d.g.length < CAMPUS.perDay) for (const [a, b] of P) {
+        const q = `${a}-${b}`;
+        if (!left[a] || !left[b] || (times[q] || 0) >= CAMPUS.meetings || d.c[a] >= CAMPUS.teamDay || d.c[b] >= CAMPUS.teamDay || d.g.some(x => x[0] === a && x[1] === b)) continue;
+        const c = d.g.length + d.c[a] + d.c[b] - left[a] - left[b] + (times[q] || 0) * 1.5 + (met(list[a], list[b]) ? 1.5 : 0) + r() * 2.5;
+        if (c < low) { low = c; pick = [d, a, b, q]; }
+      } });
+      if (!pick) break;
+      const [d, a, b, q] = pick; d.g.push([a, b]); d.c[a]++; d.c[b]++; times[q] = (times[q] || 0) + 1; left[a]--; left[b]--;
+    }
+    if (k < total || D.some(d => !d.g.length)) continue;
+    // The order of each day: rest between a team's two games, and the host at night.
+    const H = list.indexOf(host); let bad = 0, prev = null; const out = [];
+    D.forEach((d, di) => {
+      let o = null, low = Infinity;
+      for (const x of orders(d.g)) {
+        let c = r() * 0.1 + (d.c[H] && !x[x.length - 1].includes(H) ? 0.4 : 0);
+        for (let i = 1; i < x.length; i++) if (x[i].some(t => x[i - 1].includes(t))) c += 0.3;
+        if (prev && prev.length > 2 && x.length > 2 && x[0].some(t => prev[prev.length - 1].includes(t))) c += 5;
+        if (c < low) { low = c; o = x; }
+      }
+      bad += low; prev = o; o.forEach(([a, b], slot) => out.push({ day: ['Thu', 'Fri', 'Sat', 'Sun'][di + 4 - days], slot, a: list[a], b: list[b] }));
+    });
+    if (!best || bad < best.bad) best = { bad, out };
+  }
+  return best.out;
+}
+
 export function generateSchedule(season, seed = hashStr(String(season.year)), prev = null) {
   const r = rng(seed);
   const teams = season.teams;
@@ -309,6 +357,8 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const homeCount = Object.fromEntries(names.map(n => [n, 0]));
   const played = Object.fromEntries(names.map(n => [n, 0]));
   const metSeries = new Set(), metMid = new Set(), metThu = new Set();
+  // Games each pair has against each other so far; `room` is how many more they may play.
+  const meets = new Map(), count = (a, b, n) => meets.set(key(a, b), (meets.get(key(a, b)) || 0) + n), room = (a, b) => MAX_MEETINGS - (meets.get(key(a, b)) || 0);
   const games = [];
   let seriesNo = 1;
 
@@ -333,7 +383,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       games.push(blankGame(season, { week, ...slot, home, away, confGame: conf, series: sid }));
     }
     homeCount[home] += 3; played[home] += 3; played[away] += 3;
-    metSeries.add(key(home, away));
+    metSeries.add(key(home, away)); count(home, away, 3);
   };
 
   const REG = season.settings?.regWeeks ?? DEFAULT_REG_WEEKS;
@@ -398,7 +448,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
           const [home, away] = side[a] < side[b] || (side[a] === side[b] && r() < 0.5) ? [a, b] : [b, a];
           side[home]++; side[away]--;
           games.push(blankGame(season, { week, day, order: DAY_ORDER[day] + half + j * 0.01, home, away, neutral: true, tourney: id, showcase: true, label: sc.name, venue: { stadium: sc.stadium || '', city: sc.city || '' } }));
-          played[a]++; played[b]++; metSeries.add(key(a, b));
+          played[a]++; played[b]++; metSeries.add(key(a, b)); count(a, b, 1);
         });
       });
       for (const t of field) { gone.add(t); tCount[t]++; shows[t] = (shows[t] || 0) + 1; }
@@ -420,8 +470,8 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     for (const n of wanting.filter(n => tCount[n] === 0)) (byC[teams[n].conference] ||= []).push(n);
     const perConf = Math.max(0, ...Object.values(byC).map(l => Math.ceil(l.length / left)));
     const target = Math.max(0, Math.round((names.length * 1.5) / Math.max(1, TW)) - (names.filter(n => !confBusy(week).has(n)).length - free.length));
-    let E = Math.max(Math.round(target / 5.5), Math.ceil(must.length / 6), perConf);
-    E = Math.min(E, Math.floor(cands.length / 5));
+    let E = Math.max(Math.round(target / 4.1), Math.ceil(must.length / 5), perConf);
+    E = Math.min(E, Math.floor(cands.length / CAMPUS.teams[0]));
     if (!wanting.length) E = 0;
     // Build each event one team at a time, always drawing from the conference
     // with the most teams still waiting, so later weeks aren't left with
@@ -439,30 +489,32 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
         ev.push(n); used.add(n);
       }
     };
-    for (let e = 0; e < E; e++) { const ev = []; pickFrom(ev, 5); if (ev.length < 5) { ev.forEach(n => used.delete(n)); break; } events.push(ev); }
-    // Sixth teams where there's room, starting with teams that haven't played one.
-    for (const ev of events) if (wanting.some(n => !used.has(n) && tCount[n] === 0 && !ev.some(x => rival(teams, x, n))) || r() < 0.6) pickFrom(ev, 6);
-    const out = [];
-    for (const ev of events) out.push(ev);
+    const [least, most] = CAMPUS.teams;
+    for (let e = 0; e < E; e++) { const ev = [], x = r(); pickFrom(ev, x < 0.2 ? 3 : x < 0.65 ? 4 : 5); if (ev.length < least) { ev.forEach(n => used.delete(n)); break; } events.push(ev); }
+    // Anyone who has to play this week and was left out joins an event with room, or gets one of his own.
+    for (const n of must) if (!used.has(n)) {
+      const ev = events.find(l => l.length < most && !l.some(x => rival(teams, x, n)));
+      if (ev) { ev.push(n); used.add(n); continue; }
+      const own = [n]; used.add(n); pickFrom(own, 4);
+      if (own.length < least) own.forEach(t => used.delete(t)); else events.push(own);
+    }
+    const out = events;
     for (const ev of out) {
       const host = [...ev].sort((a, b) => homeCount[a] - homeCount[b] || (r() - 0.5))[0];
       const id = `${season.year}-t${tNo++}`;
       const name = `${host} ${TOURNEY_NAMES[hashStr(`${season.year}|${host}|${week}`) % TOURNEY_NAMES.length]}`;
-      const rounds = roundRobin(ev, r);
-      // Five rounds over four days: Saturday has two.
-      const slots = [['Thu', 0], ['Fri', 0], ['Sat', 0], ['Sat', 0.5], ['Sun', 0]];
-      rounds.forEach((pairs, k) => {
-        const [day, half] = slots[k] || ['Sun', 0.5];
-        pairs.filter(([a, b]) => a && b).forEach(([a, b], i) => {
-          let home, away;
-          if (a === host || b === host) { home = host; away = a === host ? b : a; } else [home, away] = orient(a, b);
-          const atHost = home === host;
-          games.push(blankGame(season, { week, day, order: DAY_ORDER[day] + half + i * 0.01, home, away, tourney: id, label: name, ...(atHost ? {} : { neutral: true, site: host }) }));
-          if (atHost) homeCount[host]++;
-          played[a]++; played[b]++;
-          metSeries.add(key(a, b));
-        });
-      });
+      const at = {}; // who was the home team when a pair met the first time
+      for (const { day, slot, a, b } of campusGames(ev, host, r, (x, y) => metSeries.has(key(x, y)))) {
+        const k = key(a, b);
+        let home, away;
+        if (a === host || b === host) { home = host; away = a === host ? b : a; } else if (at[k]) { away = at[k]; home = away === a ? b : a; } else [home, away] = orient(a, b);
+        at[k] = home;
+        const atHost = home === host;
+        games.push(blankGame(season, { week, day, order: DAY_ORDER[day] + slot * 0.2, home, away, tourney: id, label: name, ...(atHost ? {} : { neutral: true, site: host }) }));
+        if (atHost) homeCount[host]++;
+        played[a]++; played[b]++; count(a, b, 1);
+      }
+      ev.forEach((a, i) => ev.slice(i + 1).forEach(b => { if (meets.get(key(a, b))) metSeries.add(key(a, b)); }));
       for (const n of ev) tCount[n]++;
     }
     return out.flat();
@@ -471,6 +523,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   // ---- weekends ----
   const home = Object.fromEntries(names.map(n => [n, cityPoint(teams[n].city)]));
   const roadTrip = (a, b) => miles(home[a], home[b]) ?? 600; // no location: neither near nor far
+  const OVER = 20000; // a sixth meeting only when there's nobody else to play
   const thuWeek = {}; // week -> teams with a lone Thursday game
   const satWeekend = {};
   for (let week = 1; week <= REG; week++) {
@@ -482,7 +535,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const away = showcaseWeek(week, names.filter(n => !busy.has(n)));
     const inTourney = new Set([...away, ...tourneyWeek(week, names.filter(n => !busy.has(n) && !away.has(n)))]);
     const free = names.filter(n => !busy.has(n) && !inTourney.has(n));
-    const { pairs, idle } = nearPairs(free, teams, metSeries, r, played, satWeekend, roadTrip, { jitter: WEEKEND_JITTER, max: week >= confStart ? BYE_MILES : Infinity });
+    const { pairs, idle } = nearPairs(free, teams, metSeries, r, played, satWeekend, (a, b) => roadTrip(a, b) + (room(a, b) < 3 ? OVER : 0), { jitter: WEEKEND_JITTER, max: week >= confStart ? BYE_MILES : Infinity });
     for (const [a, b] of pairs) { const [h, aw] = orient(a, b); addSeries(week, h, aw, false); }
     // A team without a weekend series (a conference bye with nobody else free,
     // or the odd team out) plays a Thursday game, but only a short trip: a
@@ -495,7 +548,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     for (const a of shuffle(idle, r)) {
       const opts = [];
       for (const b of names) {
-        if (b === a || thu.has(b) || idle.includes(b) || inTourney.has(b) || !stay[b] || rival(teams, a, b)) continue;
+        if (b === a || thu.has(b) || idle.includes(b) || inTourney.has(b) || !stay[b] || rival(teams, a, b) || room(a, b) < 1) continue;
         if (close(stay[b], home[a])) opts.push([a, b]);
         if (stay[b] === home[b] && close(home[a], home[b])) opts.push([b, a]);
       }
@@ -503,7 +556,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       const score = ([h, aw]) => { const b = h === a ? aw : h; return (metThu.has(key(a, b)) ? 100 : 0) + (metSeries.has(key(a, b)) ? 10 : 0) + played[b] + (homeCount[h] - homeCount[aw]) / 4 + r(); };
       const at = new Map(opts.map(o => [o, score(o)])), [h, aw] = opts.reduce((x, y) => (at.get(y) < at.get(x) ? y : x)), b = h === a ? aw : h;
       games.push(blankGame(season, { week, day: 'Thu', order: DAY_ORDER.Thu, home: h, away: aw }));
-      homeCount[h]++; played[a]++; played[b]++;
+      homeCount[h]++; played[a]++; played[b]++; count(a, b, 1);
       thu.add(a); thu.add(b); metThu.add(key(a, b)); (thuWeek[week] ||= new Set()).add(a).add(b);
     }
   }
@@ -514,6 +567,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
   const freq = season.settings?.midweekFreq ?? 'half';
   const { kinds, avg: perSet, total: midTotal } = midweekPlan(season.settings, midWeeks.length);
   if (!kinds.length) return games;
+  const fewest = Math.min(...kinds.map(k => MIDWEEK[k][1].length));
   // Midweek games each team should play: more for teams that played fewer on
   // weekends, and fewer for more.
   const avgWeekend = names.reduce((a, n) => a + played[n], 0) / (names.length || 1);
@@ -543,7 +597,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const turn = (t, to) => (weekendAt[t]?.[week] && weekendAt[t][week] !== home[t] ? 0 : Math.max(0, miles(home[t], to) - HOME_AFTER) * TURN);
     const visit = (v, h) => { const d = trip(v, home[h]); return Number.isFinite(d) ? d + turn(v, home[h]) + flights(v, home[h]) + flights(h, home[h]) : d; };
     const cost = (a, b) => {
-      if (lastMid[key(a, b)]?.n >= 2) return Infinity; // twice a season is plenty
+      if (lastMid[key(a, b)]?.n >= 2 || room(a, b) < fewest) return Infinity; // twice a season is plenty
       const d = Math.min(visit(a, b), visit(b, a));
       // Not the team it just played or is about to play on the weekend.
       const again = weekendVs.has(`${week - 1}|${key(a, b)}`) || weekendVs.has(`${week}|${key(a, b)}`) || week - lastMid[key(a, b)]?.week < 4 ? 1500 : 0;
@@ -573,7 +627,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const place = (a, b, kind, [h, aw] = cost.host(a, b)) => {
       const days = MIDWEEK[kind][1], n = days.length, dh = n === 2 && days[0] === days[1], sid = n > 1 ? `${season.year}-m${midNo++}` : null;
       days.forEach((day, k) => games.push(blankGame(season, { week, home: h, away: aw, series: sid, midweek: dh ? 'doubleheader' : n > 1 ? 'split' : 'single', day, order: DAY_ORDER[day] + (dh && k ? 0.5 : 0), ...(dh ? { label: `Doubleheader · Game ${k + 1}` } : {}) })));
-      homeCount[h] += n; metMid.add(key(a, b)); lastMid[key(a, b)] = { week, host: h, n: (lastMid[key(a, b)]?.n || 0) + 1 };
+      homeCount[h] += n; count(a, b, n); metMid.add(key(a, b)); lastMid[key(a, b)] = { week, host: h, n: (lastMid[key(a, b)]?.n || 0) + 1 };
       for (const t of [a, b]) { played[t] += n; need[t] -= n; on[t] = n === 1 ? days[0] : null; site[t] = home[h]; }
     };
     // Teams running out of weeks for their games go farther, if they must.
@@ -590,11 +644,12 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     for (const [a, b] of pairs) {
       // Teams that are close to their total get a single game if there is one.
       // Playing every week, single games also keep the totals together.
-      const left = (need[a] + need[b]) / 2, one = kinds.filter(k => MIDWEEK[k][1].length === 1), two = kinds.filter(k => MIDWEEK[k][1].length === 2);
-      let from = kinds;
+      const left = (need[a] + need[b]) / 2, one = kinds.filter(k => MIDWEEK[k][1].length === 1), two = kinds.filter(k => MIDWEEK[k][1].length === 2 && room(a, b) >= 2);
+      let from = two.length ? kinds : one;
       if (one.length && two.length) { if (left < 1.5 || Math.min(need[a], need[b]) < 1) from = one; else if (freq === 'every') from = r() < left / weeksLeft - 1 ? two : one; }
       // Nobody goes a long way for one game.
       const [h, v] = cost.host(a, b);
+      if (!cost.drive(v, home[h]) && !two.length && one.length < kinds.length) continue; // one game left between them
       if (two.length && !cost.drive(v, home[h])) {
         if (freq === 'every' && from === one) continue; // no room for two, so a midweek off
         from = two;
@@ -603,7 +658,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       const flew = w => [a, b].some(t => miles(weekendAt[t]?.[w], home[h]) > FLIGHT), back = flew(week - 1), off = flew(week);
       const day = back === off ? null : back ? 'Wed' : 'Tue', better = day ? from.filter(k => MIDWEEK[k][1].every(d => d === day)) : from;
       if (better.length) from = better;
-      place(a, b, from[Math.floor(r() * from.length)]);
+      place(a, b, from[Math.floor(r() * from.length)], [h, v]);
     }
     // Some teams with one game play somebody else on the other day, and so does
     // anyone who would run out of weeks.

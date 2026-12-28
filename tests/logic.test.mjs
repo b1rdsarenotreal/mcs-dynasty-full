@@ -63,7 +63,7 @@ assert.ok(midSets.every(set => set.length <= 2 && set.every(g => g.home === set[
   for (const [set, want] of [[{}, all], [{ midweekKinds: all.slice(0, 4) }, all.slice(0, 4)], [{ midweekKinds: ['one-wed'] }, ['one-wed']], [{ midweekKinds: ['dh-wed', 'one-tue'], midweekFreq: 'every' }, ['dh-wed', 'one-tue']], [{ midweekKinds: [] }, []], [{ midweek: 'doubleheader' }, ['dh-tue']], [{ midweek: 'single' }, ['one-tue']]]) for (let i = 1; i <= 6; i++) {
     const g = make(set, i * 17); assert.deepEqual(Object.keys(kindsIn(g)).sort(), [...want].sort());
     const tot = Object.keys(s.teams).map(t => { const m = {}; for (const x of g) if (x.midweek && (x.home === t || x.away === t)) (m[x.week] ||= []).push(x.order); for (const o of Object.values(m)) assert.ok(o.length <= 2 && new Set(o).size === o.length, `${t} midweek ${o}`); return g.filter(x => x.home === t || x.away === t).length; });
-    if (want.some(k => MIDWEEK[k][1].length === 2)) assert.ok(Math.min(...tot) >= 42 && Math.max(...tot) <= 54, `${Math.min(...tot)}-${Math.max(...tot)} games`);
+    if (want.some(k => MIDWEEK[k][1].length === 2)) assert.ok(Math.min(...tot) >= 40 && Math.max(...tot) <= 54, /* 40 or 41 about once in 100 schedules with midweek games every week */ `${Math.min(...tot)}-${Math.max(...tot)} games`);
   }
 }
 const per = {};
@@ -109,17 +109,17 @@ assert.ok(Math.min(...counts) >= 41 && Math.max(...counts) <= 52, 'about 46-50 g
   const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length; console.log('busiest to least busy team, 30 schedules:', avg.toFixed(1));
   assert.ok(avg <= 4.2 && Math.max(...gaps) <= 8, 'season totals stay close together');
 }
-// Early-season tournaments: weeks 1-3, Thursday to Sunday round robins of 5
-// or 6 teams with no two from the same conference; every team plays one or
-// two; a team in a tournament plays nothing else that week.
+// Early-season tournaments at a school: weeks 1-3, 3 to 5 teams with no two from the same
+// conference, 4 to 6 games each, one field; every team plays one or two; a team in a
+// tournament plays nothing else that week.
 const tg = reg.filter(g => g.tourney);
 const tids = [...new Set(tg.filter(g => !g.showcase).map(g => g.tourney))];
 assert.ok(tids.length >= 6, 'tournaments are scheduled');
 for (const id of tids) {
   const gs = tg.filter(g => g.tourney === id), ts = [...new Set(gs.flatMap(g => [g.home, g.away]))];
-  assert.ok(ts.length === 5 || ts.length === 6, `${id}: 5 or 6 teams`);
+  assert.ok(ts.length >= 3 && ts.length <= 5, `${id}: 3 to 5 teams`);
   assert.equal(new Set(ts.map(t => s.teams[t].conference)).size, ts.length, `${id}: no conference rivals`);
-  assert.equal(gs.length, ts.length * (ts.length - 1) / 2, `${id}: full round robin`);
+  for (const t of ts) { const n = gs.filter(g => g.home === t || g.away === t).length; assert.ok(n >= 4 && n <= 6, `${id}: ${t} plays ${n}`); }
   assert.ok(gs.every(g => g.week <= 3 && ['Thu', 'Fri', 'Sat', 'Sun'].includes(g.day) && g.label === gs[0].label), `${id}: Thursday-Sunday in weeks 1-3`);
   for (const t of ts) assert.equal(reg.filter(g => g.week === gs[0].week && !g.tourney && (g.home === t || g.away === t)).length, 0, `${t} plays only the tournament that week`);
 }
@@ -140,6 +140,27 @@ for (const id of tids) {
     check(make(mine, i), mine); assert.ok(!make([], i).some(g => g.showcase));
     const g = make(undefined, i * 31); for (const t of Object.keys(s.teams)) { const k = new Set(g.filter(x => x.tourney && (x.home === t || x.away === t)).map(x => x.tourney)).size; assert.ok(k >= 1 && k <= 2, `${t}: ${k} tournaments`); }
   }
+}
+// The owner's rules, over many schedules: two games a day at the most, five meetings, and at a
+// school's tournament two meetings, four games a day on the field and no late night before an early morning.
+{
+  const { generateSchedule } = await import('../js/schedule.js'), { firstPitch } = await import('../js/times.js'), sizes = new Set(), uneven = [];
+  for (let i = 1; i <= 25; i++) {
+    const season = { year: 2016 + i % 9, teams: s.teams, settings: s.settings, games: [], nextId: 1, post: {} }, games = season.games = generateSchedule(season, i * 977), meet = {}, day = {}, ev = {};
+    for (const g of games) { const k = [g.home, g.away].sort().join('|'); meet[k] = (meet[k] || 0) + 1; for (const t of [g.home, g.away]) (day[`${t}|${g.week}|${g.day}`] ||= []).push(g); if (g.tourney && !g.showcase) (ev[g.tourney] ||= []).push(g); }
+    assert.ok(Math.max(...Object.values(meet)) <= 5, 'five meetings at the most');
+    for (const [k, l] of Object.entries(day)) { assert.ok(l.length <= 2, `${k}: ${l.length} games`); if (l.length === 2) assert.ok(Math.abs(firstPitch(season, l[0]) - firstPitch(season, l[1])) >= 2 * 3600000, `${k}: time between games`); }
+    for (const l of Object.values(ev)) {
+      const n = {}, m = {}, d = {}; for (const g of l) { for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1; const k = [g.home, g.away].sort().join('|'); m[k] = (m[k] || 0) + 1; (d[g.day] ||= []).push(g); }
+      sizes.add(Object.keys(n).length); if (new Set(Object.values(n)).size > 1) uneven.push(l);
+      assert.ok(Object.values(n).every(x => x >= 4 && x <= 6) && Math.max(...Object.values(m)) <= 2 && Object.values(d).every(x => x.length <= 4));
+      for (const x of Object.values(d)) assert.equal(new Set(x.map(g => firstPitch(season, g))).size, x.length, 'one field, one game at a time');
+    }
+  }
+  { const { setFirstPitch, inputTime, zoneOf } = await import('../js/times.js'), x = { year: 2016, teams: s.teams, settings: s.settings, nextId: 1, post: {} }; x.games = generateSchedule(x, 5);
+    for (const g of x.games.slice(0, 60)) for (const t of ['23:45', '13:00', '09:05']) { setFirstPitch(x, g, t); assert.equal(inputTime(x, g), t); assert.ok(g.start >= 300 && g.start < 1740); }
+    assert.deepEqual(['Akron, Ohio', 'Nashville, Tenn.', 'Knoxville, Tenn.', 'Tempe, Ariz.', 'Missoula, Mont.', 'Honolulu, Hawaii'].map(zoneOf), ['ET', 'CT', 'ET', 'PT', 'MT', 'HI']); }
+  assert.deepEqual([...sizes].sort(), [3, 4, 5]); assert.ok(uneven.length > 20, 'teams at the same tournament can play different numbers of games');
 }
 for (const t of Object.keys(s.teams)) { const k = new Set(tg.filter(g => g.home === t || g.away === t).map(g => g.tourney)).size; assert.ok(k >= 1 && k <= 2, `${t} plays ${k} tournaments`); }
 console.log(`tournaments: ${tids.length}, e.g. ${tg[0].label}`);

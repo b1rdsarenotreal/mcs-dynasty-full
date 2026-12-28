@@ -1,19 +1,20 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261228020928';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261228020928';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261228020928';
-import { ovr } from './sim.js?v=20261228020928';
-import { simGames, addGame, weekName } from './league.js?v=20261228020928';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261228020928';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261228020928';
-import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228020928';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261228020928';
-import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261228020928';
-import { fmtPct, hashStr } from './util.js?v=20261228020928';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261228020928';
-import { baseMark } from './boxscore.js?v=20261228020928';
-import { wsAwardsSection } from './views-awards.js?v=20261228020928';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261228025913';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261228025913';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261228025913';
+import { ovr } from './sim.js?v=20261228025913';
+import { simGames, addGame, weekName } from './league.js?v=20261228025913';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261228025913';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261228025913';
+import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228025913';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261228025913';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261228025913';
+import { fmtPct, hashStr } from './util.js?v=20261228025913';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261228025913';
+import { byFirstPitch, gameDate, zoneText } from './times.js?v=20261228025913';
+import { baseMark } from './boxscore.js?v=20261228025913';
+import { wsAwardsSection } from './views-awards.js?v=20261228025913';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -57,7 +58,7 @@ export function renderHome() {
       <div class="kpi"><div class="v">${best ? team(best, { rank: false, size: 22 }) : '—'}</div><div class="l">Best record ${best ? `(${recs[best].w}-${recs[best].l})` : ''}</div></div>
       <div class="kpi"><div class="v">${PHASE_TEXT[s.phase]}</div><div class="l">Phase</div></div>
     </div>
-    ${nx ? `<div class="card"><div class="row"><div><h2 style="margin:0">Up next: ${weekName(nx.week, s)} · ${DAY_NAMES[nx.day] || nx.day}</h2>
+    ${nx ? `<div class="card"><div class="row"><div><h2 style="margin:0">Up next: ${weekName(nx.week, s)} · ${DAY_NAMES[nx.day] || nx.day}, ${gameDate(s, nx)}</h2>
       <div class="muted small">${(n => `${n} game${n === 1 ? '' : 's'}`)(s.games.filter(g => g.week === nx.week && g.day === nx.day && !isFinal(g)).length)} that day</div></div><span class="spacer"></span>
       <a class="btn" href="#/schedule">Open schedule</a>
       <button class="btn" id="h-day">🎲 Sim next day</button>
@@ -98,21 +99,23 @@ function tourneyStandings(s, weekGames) {
       rows[w].w++; rows[l].l++;
       rows[g.home].rs += g.homeR; rows[g.home].ra += g.awayR; rows[g.away].rs += g.awayR; rows[g.away].ra += g.homeR;
     }
-    const h2h = (a, b) => { const g = gs.find(x => isFinal(x) && [x.home, x.away].includes(a) && [x.home, x.away].includes(b)); return g ? (winnerOf(g) === a ? -1 : 1) : 0; };
-    const list = Object.values(rows).sort((a, b) => b.w - a.w || a.l - b.l).sort((a, b) => {
+    const h2h = (a, b) => { const l = gs.filter(x => isFinal(x) && [x.home, x.away].includes(a) && [x.home, x.away].includes(b)); return l.length - 2 * l.filter(x => winnerOf(x) === a).length; };
+    const pct = x => x.w / (x.w + x.l || 1);
+    const list = Object.values(rows).sort((a, b) => pct(b) - pct(a) || b.w - a.w || a.l - b.l).sort((a, b) => {
       if (a.w !== b.w || a.l !== b.l) return 0;
       const tied = Object.values(rows).filter(x => x.w === a.w && x.l === a.l).length;
       return (tied === 2 ? h2h(a.t, b.t) : 0) || (b.rs - b.ra) - (a.rs - a.ra) || a.ra - b.ra || a.t.localeCompare(b.t);
     });
+    const each = Object.keys(rows).map(t => gs.filter(g => g.home === t || g.away === t).length), perTeam = Math.min(...each) === Math.max(...each) ? `${each[0]}` : `${Math.min(...each)} to ${Math.max(...each)}`;
     const done = gs.every(isFinal), played = gs.filter(isFinal).length;
-    return `<div class="tst"><div class="row tst-head"><b>${esc(gs[0].label)}</b><span class="spacer"></span><span class="muted small">${done ? `${big ? 'Best record' : 'Champion'}: ${esc(list[0].t)}` : `${played} of ${gs.length} games played`}</span></div>
-      <div class="muted small" style="margin-bottom:4px">${big ? `Neutral site: ${esc([v.stadium, v.city].filter(Boolean).join(', '))} · ${Object.keys(rows).length} teams, ${Math.round(gs.length * 2 / Object.keys(rows).length)} games each` : `Hosted by ${esc(host)}${atField(S(), host)} · round robin, Thursday–Sunday`}</div>
+    return `<div class="tst"><div class="row tst-head"><b>${esc(gs[0].label)}</b><span class="spacer"></span><span class="muted small">${done ? `Best record: ${esc(list[0].t)}` : `${played} of ${gs.length} games played`}</span></div>
+      <div class="muted small" style="margin-bottom:4px">${big ? `Neutral site: ${esc([v.stadium, v.city].filter(Boolean).join(', '))} · ${Object.keys(rows).length} teams, ${Math.round(gs.length * 2 / Object.keys(rows).length)} games each` : `Hosted by ${esc(host)}${atField(S(), host)} · ${Object.keys(rows).length} teams, ${perTeam} games each`}</div>
       <table class="tst-table"><thead><tr><th></th><th>Team</th><th class="num">W-L</th><th class="num">RS</th><th class="num">RA</th><th class="num">Diff</th></tr></thead>
       <tbody>${list.map((x, i) => `<tr class="${done && i === 0 ? 'tst-champ' : ''}"><td class="num muted">${i + 1}</td><td>${team(x.t, { size: 16, ranks: weekRanks })}</td><td class="num"><b>${x.w}-${x.l}</b></td><td class="num">${x.rs}</td><td class="num">${x.ra}</td><td class="num ${x.rs - x.ra > 0 ? 'good' : x.rs - x.ra < 0 ? 'bad' : ''}">${x.rs - x.ra > 0 ? '+' : ''}${x.rs - x.ra}</td></tr>`).join('')}</tbody></table></div>`;
   });
   return `<details class="card tstand"${ui.tstandOpen ? ' open' : ''}><summary><b>Tournament standings</b> <span class="muted small">${ids.length} event${ids.length === 1 ? '' : 's'} this week</span></summary>
     <div class="tst-grid">${tables.join('')}</div>
-    <p class="small muted" style="margin:10px 0 0">Ordered by record. Ties: head-to-head when two teams are tied, then run differential, then fewest runs allowed. Tournament games count in the standings, RPI and polls like any non-conference game.</p></details>`;
+    <p class="small muted" style="margin:10px 0 0">Ordered by winning percentage. Ties: head-to-head when two teams are tied, then run differential, then fewest runs allowed. Tournament games count in the standings, RPI and polls like any non-conference game.</p></details>`;
 }
 
 // One finished game as a compact scoreboard row: logos, abbreviations,
@@ -184,7 +187,9 @@ export function renderSchedule() {
   const s = S();
   const weeks = weeksOf(s);
   if (ui.week === null || !weeks.includes(ui.week)) { ui.week = nextGame(s)?.week ?? weeks[weeks.length - 1] ?? 1; ui.day = null; }
-  // Within a day, mix conferences like a real scoreboard. The sort key comes
+  // Within a day, by first pitch, earliest first.
+  const pitch = byFirstPitch(s);
+  // Games at the same time mix conferences like a real scoreboard. The sort key comes
   // from the series (or the game), so a weekend series keeps its spot
   // Friday through Sunday and the order stays the same between visits.
   const mixKey = g => hashStr(`${s.year}|${g.series || 'g' + g.id}`);
@@ -201,8 +206,8 @@ export function renderSchedule() {
   for (const list of Object.values(byEventDay)) list.sort((a, b) => a.order - b.order || a.id - b.id).forEach((g, i) => { slot[g.id] = i; });
   const postKey = g => hashStr(`${s.year}|${g.event || g.type}|${g.day}|${slot[g.id]}`);
   const games = week.sort((a, b) => {
-    if (a.type === 'regular' && b.type === 'regular') return a.order - b.order || mixKey(a) - mixKey(b) || a.id - b.id;
-    if (a.type !== 'regular' && b.type !== 'regular') return dayKey(a) - dayKey(b) || slot[a.id] - slot[b.id] || postKey(a) - postKey(b) || a.id - b.id;
+    if (a.type === 'regular' && b.type === 'regular') return dayKey(a) - dayKey(b) || pitch(a, b) || mixKey(a) - mixKey(b) || a.order - b.order || a.id - b.id;
+    if (a.type !== 'regular' && b.type !== 'regular') return dayKey(a) - dayKey(b) || pitch(a, b) || slot[a.id] - slot[b.id] || postKey(a) - postKey(b) || a.id - b.id;
     return a.order - b.order || a.id - b.id;
   });
   const unplayed = games.filter(g => !isFinal(g));
@@ -265,7 +270,7 @@ export function renderSchedule() {
     </section>
     ${filterBar}
     ${tourneyStandings(s, games)}
-    ${ui.day ? `<div class="day-row"><h2 class="day-head">${dayName} <span class="muted small">${filtering ? `${shown.length} of ${today.games.length} games` : `${today.games.length + today.wait} game${today.games.length + today.wait === 1 ? '' : 's'}`}</span></h2>${nextBase}</div>` : ''}
+    ${ui.day ? `<div class="day-row"><h2 class="day-head">${dayName}${today.games[0] ? `, ${gameDate(s, today.games[0])}` : ''} <span class="muted small">${filtering ? `${shown.length} of ${today.games.length} games` : `${today.games.length + today.wait} game${today.games.length + today.wait === 1 ? '' : 's'}`}${today.games[0] ? ` · times in your time zone (${esc(zoneText(s, today.games[0]))})` : ''}</span></h2>${nextBase}</div>` : ''}
     ${shown.length ? `<div class="games">${shown.map(gameCard).join('')}</div>` : `<div class="empty">${empty}</div>`}
     ${nextBase && shown.length > 3 ? `<div class="nx-end">${nextBase}</div>` : ''}
     <p class="small muted" style="margin-top:16px">Pick a day on the diamond. Click a game to enter its line score by inning or simulate it. Percentages are pre-game win chances from the teams' OFF, PIT and DEF ratings and the day's starting pitchers (Friday aces, Saturday and Sunday starters, midweek arms). Rotation order and starters can be changed in the game editor. Records show the conference record in parentheses.</p>`;

@@ -1,12 +1,12 @@
 // The Record book tab on team pages (award winners, then the top five seasons
 // and careers in every category) and the Records tab on conference pages.
 
-import { ctx, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261228020928';
-import { teamBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261228020928';
-import { teamAwardsCard, confHonors } from './views-awards.js?v=20261228020928';
-import { playerHref } from './boxscore.js?v=20261228020928';
-import { ipText } from './stats.js?v=20261228020928';
-import { fmtPct } from './util.js?v=20261228020928';
+import { ctx, $$, esc, team, teamInfo, teamHref, logoImg } from './ui.js?v=20261228025913';
+import { teamBook, SEASON_MIN, CAREER_MIN } from './teambook.js?v=20261228025913';
+import { teamAwardsCard, confHonors } from './views-awards.js?v=20261228025913';
+import { playerHref } from './boxscore.js?v=20261228025913';
+import { ipText } from './stats.js?v=20261228025913';
+import { fmtPct } from './util.js?v=20261228025913';
 
 const ui = { span: 'season' };
 export const show = (v, f) => (f === 'avg' ? fmtPct(v) : f === 'two' ? v.toFixed(2) : f === 'one' ? v.toFixed(1) : f === 'ip' ? ipText(v) : v);

@@ -1,19 +1,20 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261228020928';
-import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228020928';
-import { LOGO_ALIASES } from './data.js?v=20261228020928';
-import { ovr, winProbability } from './sim.js?v=20261228020928';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228020928';
-import { latestPoll, pollRankMap } from './polls.js?v=20261228020928';
-import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228020928';
-import { wsLogo } from './ws-logo.js?v=20261228020928';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228020928';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228020928';
-import { DAY_ORDER } from './schedule.js?v=20261228020928';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228020928';
-import { esc, hexCode } from './util.js?v=20261228020928';
+import { saveLeague } from './store.js?v=20261228025913';
+import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228025913';
+import { LOGO_ALIASES } from './data.js?v=20261228025913';
+import { ovr, winProbability } from './sim.js?v=20261228025913';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228025913';
+import { latestPoll, pollRankMap } from './polls.js?v=20261228025913';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228025913';
+import { wsLogo } from './ws-logo.js?v=20261228025913';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228025913';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228025913';
+import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228025913';
+import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228025913';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228025913';
+import { esc, hexCode } from './util.js?v=20261228025913';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -136,7 +137,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261228020928';
+export { wsShort } from './util.js?v=20261228025913';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -293,11 +294,11 @@ function matchup(s, g) {
     </div>`;
 }
 export function gameCard(g) {
-  const s = S(), fin = isFinal(g), where = venueText(s, g), tag = gameTag(g, true), decs = fin ? decisionLine(s, g) : '';
+  const s = S(), fin = isFinal(g), where = venueText(s, g), tag = gameTag(g, true), decs = fin ? decisionLine(s, g) : '', time = fin ? '' : timeText(s, g);
   const action = fin ? '<span class="ga-link">Box score ›</span>'
     : s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : '';
   return `<div class="game gd ${fin ? 'final' : 'upcoming'}${gameConf(s, g) ? ' conf-game' : ''}" data-game="${g.id}" tabindex="0">${matchup(s, g)}
-    <div class="ga-foot"><span class="gd-info">${tag ? `<span class="ga-tag">${tag}</span>` : ''}${decs ? `<span class="gd-decs">${decs}</span>` : where ? `<span class="ga-where">${esc(where)}</span>` : ''}</span>${action}</div></div>`;
+    <div class="ga-foot"><span class="gd-info">${tag ? `<span class="ga-tag">${tag}</span>` : ''}${decs ? `<span class="gd-decs">${decs}</span>` : `<span class="ga-where">${time ? `<b class="ga-time">${esc(time)}</b>` : ''}${time && where ? ' · ' : ''}${esc(where)}</span>`}</span>${action}</div></div>`;
 }
 
 // The read-only box score for a played game; "Edit score" opens the editor.
@@ -327,7 +328,7 @@ function boxScore(g) {
       <tbody>${row('away', g.awayLine, g.awayR, g.awayH, g.awayE)}${row('home', g.homeLine, g.homeR, g.homeH, g.homeE)}</tbody></table></div></div>
     ${boxOverview(s, g, look)}
     <div class="bx-sec bx-info">${set.length > 1 ? `<div class="bx-series"><b>Series</b>${set.map(chip).join('')}</div>` : ''}
-      <span>${esc([v.stadium || v.host || 'Neutral site', v.city].filter(Boolean).join(', '))} · ${esc(DAY_NAMES[g.day] || g.day)}, ${esc(weekName(g.week, s))}</span></div>
+      <span>${esc([v.stadium || v.host || 'Neutral site', v.city].filter(Boolean).join(', '))} · ${esc(DAY_NAMES[g.day] || g.day)}, ${gameDate(s, g)}, ${esc(timeText(s, g))} · ${esc(weekName(g.week, s))}</span></div>
     ${playerBox(s, g, look)}
     <div class="bx-foot"><button class="btn" id="bx-sim" title="Simulate this game again and save the new result">🎲 Simulate again</button><button class="btn" id="bx-clear">Clear result</button><span class="spacer"></span><button class="btn primary" id="bx-edit">Edit score</button></div></div>`;
 }
@@ -471,6 +472,7 @@ function editGame(id, { isNew = false } = {}) {
   let autoHE = g.source === 'sim' || !!g.heEstimated;
   let n = isFinal(g) ? Math.max(g.homeLine.length, g.awayLine.length) : 7;
   const regular = g.type === 'regular';
+  let firstTime = inputTime(s, g);
   const cellVal = (arr, i) => (isFinal(g) && i < arr.length ? (arr[i] === null ? '' : arr[i]) : '');
 
   modal.className = 'ed-modal';
@@ -488,7 +490,8 @@ function editGame(id, { isNew = false } = {}) {
           <div class="row"><label class="field" style="flex:1;min-width:140px">Away <select id="m-away">${teamOptions(g.away)}</select></label>
             <label class="field" style="flex:1;min-width:140px">Home <select id="m-home">${teamOptions(g.home)}</select></label>
             <label class="field" style="width:64px">Week <input type="number" id="m-week" min="1" max="${regWeeksOf(s)}" value="${g.week}"></label>
-            <label class="field" style="width:84px">Day <select id="m-day">${DAYS.map(d => `<option ${d === g.day ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>
+            <label class="field" style="width:84px">Day <select id="m-day">${DAYS.map(d => `<option ${d === g.day ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+            <label class="field" style="width:120px">First pitch <input type="time" id="m-time" value="${inputTime(s, g)}"></label></div>
           <div class="row"><label class="check"><input type="checkbox" id="m-neutral" ${g.neutral ? 'checked' : ''}> Neutral site</label>
             <label class="check"><input type="checkbox" id="m-conf" ${g.confGame ? 'checked' : ''}> Conference game</label></div></details>` : '<div class="ed-info"><span id="m-where"></span></div>'}
       </div>
@@ -580,7 +583,7 @@ function editGame(id, { isNew = false } = {}) {
   };
   const refresh = () => {
     const t = cur(), prev = $('#m-preview', modal), v = gameVenue(s, { ...g, home: t.home, away: t.away, neutral: t.neutral });
-    $('#m-where', modal).textContent = `${regular ? `${DAY_NAMES[$('#m-day', modal).value] || ''}, Week ${$('#m-week', modal).value}` : `${DAY_NAMES[g.day] || g.day}, ${weekName(g.week, s)}`}${v.stadium || v.city ? ` at ${v.stadium || v.city}` : ''}`;
+    $('#m-where', modal).textContent = `${regular ? `${DAY_NAMES[$('#m-day', modal).value] || ''}, Week ${$('#m-week', modal).value}` : `${DAY_NAMES[g.day] || g.day}, ${gameDate(s, g)}, ${timeText(s, g)}`}${v.stadium || v.city ? ` at ${v.stadium || v.city}` : ''}`;
     if (t.home && t.away && s.teams[t.home] && s.teams[t.away] && t.home !== t.away) {
       const wp = winProbability(s.teams[t.home], s.teams[t.away], { ...g, home: t.home, away: t.away, neutral: t.neutral }, { volatility: s.settings.volatility });
       const ch = c => s.teams[c]?.color || '#999';
@@ -596,6 +599,11 @@ function editGame(id, { isNew = false } = {}) {
       const t = cur();
       if (t.home && t.away && s.teams[t.home] && s.teams[t.away]) $('#m-conf', modal).checked = sameConf(s.teams, t.home, t.away);
       drawGrid(); refresh();
+    };
+    // A new first pitch is kept right away, no score needed (a new game's once it has its teams).
+    $('#m-time', modal).onchange = e => {
+      if (!e.target.value || !g.home || !g.away || $('#m-day', modal).value !== g.day || cur().home !== g.home) return;
+      setFirstPitch(s, g, e.target.value); firstTime = e.target.value; changed({ progress: false }); toast(`First pitch: ${timeText(s, g)}.`);
     };
     $('#m-home', modal).onchange = onTeams; $('#m-away', modal).onchange = onTeams;
     for (const k of ['neutral', 'week', 'day']) $(`#m-${k}`, modal).onchange = refresh;
@@ -664,6 +672,12 @@ function editGame(id, { isNew = false } = {}) {
   $('#m-save', modal).onclick = () => {
     const L = readLines(); if (!L) return;
     const { t, homeLine, awayLine, hr, ar } = L;
+    // The owner's rule: two games a day at the very most.
+    if (regular) {
+      const wk = Math.max(1, Math.min(regWeeksOf(s), Number($('#m-week', modal).value) || g.week)), dy = $('#m-day', modal).value;
+      const full = [t.away, t.home].find(x => s.games.filter(o => o.id !== g.id && o.week === wk && o.day === dy && (o.home === x || o.away === x)).length >= MAX_PER_DAY);
+      if (full) return toast(`${full} already has two games that ${DAY_NAMES[dy]}. Pick another day.`, true);
+    }
     const blanks = ['awayH', 'awayE', 'homeH', 'homeE'].filter(k => values[k] === '').length;
     const want = { home: { H: typed('homeH'), E: typed('homeE') }, away: { H: typed('awayH'), E: typed('awayE') } };
     let box = null, note = '';
@@ -680,6 +694,8 @@ function editGame(id, { isNew = false } = {}) {
       // game order) unless it moved to another day.
       const day = $('#m-day', modal).value;
       if (day !== g.day) { g.day = day; g.order = DAY_ORDER[day]; }
+      const at = $('#m-time', modal).value;
+      if (at && at !== firstTime) setFirstPitch(s, g, at);
     }
     applyResult(g, {
       homeLine, awayLine, box,

@@ -72,6 +72,9 @@ export function cityPoint(city) {
   return BY_CITY.get(`${name}|${CODE.get(st)}`) || BY_NAME.get(st) || null;
 }
 
+// Postal code of a city's state ("TX"), or null.
+export const stateOf = city => (city && city.includes(',') && CODE.get(norm(city.split(',').pop()))) || null;
+
 // Great-circle distance in miles.
 export function miles(p, q) {
   if (!p || !q) return null;

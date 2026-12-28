@@ -12,11 +12,11 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261228020928';
-import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261228020928';
-import { generatePoll } from './polls.js?v=20261228020928';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261228020928';
-import { hashStr } from './util.js?v=20261228020928';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261228025913';
+import { records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants } from './standings.js?v=20261228025913';
+import { generatePoll } from './polls.js?v=20261228025913';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261228025913';
+import { hashStr } from './util.js?v=20261228025913';
 
 // ---------- tournament format ----------
 
@@ -184,7 +184,7 @@ function doubleElimIfNec(size) {
   return nodes;
 }
 
-function regionalNodes(size) {
+export function regionalNodes(size) {
   if (size === 2) return seriesNodes();
   if (size === 4) return fourTeamRegional(doubleElim('g7'));
   return doubleElimIfNec(size);
@@ -310,7 +310,7 @@ export function refreshCustomBracket(season, br) {
   return { late, small: uses.filter(c => !late.includes(c) && !customPlan(season, c).custom) };
 }
 
-function buildConfNodes(kind, size) {
+export function buildConfNodes(kind, size) {
   const nodes = kind === 'playin' ? playInDoubleConf(size) : kind === 'double' && size >= 3 ? doubleElimConf(size) : singleElim(size);
   return mergeLoneDays(nodes, size);
 }

@@ -279,6 +279,12 @@ export function validate(br) {
       warnings.push(`The winner of ${g.code} doesn't go anywhere.`);
     for (const k of seriesKeys) if (!used['SW:' + k] && !consumed.has('SW:' + k) && !br.games.some(x => x.series === k && fin.has(x.key))) warnings.push(`The winner of the ${k} series doesn't go anywhere.`);
   }
+  // The owner's rule: nobody ever plays more than two games in a day. Played out many ways to see if anyone could.
+  if (!errors.length) {
+    let x = 7; const days = new Set(), r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 60; i++) for (const d of simulate(br, r).heavyDays) days.add(d);
+    for (const d of DAYS) if (days.has(d)) errors.push(`A team could play three games on ${DAY_NAMES[d]}. Two is the most in a day, so move a game to another day.`);
+  }
   return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
 }
 
@@ -311,10 +317,11 @@ export function simulate(br, rand = Math.random) {
   const perDay = {};
   for (const n of played) for (const t of n.teams) { const k = `${t}|${n.day}`; perDay[k] = (perDay[k] || 0) + 1; }
   const heavy = Object.entries(perDay).filter(([, c]) => c >= 3).map(([k, c]) => `${k.split('|')[0]} plays ${c} games on ${DAY_NAMES[k.split('|')[1]]}`);
+  const heavyDays = [...new Set(Object.entries(perDay).filter(([, c]) => c >= 3).map(([k]) => k.split('|')[1]))];
   const stuck = ev.nodes.filter(n => !n.winner && !n.skip).map(n => n.code);
   const champion = bracketChampion(ev);
   const games = Object.values(perDay).length ? Math.max(...seeds.map(t => played.filter(n => n.teams.includes(t)).length)) : 0;
-  return { champion, nodes: ev.nodes, played: played.length, stuck, heavy, maxGames: games };
+  return { champion, nodes: ev.nodes, played: played.length, stuck, heavy, heavyDays, maxGames: games };
 }
 
 // ---------- templates ----------
@@ -476,6 +483,9 @@ export function poolPlayTemplate({ teams, pools = 2, advance = 'semis', poolDays
   const fs = finalSeries === 3 || best[semisRound ? 1 : 0] === 3 ? 3 : 1, ss = semisRound && best[0] === 3 ? 3 : 1;
   const siteOf = r => (sites[r] === 'home' ? 'home' : null);
   const playoffDays = (fs === 3 ? 2 : 1) + (semisRound ? (ss === 3 ? 2 : 1) : 0);
+  // More days than asked for if that's what it takes to keep everyone at two games a day.
+  const biggest = Math.max(...pl.map(p => p.seeds.length));
+  poolDays = Math.min(7 - playoffDays, Math.max(poolDays, Math.ceil((biggest - (biggest % 2 ? 0 : 1)) / 2)));
   const allDays = roundDays(poolDays + playoffDays);
   const games = [];
   for (const p of pl) {

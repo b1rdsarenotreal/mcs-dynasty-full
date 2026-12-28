@@ -59,7 +59,7 @@ h1 { font-size: 40px; } h2 { font-size: 24px; } h3 { font-size: 18px; }
 .btn.danger { color: var(--bad); }
 .btn.sm { padding: 3px 8px; font-size: 12px; }
 .btn:disabled { opacity: .5; cursor: default; }
-input[type=text], input[type=number], input[type=password], select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+input[type=text], input[type=number], input[type=password], input[type=time], select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
 input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 label.field > input, label.field > select { color: var(--ink); font-size: 14px; }
@@ -877,7 +877,7 @@ h1 { font-size: 40px; } h2 { font-size: 18px; letter-spacing: -.02em; } h3 { fon
 .steps a { font: 600 13px var(--body); letter-spacing: 0; border: 0; border-radius: 999px !important; background: transparent; color: var(--muted); padding: 7px 14px; }
 .steps a.active { background: var(--board); color: #fff; }
 th { font: 600 12px var(--body); color: var(--muted); }
-input[type=text], input[type=number], input[type=password], select { border-radius: 10px; }
+input[type=text], input[type=number], input[type=password], input[type=time], select { border-radius: 10px; }
 .game.gc { border: 0; background: var(--panel-2); border-radius: 20px; }
 .game.gc.conf-game { border: 0; }
 .gc-abbr, .gc-score, .gc-at, .game .total, .team-hero-name, .rbar .rv, .poll-row .r, .ms-abbr, .ms-r, .pts-cell b, .venue-name, .coach-initials { font-family: var(--display); letter-spacing: -.02em; }
@@ -1571,3 +1571,7 @@ dialog.bk-modal { width: min(1240px, calc(100vw - 24px)); max-height: calc(100dv
 .aide { display: grid; gap: 1px; padding: 0 0 10px; } .aide b { font-size: 16px; }
 .aide-edit + .aide-edit { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); } .aide-edit h3 { margin: 0 0 6px; }
 .cand-look { max-width: 170px; text-align: right; font-size: 13px; font-weight: 600; } .aides-line { margin-top: 2px; }
+
+/* First pitch */
+.ga-time { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; } .ts-time { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ed-info input[type=time] { color-scheme: dark; width: 100%; font-size: 14px; }
