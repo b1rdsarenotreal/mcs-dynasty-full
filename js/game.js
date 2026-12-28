@@ -10,9 +10,9 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228081344';
-import { ON_SOFT, onBase } from './sim.js?v=20261228081344';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261228081344';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228082530';
+import { ON_SOFT, onBase } from './sim.js?v=20261228082530';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261228082530';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 // Set about two thirds of the way from the old numbers (MCS Dynasty's) to 271

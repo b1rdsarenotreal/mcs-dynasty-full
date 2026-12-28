@@ -651,6 +651,15 @@ try:
         m.screenshot(path=f"{OUT}/17-mobile-schedule.png")
         sw = m.evaluate("document.documentElement.scrollWidth")
         print("mobile scrollWidth", sw)
+        # Starting the season over, in a dynasty of its own.
+        c = b.new_context(viewport={"width": 1400, "height": 1000}, accept_downloads=True); r = c.new_page(); r.on("pageerror", lambda e: errors.append(str(e)))
+        r.goto(url + "#/settings"); r.wait_for_selector("#s-rebuild"); assert r.locator("#s-restart").count() == 0, "nothing to start over yet"
+        r.goto(url + "#/schedule"); r.wait_for_selector("#w-day"); r.click("#w-day"); r.wait_for_timeout(800); assert not r.inner_text(".sch-kick span").startswith("0 of")
+        r.goto(url + "#/settings"); r.click("#s-restart"); r.wait_for_selector("#rs-go"); r.click("dialog[open] .modal-foot [data-x]"); assert r.locator("#s-restart").count() == 1, "cancel changes nothing"
+        r.click("#s-restart")
+        with r.expect_download() as dl: r.click("#rs-go")
+        assert dl.value.suggested_filename.endswith("2016.json"); r.wait_for_selector(".sch-hero"); r.wait_for_timeout(700)
+        assert r.inner_text(".sch-kick span").startswith("0 of") and r.inner_text(".sch-hero h1") == "Week 1"; r.reload(); r.wait_for_selector(".sch-hero"); assert r.inner_text(".sch-kick span").startswith("0 of"); c.close()
         b.close()
 finally:
     srv.terminate()

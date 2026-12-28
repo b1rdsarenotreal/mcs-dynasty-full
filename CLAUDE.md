@@ -251,6 +251,12 @@ still plays one or two early tournaments and 42-49 games.
 - Tournaments at a school (`CAMPUS`, `campusGames`): 3-5 teams, 4-6 games each and not the same number for everyone (they're only a way to get games in, not about a winner), two meetings, 4 games a day on the one field, no last game at night and first the next morning. Neutral-site tournaments have several fields and don't follow these.
 - `js/times.js`: a game's first pitch is worked out from the ballpark's time zone, the day and what else is on that field, never saved, so old seasons have them too. `g.start` is only for a time he set. Shown in the device's time zone. Changing the odds or a hash key there moves every season's times.
 
+## Starting a season over (December 2026)
+
+`restartSeason` in `js/league.js` (Settings → Season), which the owner asked for two weeks into 2021 when the schedule rules changed. It clears what a season
+adds as it goes and builds a new schedule; a test compares everything else with the first day. **Anything new that a season collects while it's played has to be
+cleared there.** Not possible once the next offseason has begun.
+
 ## Non-conference weekends
 
 The owner's rule: from the first week of conference play, a non-conference series is Fri + Sat doubleheader or Fri

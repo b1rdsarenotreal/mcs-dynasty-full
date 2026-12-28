@@ -231,6 +231,7 @@ Everything is worked out from the games, so it updates as you play and includes 
 | Change the NCAA field or seeds | Postseason → Selection |
 | Edit a poll | Rankings → Edit poll |
 | New schedule (before any games) | Settings → Rebuild schedule |
+| Start the season over with a new schedule | Settings → Season → Start (year) over. Results, polls and recruiting of that season are erased; rosters, coaches, recruits and earlier seasons stay. Until the next offseason opens |
 | Season length, midweek format | Settings → Schedule format |
 | Regionals, qualifiers, super regionals, MCSWS size | Settings → NCAA tournament |
 

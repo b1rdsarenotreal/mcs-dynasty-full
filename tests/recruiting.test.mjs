@@ -93,6 +93,18 @@ assert.ok([...playerIndex(n).values()].filter(e => e.p.gem).length >= 5);
   assert.ok(M.guests.filter(q => q.year === y && q.country !== 'AUS').every(q => ix.some(p => p.id === q.id)), 'every American and Canadian makes a team');
   assert.ok(n.recruits.pool.some(p => p.name === 'Testy Later') && !ix.some(p => p.sure) && Object.values(n.rosters).every(r => r.players.length >= 25)); }
 
+// Starting the season over: everything but the schedule is exactly as it was on the first day.
+{ const { restartSeason } = await import('../js/league.js'), M = newLeague(); let m = currentSeason(M); simGames(m, () => true, { autoLock: true }); syncRecruits(M); beginOffseason(M); startNextSeason(M); m = currentSeason(M);
+  simGames(m, () => false); const day1 = () => { const x = structuredClone(M), c = x.seasons[x.currentYear]; for (const k of ['games', 'nextId', 'rosterRev', 'earlyDh']) delete c[k]; delete x.savedAt; return x; }, was = day1(), old = JSON.stringify(m.games.map(g => [g.week, g.day, g.home, g.away])), past = JSON.stringify(M.seasons[m.year - 1]);
+  const p = m.recruits.pool[0], school = m.recruits.schools[3]; simGames(m, g => g.week <= 3 && g.type === 'regular'); syncRecruits(M); m.overrides.regChamps['Big Ten'] = 'Michigan'; m.awardCalls = { poy: 'x' };
+  assert.ok(m.polls[2] && m.recruits.w >= 2 && Object.values(m.teams).some(t => t.off !== t.base.off)); restartSeason(M);
+  assert.deepEqual(day1(), was); assert.equal(JSON.stringify(M.seasons[m.year - 1]), past, 'earlier seasons are untouched');
+  assert.ok(m.games.length > 900 && !m.games.some(g => g.final || g.box || g.type !== 'regular') && JSON.stringify(m.games.map(g => [g.week, g.day, g.home, g.away])) !== old, 'a new schedule');
+  sendRecruit(m, p.id, school); simGames(m, g => g.week <= 2 && g.type === 'regular'); syncRecruits(M); restartSeason(M); const c = m.recruits.cards[p.id]; assert.ok(m.recruits.w === 0 && c.f && m.recruits.schools[c.c] === school && c.cw === 0, 'a recruit you sent stays sent');
+  // From the end of the year too, until the offseason opens; then on as usual.
+  simGames(m, () => true, { autoLock: true }); syncRecruits(M); assert.equal(m.phase, 'complete'); restartSeason(M); assert.ok(m.phase === 'regular' && !m.post.champion && !m.awards?.national && Object.keys(m.polls).join() === '0');
+  simGames(m, () => true, { autoLock: true }); syncRecruits(M); beginOffseason(M); assert.throws(() => restartSeason(M), /offseason/); const n = startNextSeason(M); assert.ok(n.recruits.pool && n.year === m.year + 1); }
+
 // Over several seasons: winning helps, flips are rare, and nobody signs all the stars.
 { const M = newLeague(); let flips = 0, com = 0, most = 0, up = 0, down = 0;
   for (let y = 0; y < 4; y++) { const m = currentSeason(M); simGames(m, () => true, { autoLock: true }); syncRecruits(M); const r = m.recruits; flips += r.news.filter(x => x.k === 'flip').length; com += r.news.filter(x => x.k === 'commit').length; assert.ok(r.pool.length < 700);

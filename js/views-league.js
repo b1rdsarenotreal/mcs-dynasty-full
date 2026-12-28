@@ -1,28 +1,29 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261228081344';
-import { ncaaLogoFor } from './logos.js?v=20261228081344';
-import { wsLogo } from './ws-logo.js?v=20261228081344';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261228081344';
-import { ovr } from './sim.js?v=20261228081344';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261228081344';
-import { setSkill, aideCandidate, hireAide, syncStaffs, importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261228081344';
-import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261228081344';
-import { skillSquares, skillLine, skillStats, skillWords, staffCard, staffModal, aidesLine, coachTree } from './views-coaching.js?v=20261228081344';
-import { SKILLS, SKILL_KEYS, AIDES, shownSkills } from './coaching.js?v=20261228081344';
-import { hotSeat, HEAT } from './hotseat.js?v=20261228081344';
-import { setRating } from './ratings.js?v=20261228081344';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261228081344';
-import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261228081344';
-import { gameDate, timeText } from './times.js?v=20261228081344';
-import { coachStyle } from './game.js?v=20261228081344';
-import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261228081344';
-import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261228081344';
-import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261228081344';
-import { libraryTeams, readLibrary } from './library.js?v=20261228081344';
-import { exportLeague, clearLeague } from './store.js?v=20261228081344';
-import { clamp, fmtPct } from './util.js?v=20261228081344';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261228081344';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confLogoUrl, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGameIn, openGame, colorField, colorValue, setColor, resultText, plateBadge, wsShort } from './ui.js?v=20261228082530';
+import { ncaaLogoFor } from './logos.js?v=20261228082530';
+import { wsLogo } from './ws-logo.js?v=20261228082530';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261228082530';
+import { ovr } from './sim.js?v=20261228082530';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261228082530';
+import { setSkill, aideCandidate, hireAide, syncStaffs, importGuests, clearGuests, addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, restartSeason, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillBoxes, migrateLeague, coachResumes, coachPrestige, prestigeLabel, programPrestiges, programLabel, fitLabel, prestigeOf, offseasonPlan, coachShortlist, hireUnnamed, OFF_STEPS } from './league.js?v=20261228082530';
+import { offUi, portalTab, recruitTab, developTab, scheduleTab, offPath, changeCell, rosterModal, bindOffTabs, deltaTag } from './views-offseason.js?v=20261228082530';
+import { skillSquares, skillLine, skillStats, skillWords, staffCard, staffModal, aidesLine, coachTree } from './views-coaching.js?v=20261228082530';
+import { SKILLS, SKILL_KEYS, AIDES, shownSkills } from './coaching.js?v=20261228082530';
+import { hotSeat, HEAT } from './hotseat.js?v=20261228082530';
+import { setRating } from './ratings.js?v=20261228082530';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261228082530';
+import { MIDWEEK, midweekKinds, midweekPlan, MIDWEEK_FREQ, DEFAULT_TOURNEY_WEEKS, showcasesOf, SHOWCASE_LIMITS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261228082530';
+import { gameDate, timeText } from './times.js?v=20261228082530';
+import { resetSeasonUi } from './views-season.js?v=20261228082530';
+import { coachStyle } from './game.js?v=20261228082530';
+import { coachHero, coachAwardsCard, confAwardsCard } from './views-awards.js?v=20261228082530';
+import { teamBookTab, bindTeamBook, confBookTab } from './views-teambook.js?v=20261228082530';
+import { rosterTab, teamStatsTab, bindRosterTab, styleText } from './views-players.js?v=20261228082530';
+import { libraryTeams, readLibrary } from './library.js?v=20261228082530';
+import { exportLeague, clearLeague } from './store.js?v=20261228082530';
+import { clamp, fmtPct } from './util.js?v=20261228082530';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261228082530';
 
 const ui = { confFilter: '', ncaaDraft: null, teamSort: { k: 'ovr', dir: -1 }, coachSort: { k: 'now', dir: -1 }, teamTab: 'season', h2hSort: { k: 'g', dir: -1 }, h2hFilter: 'all', h2hOpen: new Set(), memberSort: { k: 'titles', dir: -1 }, confTab: 'overview' };
 
@@ -1076,8 +1077,10 @@ export function renderSettings() {
         <p class="small muted" style="margin-top:-6px">${open ? `What the rankings, quadrants and selection committee use in ${s.year}. With the tiers, the index is Tier 1 alongside Q1 wins and Q4 losses; straight down the index picks the at-large teams and seeds in index order, as in the real NPI sports. Each new season keeps these choices.` : `The ${s.year} field was picked by the ${indexName(s)}${st.committee === 'index' ? ', straight down the index' : ' with the committee tiers'}.`}</p>`; })()}
         ${isCurrent ? `<a class="btn ${s.phase === 'complete' ? 'primary' : 'disabled'}" href="#/offseason">Go to the ${s.year + 1} offseason</a>
           <p class="small muted">${s.phase === 'complete' ? 'Add teams and conferences, realign, update coaches, then start the new season. The final poll seeds the new preseason poll.' : 'Opens once the national champion is crowned.'}</p>` : `<p class="muted">You're viewing a past season. Switch to ${L.currentYear} at the top to start a new one.</p>`}
-        <button class="btn" id="s-rebuild" ${canRebuild ? '' : 'disabled'}>Rebuild ${s.year} schedule</button>
-        <p class="small muted">${canRebuild ? 'Makes a new regular-season schedule from the current teams and conferences.' : 'Locked: regular-season games have been played.'}</p>
+        ${canRebuild || !isCurrent ? `<button class="btn" id="s-rebuild" ${canRebuild ? '' : 'disabled'}>Rebuild ${s.year} schedule</button>
+        <p class="small muted">${canRebuild ? 'Makes a new regular-season schedule from the current teams and conferences.' : 'Locked: regular-season games have been played.'}</p>`
+          : `<button class="btn danger" id="s-restart" ${L.draft ? 'disabled' : ''}>Start ${s.year} over…</button>
+        <p class="small muted">${L.draft ? `The ${s.year + 1} offseason has begun, so ${s.year} can't start over.` : `Goes back to the first day of ${s.year} with a new schedule. Your teams, players, coaches and earlier seasons stay as they are.`}</p>`}
       </div>
       <div class="card stack"><h2>Schedule format</h2>
         <label class="field">Regular-season weeks <input type="number" id="s-weeks" min="8" max="16" value="${cs.regWeeks ?? DEFAULT_REG_WEEKS}"></label>
@@ -1169,7 +1172,23 @@ export function renderSettings() {
   $('#s-form').onchange = e => { st.form = e.target.value; changed(); };
   $('#s-rr').onchange = e => { st.runRule = e.target.checked; persist(); };
   $('#s-tb').onchange = e => { st.tiebreaker = e.target.checked; persist(); };
-  $('#s-rebuild').onclick = () => {
+  if ($('#s-restart')) $('#s-restart').onclick = () => {
+    const played = s.games.filter(isFinal).length;
+    modal.innerHTML = `<div class="modal-head"><h2>Start ${s.year} over?</h2><button class="btn ghost" data-x aria-label="Close">✕</button></div>
+      <div class="modal-body stack"><p style="margin:0">You'll go back to the first day of ${s.year} with a <b>new schedule</b>, built with the current schedule rules and settings.</p>
+        <p style="margin:0"><b>Erased:</b> ${played} result${played === 1 ? '' : 's'} with their box scores and stats, this season's polls after the preseason one, awards, and recruiting so far.</p>
+        <p style="margin:0"><b>Kept:</b> every earlier season, rosters, preseason ratings, coaches and assistants, conferences, lineups you set, and the same recruits, including any you sent to a school.</p>
+        <label class="check"><input type="checkbox" id="rs-save" checked> Download a backup first, so you can get back to where you are now</label></div>
+      <div class="modal-foot"><span class="spacer"></span><button class="btn" data-x>Cancel</button><button class="btn danger" id="rs-go">Start ${s.year} over</button></div>`;
+    $$('[data-x]', modal).forEach(b => (b.onclick = () => modal.close())); modal.onclose = null;
+    $('#rs-go', modal).onclick = () => {
+      if ($('#rs-save', modal).checked) exportLeague(L);
+      try { restartSeason(L); } catch (e) { modal.close(); return toast(e.message, true); }
+      modal.close(); resetSeasonUi(); location.hash = '#/schedule'; changed({ progress: false }); toast(`${s.year} starts over with a new schedule.`);
+    };
+    modal.showModal();
+  };
+  if ($('#s-rebuild')) $('#s-rebuild').onclick = () => {
     if (!confirm(`Replace the ${s.year} regular-season schedule with a new one?`)) return;
     try { rebuildSchedule(s, L.seasons[s.year - 1] || null); } catch (e) { return toast(e.message, true); }
     changed(); toast('New schedule built.');

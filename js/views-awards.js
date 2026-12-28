@@ -1,13 +1,13 @@
 // The Awards page, and the award lists on player, team and conference pages.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261228081344';
-import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall, coachWon } from './awards.js?v=20261228081344';
-import { seasonStats, ipText } from './stats.js?v=20261228081344';
-import { playerIndex, classOf } from './roster.js?v=20261228081344';
-import { coachName } from './league.js?v=20261228081344';
-import { records } from './standings.js?v=20261228081344';
-import { playerHref } from './boxscore.js?v=20261228081344';
-import { fmtPct } from './util.js?v=20261228081344';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, teamInfo, logoImg, plateBadge, confInfo, wsShort } from './ui.js?v=20261228082530';
+import { awardsOf, playerAwards, schoolAwards, confFinal, natFinal, confGames, ncaaGames, awardChoices, numbersPick, setAwardCall, coachWon } from './awards.js?v=20261228082530';
+import { seasonStats, ipText } from './stats.js?v=20261228082530';
+import { playerIndex, classOf } from './roster.js?v=20261228082530';
+import { coachName } from './league.js?v=20261228082530';
+import { records } from './standings.js?v=20261228082530';
+import { playerHref } from './boxscore.js?v=20261228082530';
+import { fmtPct } from './util.js?v=20261228082530';
 
 export const awardsHref = (c = '') => `#/awards${c ? `/${encodeURIComponent(c)}` : ''}`;
 

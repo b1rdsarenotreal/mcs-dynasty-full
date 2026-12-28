@@ -1,22 +1,22 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261228081344';
-import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261228081344';
-import { simulate, simulateLine } from './lineups.js?v=20261228081344';
-import { ensureRosters, usedNames } from './roster.js?v=20261228081344';
-import { estimateHitsErrors } from './sim.js?v=20261228081344';
-import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261228081344';
-import { newRace, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261228081344';
-import { rateCoaches, growSkills, skillsOf, recruitPull, fillAides, newAide, aideOutlook, rollSkills, SKILL_KEYS, AIDES } from './coaching.js?v=20261228081344';
-import { guestClass, readGuests, isGuest } from './guests.js?v=20261228081344';
-import { awardsOf, settleAwards } from './awards.js?v=20261228081344';
-import { seasonStats } from './stats.js?v=20261228081344';
-import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261228081344';
-import { replayRatings, ensureBase } from './ratings.js?v=20261228081344';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261228081344';
-import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261228081344';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261228081344';
+import { START_YEAR, CONFERENCES, COACHES, seedTeams, makeTeam, fillSite } from './data.js?v=20261228082530';
+import { applyEarlyDh, generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261228082530';
+import { simulate, simulateLine } from './lineups.js?v=20261228082530';
+import { ensureRosters, usedNames } from './roster.js?v=20261228082530';
+import { estimateHitsErrors } from './sim.js?v=20261228082530';
+import { planOffseason, nationalClass, scoutMisses, classCounts, openSpots, overAchievers, coachDevelopment, newSchoolRoster, RATING_KEYS } from './offseason.js?v=20261228082530';
+import { newRace, sendRecruit, joinRace, mergeClass, advanceRace, staffChanges, signingFacts, archiveRace } from './recruiting.js?v=20261228082530';
+import { rateCoaches, growSkills, skillsOf, recruitPull, fillAides, newAide, aideOutlook, rollSkills, SKILL_KEYS, AIDES } from './coaching.js?v=20261228082530';
+import { guestClass, readGuests, isGuest } from './guests.js?v=20261228082530';
+import { awardsOf, settleAwards } from './awards.js?v=20261228082530';
+import { seasonStats } from './stats.js?v=20261228082530';
+import { generatePoll, POLL_RULES, refreshPolls, releaseDuePolls } from './polls.js?v=20261228082530';
+import { replayRatings, ensureBase } from './ratings.js?v=20261228082530';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, citySiteNames, wsTeams } from './postseason.js?v=20261228082530';
+import { isFinal, records, INDEPENDENT, NPI_DIALS } from './standings.js?v=20261228082530';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228082530';
 
 export const SCHEMA_VERSION = 4;
 
@@ -318,6 +318,33 @@ export function rebuildSchedule(season, prev = null) {
   season.games.push(...generateSchedule(season, hashStr(`${season.year}-${Date.now()}`), prev));
   season.polls = {};
   season.polls[0] = generatePoll(season, 0);
+}
+
+// Back to the start of the season being played, with a new schedule (the owner asked for this
+// when the schedule rules changed two weeks into 2021). Everything a season adds as it goes is
+// taken out: results, box scores, polls, awards, the postseason and the recruiting race so far.
+// What the offseason settled stays: rosters, preseason ratings, coaches, the class of recruits (and
+// the ones the commissioner sent somewhere), the preseason poll, settings and lineups he set.
+// Earlier seasons aren't touched.
+export function restartSeason(league) {
+  const se = currentSeason(league);
+  if (league.draft) throw new Error(`The ${se.year + 1} offseason has begun, so ${se.year} can't start over.`);
+  const first = se.polls?.[0], R = se.recruits?.pool ? se.recruits : null;
+  const sent = R ? Object.entries(R.cards).filter(([, c]) => c.f).map(([id, c]) => [id, R.schools[c.c]]) : [];
+  se.games = []; se.post = {}; se.phase = 'regular'; se.overrides = { regChamps: {}, autoBids: {} };
+  delete se.awards; delete se.awardCalls;
+  se.evenForm = true; se.pollRules = POLL_RULES;
+  replayRatings(se); // no games, so everyone is back to his preseason rating
+  rebuildSchedule(se, league.seasons[se.year - 1] || null);
+  se.earlyDh = true; // the new schedule already has it
+  if (first) se.polls = { 0: first };
+  se.rosterRev = (se.rosterRev || 0) + 1;
+  if (R) {
+    se.recruits = Object.assign(newRace(se, R.pool.map(p => ({ ...p }))), { missed: R.missed });
+    for (const [id, school] of sent) if (se.teams[school]) sendRecruit(se, id, school);
+  }
+  syncStaffs(league); syncRecruits(league); afterChange(se);
+  return se;
 }
 
 // ---------- next season ----------
