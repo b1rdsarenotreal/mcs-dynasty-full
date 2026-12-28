@@ -468,6 +468,8 @@ try:
         here = pg.url; own = url + "test-ncaa.svg"; pg.route("**/test-ncaa.svg", lambda r: r.fulfill(status=200, content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80"><rect width="300" height="80" fill="#456"/></svg>'))
         pg.goto(url + "#/settings"); pg.fill("#s-ncaa", "not a link"); pg.press("#s-ncaa", "Tab"); pg.wait_for_timeout(200); assert pg.input_value("#s-ncaa") == ""
         pg.fill("#s-ncaa", own); pg.press("#s-ncaa", "Tab"); pg.wait_for_timeout(300); assert pg.input_value("#s-ncaa") == own; pg.goto(here); pg.wait_for_selector(".ts-head .wide img"); assert pg.get_attribute(".ts-head .wide img >> nth=0", "src") == own
+        pg.goto(url + "#/schedule"); pg.locator("[data-week]", has_text="Regionals").first.click(); pg.wait_for_selector(".ncaa-tab img"); assert pg.locator(".ncaa-tab").count() == pg.locator(".game.gd").count(), "the NCAA logo on every regional game"
+        assert pg.evaluate("[...document.querySelectorAll('.ncaa-tab')].every(t => t.getBoundingClientRect().bottom < t.parentNode.querySelector('.gd-dia svg').getBoundingClientRect().top + 4)"), "clear of the diamond"
         pg.goto(url + "#/settings"); pg.fill("#s-ncaa", ""); pg.press("#s-ncaa", "Tab"); pg.wait_for_timeout(300); pg.goto(here); pg.wait_for_selector(".team-hero"); pg.select_option("#season-picker select", "2017"); pg.wait_for_selector(".team-hero")
         pg.click("[data-ttab='history']"); pg.wait_for_selector(".trophy-case")
         pg.click("[data-ttab='book']"); pg.wait_for_selector(".rec-grid"); pg.screenshot(path=f"{OUT}/18-book.png", full_page=True); assert pg.locator("h2", has_text="Award winners").count() == 1 and pg.locator(".aw-year").count() >= 1, "award winners in the record book"

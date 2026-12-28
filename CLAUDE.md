@@ -309,7 +309,7 @@ if the name is changed. National titles on team pages use it too (`natBadge`), w
 
 The owner's idea: a conference tournament's bar (`bar` in `teamScheduleRows`) has the conference's color and logo; the World Series has its logo; regionals and
 super regionals have the NCAA's (`ncaaLogoFor`: Wikimedia's copy, or his own link in Settings, `league.ncaaLogo`), linked to like every other logo. **Never commit the NCAA's logo
-file or draw it:** the site is public.
+file or draw it:** the site is public. The same logo hangs above the diamond on regional and super regional game cards (`ncaaTab` in `js/ui.js`).
 
 ## Play-in games (December 2026)
 

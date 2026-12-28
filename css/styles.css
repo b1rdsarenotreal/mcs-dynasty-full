@@ -1265,6 +1265,7 @@ dialog.tall-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscrol
 .gd-name .team-link { color: inherit; } .gd-name .ga-rk { color: inherit; font: 700 13px/1 var(--body); opacity: .9; } .gd-seed { font: 600 13px/1 var(--body); }
 .gd-rec { margin-top: 3px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gd-tab { position: absolute; left: 50%; top: 0; transform: translateX(-50%); z-index: 1; padding: 3px 10px 4px; background: #fff; border-radius: 0 0 10px 10px; box-shadow: inset 0 -3px 0 var(--cc); line-height: 0; height: 33px; box-sizing: border-box; }
+.gd-tab.ncaa-tab { display: flex; align-items: center; height: 32px; padding: 7px 10px 9px; --cc: #005eb8; } .ncaa-tab img { display: block; height: 16px; max-width: 70px; object-fit: contain; }
 .gd-tab.ws-tab { padding: 0; background: none; box-shadow: none; height: 34px; top: 0; }
 .gd-dia { position: absolute; left: 50%; top: 38px; width: 78px; height: 78px; margin-left: -39px; }
 .gd-dia svg { position: absolute; inset: 0; width: 100%; height: 100%; }

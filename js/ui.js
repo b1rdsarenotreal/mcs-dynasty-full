@@ -1,19 +1,19 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261227160444';
-import { logoFor, confLogoFor } from './logos.js?v=20261227160444';
-import { LOGO_ALIASES } from './data.js?v=20261227160444';
-import { ovr, winProbability } from './sim.js?v=20261227160444';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261227160444';
-import { latestPoll, pollRankMap } from './polls.js?v=20261227160444';
-import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261227160444';
-import { wsLogo } from './ws-logo.js?v=20261227160444';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261227160444';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261227160444';
-import { DAY_ORDER } from './schedule.js?v=20261227160444';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261227160444';
-import { esc, hexCode } from './util.js?v=20261227160444';
+import { saveLeague } from './store.js?v=20261227161823';
+import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261227161823';
+import { LOGO_ALIASES } from './data.js?v=20261227161823';
+import { ovr, winProbability } from './sim.js?v=20261227161823';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261227161823';
+import { latestPoll, pollRankMap } from './polls.js?v=20261227161823';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261227161823';
+import { wsLogo } from './ws-logo.js?v=20261227161823';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261227161823';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261227161823';
+import { DAY_ORDER } from './schedule.js?v=20261227161823';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261227161823';
+import { esc, hexCode } from './util.js?v=20261227161823';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -136,7 +136,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261227160444';
+export { wsShort } from './util.js?v=20261227161823';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -271,6 +271,7 @@ function oddsLine(g, fav, w) {
 // Underneath: the ballpark before the game, the winning and losing pitchers after.
 // Conference games hang a tab with the conference's logo above the diamond.
 // `matchup` is the card's colored part; the box score shows it bigger.
+const ncaaTab = (s, g) => `<a class="gd-tab ncaa-tab" href="#/postseason/${s.year}/${g.type === 'super' ? 'supers' : 'regionals'}/${esc(g.event)}" title="NCAA ${g.type === 'super' ? 'Super Regional' : 'Regional'}"><img src="${esc(ncaaLogoFor(ctx.league))}" alt="NCAA" onerror="this.parentNode.remove()"></a>`;
 const wsTab = s => { const l = wsLogo(s, { size: 34, on: 'sticker', label: false }); return l && `<a class="gd-tab ws-tab" href="#/postseason/${s.year}/mcws" title="${esc(s.settings.mcwsName)}">${l}</a>`; };
 function matchup(s, g) {
   const fin = isFinal(g), w = fin ? winnerOf(g) : null;
@@ -287,7 +288,7 @@ function matchup(s, g) {
   const inn = fin ? Math.max(g.homeLine.length, g.awayLine.length) : 7;
   const pc = fav ? Math.round(fav.home * 100) : 0;
   return `<div class="gd-sides"${conf ? ` style="--cc:${esc(confColor(conf))}"` : ''}>${side(g.away, g.awayR)}${side(g.home, g.homeR)}
-      ${conf ? `<a class="gd-tab" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 24)}</a>` : g.type === 'mcws' ? wsTab(s) : ''}
+      ${conf ? `<a class="gd-tab" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' game'}">${confLogo(conf, 24)}</a>` : g.type === 'mcws' ? wsTab(s) : g.type === 'regional' || g.type === 'super' ? ncaaTab(s, g) : ''}
       <div class="gd-dia"${fav ? ` title="Win chance: ${esc(g.away)} ${100 - pc}%, ${esc(g.home)} ${pc}%"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>${oddsLine(g, fav, w)}</svg><span><b>${fin ? 'Final' : fav ? fav.pct : 'vs'}</b>${inn !== 7 ? `<small>${inn} inn.</small>` : ''}${fav ? `<small>${esc(teamInfo(fav.team)?.abbr || '')}</small>` : ''}</span></div>
     </div>`;
 }
