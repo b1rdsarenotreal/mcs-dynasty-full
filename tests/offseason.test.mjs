@@ -38,8 +38,11 @@ assert.ok(ch[0] >= -16 && ch[ch.length - 1] <= 16, `extremes ${ch[0]} to ${ch[ch
 
 // Results count: teams that beat expectations develop at least as well as
 // teams that fell short.
-{ const o = t => 0.4 * t.off + 0.4 * t.pit + 0.2 * t.def, by = Object.values(s.teams).map(t => [o(t) - o(t.base), plan.note[t.school].parts.development]).sort((a, b) => a[0] - b[0]);
-  const m = l => l.reduce((n, x) => n + x[1], 0) / l.length; assert.ok(m(by.slice(-15)) > m(by.slice(0, 15)) - 0.4, `over ${m(by.slice(-15)).toFixed(1)}, under ${m(by.slice(0, 15)).toFixed(1)}`); }
+// One season is mostly luck, so three are averaged.
+{ const o = t => 0.4 * t.off + 0.4 * t.pit + 0.2 * t.def, m = l => l.reduce((n, x) => n + x[1], 0) / l.length;
+  const gap = (se, pl) => { const by = Object.values(se.teams).map(t => [o(t) - o(t.base), pl.note[t.school].parts.development]).sort((a, b) => a[0] - b[0]); return m(by.slice(-15)) - m(by.slice(0, 15)); };
+  const gaps = [gap(s, plan)]; for (let i = 0; i < 2; i++) { const X = newLeague(), x = currentSeason(X); simGames(x, () => true, { autoLock: true }); beginOffseason(X); gaps.push(gap(x, syncOffseason(X))); }
+  assert.ok(gaps.reduce((a, b) => a + b, 0) / 3 > -0.3, `teams over expectations develop better: ${gaps.map(g => g.toFixed(1)).join(' ')}`); }
 
 // Recruits: named people with stars and hometowns; better programs sign better ones.
 assert.ok(d.pool.every(p => p.name && p.home && p.stars >= 2 && (p.pot >= overall(p) || p.gem === -1) && p.cls === 1));
@@ -143,3 +146,40 @@ assert.ok(s2.recruiting.portal.every(e => playerIndex(s2).has(e.id)) && s2.recru
   const top = b.career.bat.find(x => x[0][0] === 'hr')[1][0], hrs = seasons.flatMap(s => s.games).filter(g => g.box).flatMap(g => [...g.box.home.bat, ...g.box.away.bat].filter(x => g.box.ids[x[0]] === top.id)).reduce((t, x) => t + x[BAT.HR], 0);
   assert.equal(top.line.hr, hrs, 'career home runs'); assert.ok(b.career.bat.concat(b.career.pit).some(([, rows]) => rows.some(x => x.teams.length > 1)), 'some leaders played for two schools'); }
 console.log(`offseason ok: ${moved.length} transfers, ${d.pool.length} recruits, player change ${q(0.05)} / ${q(0.5)} / ${q(0.95)}`);
+
+// Coaches' ratings and assistants.
+{ const { hireAide, aideCandidate, coachShortlist, setSkill, syncStaffs, syncRecruits, simResult } = await import('../js/league.js'), C = await import('../js/coaching.js');
+  const M = newLeague(), s0 = currentSeason(M), rated = l => Object.values(l.coaches).every(c => C.SKILL_KEYS.every(k => c.skills[k] >= 5 && c.skills[k] <= 99));
+  assert.ok(rated(M) && s0.rated && Object.values(s0.iq).some(x => x > 0.2) && Object.values(s0.iq).some(x => x < -0.1));
+  const aides = T => Object.values(T).flatMap(t => Object.values(t.aides)); assert.equal(new Set(aides(s0.teams).map(a => a.name)).size, Object.keys(s0.teams).length * 2, 'two assistants each, every name different');
+  const once0 = JSON.stringify(M), once = JSON.stringify([M.coaches, s0.teams]); syncStaffs(M); assert.equal(JSON.stringify([M.coaches, s0.teams]), once, 'nothing already there changes');
+  // Recruiting is won during the season: great recruiters lead for more of the top 100.
+  const lists = v => { const X = JSON.parse(once0), x = currentSeason(X); for (const [i, t] of Object.values(x.teams).entries()) if (i % 4 === 0) setSkill(X, t.coachId, 'rec', v); delete x.recruits; syncRecruits(X); const R = x.recruits, mine = new Set(R.schools.filter(k => Object.keys(x.teams).indexOf(k) % 4 === 0)); return R.pool.slice(0, 100).filter(p => mine.has(R.schools[R.cards[p.id].l[0]?.[0]])).length; };
+  const top = lists(90), low = lists(10); assert.ok(top > low * 1.4, `first on ${top} of the top 100's lists with great recruiters, ${low} with poor ones`);
+  simGames(s0, () => true, { autoLock: true }); const who = Object.fromEntries(Object.values(s0.teams).map(t => [t.school, t.coachId])); beginOffseason(M); let D = M.draft; assert.ok(D.rated);
+  // Development and recruiting ratings do what they say.
+  const mid = Object.values(D.teams).sort((a, b) => a.dev.prestige - b.dev.prestige)[Math.floor(Object.keys(D.teams).length / 2)], id = mid.coachId, sk = { ...M.coaches[id].skills };
+  const got = () => { const pl = syncOffseason(M), l = s0.rosters[mid.school].players.filter(p => pl.changes[p.id]).map(p => pl.changes[p.id].to - pl.changes[p.id].from); return [l.reduce((a, b) => a + b, 0) / l.length, pl.classes[mid.school].rank]; };
+  setSkill(M, id, 'dev', 95); const hi = got(); setSkill(M, id, 'dev', 8); const lo = got();
+  assert.ok(hi[0] > lo[0] + 1, `development ${hi[0].toFixed(1)} vs ${lo[0].toFixed(1)}`); M.coaches[id].skills = sk; syncOffseason(M);
+  // Assistants from better programs look better, and lean toward their boss.
+  const o = (team, boss) => C.aideOutlook(M, { team, years: 3, boss }); assert.ok(o(85).base > o(50).base + 8 && o(50).base > o(20).base + 6);
+  M.coaches.zz = { id: 'zz', name: 'Boss', skills: { dev: 50, rec: 90, mgr: 50 } }; assert.ok(o(50, 'zz').mean.rec > o(50, 'zz').mean.dev + 10 && o(50, 'zz').like === 'rec'); delete M.coaches.zz;
+  // Former players join the pool, their own school's first.
+  const old = C.formerPlayers(M, D.year); assert.ok(old.length > 100 && old.every(x => x.grad === s0.year)); const pool = C.aidePool(M, mid.school, 'p', D.year); assert.ok(pool.some(x => x.pid) && pool.some(x => !x.pid) && new Set(pool.map(x => x.name)).size === pool.length);
+  for (const sc of Object.keys(D.teams)) for (const k of ['p', 'h']) for (const x of C.aidePool(M, sc, k, D.year)) if (x.pid) assert.equal(old.find(q => q.pid === x.pid).role, k);
+  const player = pool.find(x => x.pid); mid.aides.p = { ...player };
+  // Hiring one: he brings his name and his past, and his old school finds someone new.
+  const other = Object.values(D.teams).find(t => t.school !== mid.school), cand = aideCandidate(M, mid.school, 'p'), nid = hireAide(M, other.school, cand), c = M.coaches[nid];
+  assert.ok(other.coachId === nid && c.name === player.name && c.pid === player.pid && c.under === id && C.SKILL_KEYS.every(k => Math.abs(c.skills[k] - cand.mean[k]) < 40) && mid.aides.p.name !== player.name);
+  assert.ok(coachShortlist(M, other.school).some(x => x.kind === 'aide') && coachShortlist(M, other.school).some(x => x.own));
+  const n = startNextSeason(M); for (const t of Object.values(n.teams)) if (who[t.school] && t.school !== other.school) assert.equal(t.coachId, who[t.school], 'only the commissioner moves coaches');
+  const moved = Object.values(M.coaches).filter(x => x.log?.[n.year] && C.SKILL_KEYS.some(k => x.log[n.year][k] !== x.log[s0.year][k])); assert.ok(moved.length > 30 && moved.every(x => C.SKILL_KEYS.every(k => Math.abs(x.log[n.year][k] - x.log[s0.year][k]) <= 6.1)));
+  assert.ok(rated(M) && aides(n.teams).every(a => a.name));
+  // A dynasty from before ratings: its coaches are rated on what they did, and the season under way isn't touched.
+  const Q = JSON.parse(JSON.stringify(M)), q = Q.seasons[n.year]; for (const x of Object.values(Q.coaches)) { delete x.skills; delete x.log; } for (const se of Object.values(Q.seasons)) { delete se.rated; delete se.iq; for (const t of Object.values(se.teams)) delete t.aides; }
+  const race = JSON.stringify(q.recruits); migrateLeague(Q); assert.ok(rated(Q) && !q.iq && JSON.stringify(q.recruits) === race && aides(q.teams).length === Object.keys(q.teams).length * 2);
+  // A better manager wins a bit more with the same team, and only a bit.
+  const g = n.games.find(x => x.type === 'regular'), A = n.teams[g.home], B = n.teams[g.away]; Object.assign(B, { off: A.off, pit: A.pit, def: A.def }); const N = 3000; let w = 0;
+  for (let i = 0; i < N; i++) { const up = i % 2; n.iq[g.home] = up ? 0.8 : -0.48; n.iq[g.away] = up ? -0.48 : 0.8; const x = simResult(n, { ...g, neutral: true, id: 9e5 }, i + 1); w += (x.home.R > x.away.R) === !!up; }
+  console.log(`a great manager against a poor one, same teams: ${(w / N * 100).toFixed(1)}%`); assert.ok(w / N > 0.515 && w / N < 0.61); console.log('coaching ok'); }

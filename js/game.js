@@ -10,9 +10,9 @@
 // The team-level tuning in js/sim.js still sets how often each thing happens;
 // a player's ratings move his plate appearances up or down from there.
 
-import { rng, normal, clamp, hashStr } from './util.js?v=20261227194613';
-import { ON_SOFT, onBase } from './sim.js?v=20261227194613';
-import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261227194613';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261228020928';
+import { ON_SOFT, onBase } from './sim.js?v=20261228020928';
+import { FIELD, batOvr, armOvr, isPitcher, canPlay, pickLineup, current, platoon } from './roster.js?v=20261228020928';
 
 // League-average plate appearance (70-rated batter, pitcher and fielders).
 // Set about two thirds of the way from the old numbers (MCS Dynasty's) to 271
@@ -44,18 +44,20 @@ export function makeSide(team, ros, { lineup, staff, tired = {}, style = STYLE }
 // How a coach runs a game, 1 = typical: how quickly he goes to the bullpen,
 // and how much he pinch-hits, pinch-runs, bunts and swaps defenders. In real
 // box scores this differs a lot from coach to coach.
-export const STYLE = { hook: 1, ph: 1, pr: 1, bunt: 1, def: 1 };
+// `iq` is his Team manager rating from -1 to 1 (0 = average): how well he makes
+// those choices. It never touches a player's ratings.
+export const STYLE = { hook: 1, ph: 1, pr: 1, bunt: 1, def: 1, iq: 0 };
 export function coachStyle(key) {
   const r = rng(hashStr(`style|${key}`)), f = (sd, lo, hi) => clamp(Math.exp(normal(r) * sd), lo, hi);
-  return { hook: f(0.35, 0.5, 2), ph: f(0.5, 0.3, 2.4), pr: f(0.6, 0.15, 2.4), bunt: f(0.5, 0.3, 2.6), def: f(0.5, 0.3, 2.6) };
+  return { hook: f(0.35, 0.5, 2), ph: f(0.5, 0.3, 2.4), pr: f(0.6, 0.15, 2.4), bunt: f(0.5, 0.3, 2.6), def: f(0.5, 0.3, 2.6), iq: 0 };
 }
 
 // The starting pitcher and bullpen order for a game: the best arm once
 // recent work is counted. `tired` is points lost to recent work; `save`
 // rests the ace (midweek); `form` is how each has pitched lately.
-export function pickStaff(ros, tired = {}, { r = Math.random, saveAce = false, big = false, form = {} } = {}) {
+export function pickStaff(ros, tired = {}, { r = Math.random, saveAce = false, big = false, form = {}, iq = 0 } = {}) {
   const arms = ros.players.filter(isPitcher), ace = [...arms].sort((a, b) => armOvr(b) - armOvr(a));
-  const day = new Map(arms.map(p => [p, armOvr(p) + (form[p.id] || 0) - (tired[p.id] || 0) * (big ? 0.6 : 1) + normal(r) * (big ? 0.5 : 1.5) - (saveAce ? Math.max(0, 7 - ace.indexOf(p) * 3) : 0)]));
+  const day = new Map(arms.map(p => [p, armOvr(p) + (form[p.id] || 0) - (tired[p.id] || 0) * (big ? 0.6 : 1) + normal(r) * (big ? 0.5 : 1.5) * (1 - 0.8 * iq) - (saveAce ? Math.max(0, 7 - ace.indexOf(p) * 3) : 0)]));
   return arms.sort((a, b) => day.get(b) - day.get(a)).map(p => p.id);
 }
 
@@ -153,6 +155,12 @@ function newPitcher(st, id, log) {
 // The chance of a change before this batter. From real box scores: starters
 // average about two times through the order, runs shorten the leash, the
 // third time through is a natural stopping point, and a clear ace gets longer.
+// Points a pitcher loses as he faces more batters.
+const wearOf = bf => (bf > 18 ? Math.ceil((bf - 18) / 3) * 0.9 : 0);
+// Hitters see the same pitcher again and adjust, and he adjusts back: a sharp
+// manager gets more of it. Zero between two managers of the same rating.
+const ADJUST = 1.5;
+const adjust = (bs, fs, bf) => (bf >= 9 ? ((bs.style.iq || 0) - (fs.style.iq || 0)) * ADJUST * (bf >= 18 ? 1.5 : 1) : 0);
 function hookChance(G, fs, st, r, { fresh, runners, lead, inn, free }) {
   const p = fs.P.get(st.pit), starter = st.used.length === 1, best = free.length ? fs.P.get(free[0]) : null;
   if (!best) return 0;
@@ -163,7 +171,9 @@ function hookChance(G, fs, st, r, { fresh, runners, lead, inn, free }) {
   h += inG >= 27 ? 0.09 : inG >= 18 ? 0.055 : inG >= 14 ? 0.015 : 0;
   h += Math.max(0, inG - 27 - (p.sta - 72) * 0.45) * 0.08;
   // Better than anyone waiting? Leave him in. Not much better? Quick hook.
-  h *= Math.exp(-clamp(p.arm - best.arm, -8, 16) / 9) * 0.85;
+  // A sharp manager sees sooner that a starter is wearing down.
+  const iq = fs.style.iq || 0;
+  h *= Math.exp(-clamp(p.arm - iq * wearOf(inG) * 1.5 - best.arm, -8, 16) / 9 * (1 + iq * 0.7)) * 0.85;
   h *= (runners ? 1 : 0.7) * (fresh ? 2.6 : 1);
   // The game is in hand: get someone else some work.
   if (fresh && Math.abs(lead) >= 6 && inn >= 4) h += 0.22;
@@ -207,12 +217,12 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
         const c = Math.abs(lead()) >= 6 ? (free.length > 3 ? free.slice(2, 6) : free) : free.slice(0, 3);
         // In a close game he looks at who's up next, lefties and righties.
         if (Math.abs(lead()) < 6) {
-          const next = [0, 1, 2].map(k => bs.P.get(b.slots[(b.i + k) % 9].id)), fit = new Map(c.map((x, k) => [x, -k * 1.5 - next.reduce((t, q) => t + platoon(q, fs.P.get(x)), 0) / 3]));
+          const next = [0, 1, 2].map(k => bs.P.get(b.slots[(b.i + k) % 9].id)), fit = new Map(c.map((x, k) => [x, -k * 1.5 - next.reduce((t, q) => t + platoon(q, fs.P.get(x)), 0) / 3 * (1 + (fs.style.iq || 0))]));
           c.sort((x, y) => fit.get(y) - fit.get(x));
         }
         // A two-way player already in the game is a favorite choice.
         const two = free.slice(0, 5).find(x => f.slots.some(y => y.id === x));
-        const id = two && r() < 0.6 ? two : c[Math.floor(r() ** 1.8 * c.length)];
+        const id = two && r() < 0.6 ? two : c[Math.floor(r() ** (1.8 + 1.4 * (fs.style.iq || 0)) * c.length)];
         if (id) { if (id === f.used[0]) f.back = true; newPitcher(f, id, log); }
       }
     }
@@ -224,8 +234,8 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
         if (r() < p) {
           // He looks for a bat from the other side of the plate.
           const arm = fs.P.get(f.pit), worth = q => q.bat + platoon(q, arm);
-          const c = [...b.bench].sort((x, y) => worth(bs.P.get(y)) - worth(bs.P.get(x))).slice(0, 3), id = c[Math.floor(r() * r() * c.length)];
-          if (worth(bs.P.get(id)) > worth(cur) - 9) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'ph'; log.push(['ph', b.i, id]); }
+          const c = [...b.bench].sort((x, y) => worth(bs.P.get(y)) - worth(bs.P.get(x))).slice(0, 3), iq = bs.style.iq || 0, id = c[Math.floor(r() * r() ** (1 + iq) * c.length)];
+          if (worth(bs.P.get(id)) > worth(cur) - 9 + 8 * iq) { b.bench.splice(b.bench.indexOf(id), 1); slot.id = id; slot.sub = 'ph'; log.push(['ph', b.i, id]); }
         }
       }
     }
@@ -246,7 +256,7 @@ function half(G, bs, fs, b0, f0, inn, isHome, lead0, stop, need = null, guide = 
       }
     }
     const bat = bs.P.get(slot.id), pit = fs.P.get(f.pit);
-    let q = paProbs(bs, bat, fs, pit, isHome && !G.neutral, G.vol, f.bf > 18 ? Math.ceil((f.bf - 18) / 3) * 0.9 : 0), qs = q.sum;
+    let q = paProbs(bs, bat, fs, pit, isHome && !G.neutral, G.vol, wearOf(f.bf) + adjust(bs, fs, f.bf)), qs = q.sum;
     if (need && guide) {
       const left = need.R - R, hL = need.H == null ? null : need.H - H, eL = need.E == null ? null : need.E - E;
       const want = left > 0 || hL > 0 || eL > 0, s2 = guide === 2;

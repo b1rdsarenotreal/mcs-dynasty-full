@@ -176,6 +176,17 @@ national class, so it survives talent drift. They come on top of the made-up cla
 later they join as it stands. `sure` (every American and Canadian, the owner's rule) means he takes a made-up signee's place on Signing Day if nobody had room.
 Checked over 8 seasons with about 210 of them: league average and spread unchanged, up to 18% of players from abroad (6% without).
 
+## Coaching (December 2026)
+
+The owner's design: three ratings per head coach (Development, Recruiting, Team manager) and assistants who are only names until one gets a head coaching job; former
+players in the assistant pool was his idea too. **He makes every coaching move himself. Never move a coach or assistant automatically.** `js/coaching.js` is the engine, `js/views-coaching.js` the shared page pieces.
+- `coach.skills = { dev, rec, mgr }`, 50 average. `dev` goes through `coachDevelopment`, `rec` through `recruitPull`, `mgr` through `season.iq` (`managerIq`, -1 to 1) into `style.iq` in `js/game.js`. Prestige is now only reputation
+  (shortlists, labels, starting ratings). The manager rating never touches a player's ratings; it changes choices, plus `ADJUST` from the second time through the order. Checked with equal teams: a 90 wins 2-3% more, about a win a season. Recruiting over a whole season
+  is worth about 10 places in the class rankings of 45 teams for a 90 against a 50; changing it on Signing Day does little, since most have committed.
+- Ratings only count in seasons with `season.rated` and offseasons with `draft.rated`, so a season under way when they came in wasn't changed.
+- `growSkills` moves them once, in `startNextSeason`, by `coachGrades` (SDs from what a team like his usually does). Its pull toward 50 is weak on purpose: at .07 star coaches faded within a few years.
+- `team.aides = { p, h }`, each `{ name, since }` plus `{ pid, alma, grad }` for a former player. `aideCandidate` / `hireAide` roll ratings on hire. `coach.under` is his old boss (the coaching tree).
+
 ## Bracket builder (December 2026)
 
 From NWCAA Dynasty's bracket editor, at the owner's request. `js/custom-bracket.js`

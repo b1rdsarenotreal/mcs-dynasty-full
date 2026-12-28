@@ -1,9 +1,9 @@
 // Game day: who starts, who pitches and who is tired, from the season so far.
 
-import { DAY_ORDER } from './schedule.js?v=20261227194613';
-import { makeSide, pickStaff, coachStyle, playGame, gameFromLine, BAT, PIT } from './game.js?v=20261227194613';
-import { ensureRosters, pickLineup, savedLineup, batOvr, armOvr, platoon } from './roster.js?v=20261227194613';
-import { rng, hashStr, clamp } from './util.js?v=20261227194613';
+import { DAY_ORDER } from './schedule.js?v=20261228020928';
+import { makeSide, pickStaff, coachStyle, playGame, gameFromLine, BAT, PIT } from './game.js?v=20261228020928';
+import { ensureRosters, pickLineup, savedLineup, batOvr, armOvr, platoon } from './roster.js?v=20261228020928';
+import { rng, hashStr, clamp } from './util.js?v=20261228020928';
 
 const dayOf = g => g.week * 7 + (DAY_ORDER[g.day] ?? 4);
 
@@ -77,7 +77,10 @@ function planned(season, school, g, staff) {
 }
 
 // A coach's style goes with him from school to school.
-export const styleOf = (season, school) => coachStyle(season.teams[school]?.coachId || school);
+// His Team manager rating (`season.iq[school]`, -1 to 1) counts in seasons that
+// started with coach ratings.
+const iqOf = (season, school) => season.iq?.[school] || 0;
+export const styleOf = (season, school) => ({ ...coachStyle(season.teams[school]?.coachId || school), iq: iqOf(season, school) });
 
 // Everything the simulator needs for one game.
 export function gameSetup(season, g, seed) {
@@ -89,14 +92,14 @@ export function gameSetup(season, g, seed) {
     const ros = season.rosters[school], tired = tiredArms(season, school, g), form = formOf(season, school, g);
     const lu0 = savedLineup(season, school);
     // A lineup the commissioner set keeps those nine; any of them who pitch don't.
-    const staff = pickStaff(ros, tired, { r, saveAce: !!g.midweek, big, form: form.arm }).filter((id, i, a) => !lu0 || !lu0.some(x => x.id === id && x.pos !== 'DP') || a.length < 3);
+    const staff = pickStaff(ros, tired, { r, saveAce: !!g.midweek, big, form: form.arm, iq: iqOf(season, school) }).filter((id, i, a) => !lu0 || !lu0.some(x => x.id === id && x.pos !== 'DP') || a.length < 3);
     const turn = planned(season, school, g, staff);
     if (staff.includes(turn)) staff.unshift(...staff.splice(staff.indexOf(turn), 1));
     return { school, ros, tired, form, lu0, staff, pitcher: ros.players.find(p => p.id === staff[0]) };
   };
   const side = ({ school, ros, tired, form, lu0, staff, pitcher }, foe) => {
     const bat = { ...form.bat }; for (const p of ros.players) if (p.con !== undefined) bat[p.id] = (bat[p.id] || 0) + platoon(p, foe) * 0.6;
-    const lineup = lu0 ? lu0.map(x => ({ ...x })) : pickLineup(ros, { r, pitcher, noise: big ? 0.6 : g.midweek ? 4.5 : 2.4, form: bat });
+    const lineup = lu0 ? lu0.map(x => ({ ...x })) : pickLineup(ros, { r, pitcher, noise: (big ? 0.6 : g.midweek ? 4.5 : 2.4) * (1 - 0.8 * iqOf(season, school)), form: bat });
     return makeSide(season.teams[school], ros, { lineup, staff, tired, style: styleOf(season, school) });
   };
   const H = plan(g.home), A = plan(g.away);

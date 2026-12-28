@@ -375,11 +375,18 @@ try:
         pg.screenshot(path=f"{OUT}/15-offseason.png", full_page=True)
         pg.click("[data-otab='coaches']")
         # Oklahoma hires Green Bay's coach, Green Bay hires someone new
+        # Staffs: rename one assistant, replace the other, promote a third to head coach.
+        assert pg.locator(".off-table .sk-line").count() >= 40; pg.click("[data-staff='Michigan']"); pg.wait_for_selector("dialog[open] .aide-edit")
+        pg.fill("[data-an=p]", "Casey Typed"); pg.click("[data-as=p]"); pg.wait_for_timeout(300); assert "Casey Typed" in pg.locator(".off-table tr", has_text="Michigan").first.inner_text()
+        pg.locator("dialog[open] .aide-edit").nth(1).locator("summary").click(); fresh = pg.locator("dialog[open] .aide-edit").nth(1).locator(".cand b").first.inner_text(); pg.locator("dialog[open] .aide-edit").nth(1).locator("[data-ah]").first.click(); pg.wait_for_timeout(300)
+        assert fresh in pg.locator(".off-table tr", has_text="Michigan").first.inner_text(); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        pg.click("button[data-hire='Kent State']"); pg.click("dialog[open] summary:has-text('Every assistant')"); pg.locator("dialog[open] details .cand", has_text="Casey Typed").locator("[data-aide]").click(); pg.wait_for_timeout(400)
+        assert "Casey Typed" in pg.locator(".off-table tr", has_text="Kent State").first.locator(".coach-cell").inner_text() and "Casey Typed" not in pg.locator(".off-table tr", has_text="Michigan").first.inner_text(), "his old school replaced him"
         pg.click("button[data-hire='Oklahoma']"); pg.wait_for_selector("dialog[open] .short-list .cand")
         assert pg.locator("dialog[open] .short-list .cand").count() >= 4, "a shortlist of candidates"
         assert pg.locator("dialog[open] .short-list .badge", has_text="Unnamed").count() >= 1, "unnamed candidates on the shortlist"
         pg.screenshot(path=f"{OUT}/15a-shortlist.png")
-        pg.click("dialog[open] details summary")
+        assert pg.locator("dialog[open] .short-list [data-short]", has_text="Promote").count() <= 1; pg.click("dialog[open] summary:has-text('Every head coach')")
         pg.locator("dialog[open] .cand", has_text="Roman Foore").locator("[data-pick]").click(); pg.wait_for_timeout(300)
         pg.click("[data-otab='jobs']"); pg.wait_for_selector(".carousel")
         assert pg.locator(".job", has_text="Green Bay").count() == 1, "Green Bay job is open"
@@ -509,6 +516,9 @@ try:
         assert "sorted" in pg.locator("th[data-sort='titles']").get_attribute("class"), "coaches sort by titles"
         pg.click("a.team-link:has-text('Roman Foore')"); pg.wait_for_timeout(300)
         assert "Green Bay" in pg.content() and "Oklahoma" in pg.content(), "career shows both programs"
+        assert pg.locator(".sk-card .sc-rate").count() == 3; pg.fill("[data-sk=dev]", "91"); pg.press("[data-sk=dev]", "Tab"); pg.wait_for_timeout(300); assert pg.locator(".sk-card text").first.text_content() == "91", "ratings can be changed"
+        pg.goto(url + "#/coaches"); pg.click("a.team-link:has-text('Casey Typed')"); pg.wait_for_selector(".sk-card"); assert "Michigan pitching coach" in pg.inner_text("#app")
+        pg.goto(url + "#/team/Michigan"); pg.wait_for_selector(".staff-card"); assert pg.locator(".staff-card .aide").count() == 3 and pg.locator("#st-edit").count() == 1
         pg.screenshot(path=f"{OUT}/16e-coach-page.png", full_page=True)
         pg.goto(url + "#/home"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/16-new-season.png", full_page=True)

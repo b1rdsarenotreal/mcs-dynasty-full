@@ -1,18 +1,19 @@
 // Player pages: the league's stat leaders, each player's page, and the
 // Roster tab on team pages.
 
-import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261227194613';
-import { ceiling, ceilingText } from './offseason.js?v=20261227194613';
-import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261227194613';
-import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261227194613';
-import { movesCard } from './views-offseason.js?v=20261227194613';
-import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261227194613';
-import { BAT, PIT } from './game.js?v=20261227194613';
-import { playerHref, baseMark } from './boxscore.js?v=20261227194613';
-import { isFinal, winnerOf } from './standings.js?v=20261227194613';
-import { styleOf, formOf } from './lineups.js?v=20261227194613';
-import { weekName, coachName } from './league.js?v=20261227194613';
-import { clamp, fmtPct } from './util.js?v=20261227194613';
+import { ctx, S, app, $, $$, esc, toast, changed, persist, cache, team, teamInfo, teamHref, confInfo, openGame, readableOn, logoImg, scoreRates, scoreForm, SCORE_KEY } from './ui.js?v=20261228020928';
+import { ceiling, ceilingText } from './offseason.js?v=20261228020928';
+import { CLASS, classOf, FIELD, isPitcher, isTwoWay, current, overall, playerIndex, previousSchools, usualLineup, pickLineup, savedLineup, canPlay, BAT_KEYS, ARM_KEYS, batOvr, rosterLevels, refreshTeam, sideRatings } from './roster.js?v=20261228020928';
+import { seasonStats, seasonSplits, newBat, rates, qualifiedBat, qualifiedPit, ipText, gameLine, totalLine } from './stats.js?v=20261228020928';
+import { movesCard } from './views-offseason.js?v=20261228020928';
+import { playerAwardsCard, heroAwards } from './views-awards.js?v=20261228020928';
+import { BAT, PIT } from './game.js?v=20261228020928';
+import { playerHref, baseMark } from './boxscore.js?v=20261228020928';
+import { isFinal, winnerOf } from './standings.js?v=20261228020928';
+import { styleOf, formOf } from './lineups.js?v=20261228020928';
+import { coachingNow } from './views-coaching.js?v=20261228020928';
+import { weekName, coachName } from './league.js?v=20261228020928';
+import { clamp, fmtPct } from './util.js?v=20261228020928';
 
 const ui = { tab: 'leaders', conf: '', cls: '', all: false, bat: { k: 'avg', dir: -1 }, pit: { k: 'era', dir: 1 }, teamBat: { k: 'avg', dir: -1 }, teamPit: { k: 'era', dir: 1 }, show: 50, split: '', pl: { bat: '', pit: '' }, tm: { bat: '', pit: '' }, sBat: { k: 'ops', dir: -1 }, sPit: { k: 'ops', dir: 1 }, rBat: { k: 'pa', dir: -1 }, rPit: { k: 'outs', dir: -1 }, rosHit: { k: 'ovr', dir: -1 }, rosArm: { k: 'ovr', dir: -1 } };
 const stats = () => (cache._stats ||= seasonStats(S()));
@@ -242,7 +243,7 @@ export function renderPlayer(id) {
   const war = wars.find(x => x.yr === y), old = previousSchools(L, y, id);
   app.innerHTML = `<section class="scorecard" style="--tc:${esc(t.color)};--ta:${esc(t.altColor)}"><div class="team-hero" style="color:${esc(readableOn(t.color, null))}"><div class="team-hero-logo">${logoImg(t, 64)}</div>
       <div style="flex:1;min-width:200px"><div class="team-hero-name"><span class="team-hero-rank">#${p.num}</span> ${esc(p.name)}</div>
-      <div class="team-hero-sub"><a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}</div>${heroAwards(id, has)}</div>
+      <div class="team-hero-sub"><a href="${teamHref(school)}" style="color:inherit">${esc(school)}</a> · ${y}</div>${(c => (c ? `<div class="team-hero-sub">${c}</div>` : ''))(coachingNow(id))}${heroAwards(id, has)}</div>
       <a class="btn" href="${teamHref(school)}" id="pl-team">Team roster</a></div>
     ${scoreForm([['Position', `${posWords(p)}${p.alt?.length ? `, also ${p.alt.join(', ')}` : ''}`], ['Class', classWords(p)], ['Bats', HAND_WORD[p.bats] || p.bats], ['Throws', HAND_WORD[p.throws] || p.throws], p.home && ['Hometown', esc(p.home)],
       p.stars && ['Recruit', p.stars > 1 ? `${p.stars}-star${p.nat ? `, No. ${p.nat} in his class` : ''}` : 'Walk-on'], old.length && ['Transfer from', old.map(esc).join(', ')], p.rs && ['Redshirted', p.rs], y === L.currentYear && ceiling(p) && ['Ceiling', `<span title="Best guess at where he'll be as a senior. It narrows every year he plays.">${ceilingText(p)}</span>`], war && [`${y} WAR`, f1(war.n)], wars.length > 1 && ['Career WAR', f1(wars.reduce((n, x) => n + x.n, 0))]])}

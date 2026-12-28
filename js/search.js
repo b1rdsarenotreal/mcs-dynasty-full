@@ -1,10 +1,10 @@
 // Search everything from any page: teams, conferences, coaches and players. The
 // magnifying glass in the top bar, or the / key, opens it.
 
-import { ctx, $, $$, esc, teamHref, logoImg, confLogo, confHref } from './ui.js?v=20261227194613';
-import { classOf, isTwoWay, overall } from './roster.js?v=20261227194613';
-import { playerHref } from './boxscore.js?v=20261227194613';
-import { isIndependent } from './standings.js?v=20261227194613';
+import { ctx, $, $$, esc, teamHref, logoImg, confLogo, confHref } from './ui.js?v=20261228020928';
+import { classOf, isTwoWay, overall } from './roster.js?v=20261228020928';
+import { playerHref } from './boxscore.js?v=20261228020928';
+import { isIndependent } from './standings.js?v=20261228020928';
 
 const plain = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const SHOW = 6;
@@ -22,6 +22,7 @@ function build() {
   for (const t of Object.values(now)) if (t.coachId) at[t.coachId] = t;
   for (const [c, info] of Object.entries(L.conferences || {})) { const n = Object.values(now).filter(t => t.conference === c).length; if (!isIndependent(c) || n) add({ kind: 'Conferences', name: c, more: info.abbr || '', sub: `${n} team${n === 1 ? '' : 's'}`, href: confHref(c), icon: confLogo(c, 26), rank: n }); }
   for (const c of Object.values(L.coaches || {})) { const t = at[c.id]; add({ kind: 'Coaches', name: c.name, more: `${t?.school || ''} coach`, sub: t ? `Head coach, ${t.school}` : 'Available', href: `#/coach/${encodeURIComponent(c.id)}`, icon: t ? logoImg(t, 26) : '', rank: t ? 1 : 0 }); }
+  for (const t of Object.values(now)) for (const [k, w] of [['p', 'Pitching coach'], ['h', 'Hitting coach']]) { const x = t.aides?.[k]; if (x) add({ kind: 'Coaches', name: x.name, more: `${t.school} assistant ${w}`, sub: `${w}, ${t.school}`, href: teamHref(t.school), icon: logoImg(t, 24), rank: 0 }); }
   const had = new Set();
   for (const y of years) { const s = L.seasons[y]; for (const [school, ros] of Object.entries(s.rosters || {})) for (const p of ros.players) {
     if (had.has(p.id)) continue; had.add(p.id);
