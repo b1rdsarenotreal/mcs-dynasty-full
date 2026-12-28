@@ -1,20 +1,20 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261228025913';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261228025913';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261228025913';
-import { ovr } from './sim.js?v=20261228025913';
-import { simGames, addGame, weekName } from './league.js?v=20261228025913';
-import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261228025913';
-import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261228025913';
-import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228025913';
-import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261228025913';
-import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261228025913';
-import { fmtPct, hashStr } from './util.js?v=20261228025913';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261228025913';
-import { byFirstPitch, gameDate, zoneText } from './times.js?v=20261228025913';
-import { baseMark } from './boxscore.js?v=20261228025913';
-import { wsAwardsSection } from './views-awards.js?v=20261228025913';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confLogoUrl, confHref, confColor, confInfo, gameCard, gameBoard, bindGameCards, teamBlock, teamBg, seriesStatus, favorite, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, plateBadge, wsShort } from './ui.js?v=20261228081344';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261228081344';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261228081344';
+import { ovr } from './sim.js?v=20261228081344';
+import { simGames, addGame, weekName } from './league.js?v=20261228081344';
+import { CONF_FORMATS, confFormatName, confKind, isCustomFormat, customPlan, customBracketOf } from './postseason.js?v=20261228081344';
+import { poolStandings, DAYS as CB_DAYS, condState as cbCondState } from './custom-bracket.js?v=20261228081344';
+import { wsLogo, hasWsLogo } from './ws-logo.js?v=20261228081344';
+import { COMMITTEE_TIERS, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, playInCount, playInTeams, wsTeams, formatSummary, shownSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, gameVenue, pods, nodeTeams, nodeNeeded, allEvents, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, placeTeam, fillField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261228081344';
+import { resumes, comparePanel, committeeSays, sideBySide } from './compare.js?v=20261228081344';
+import { fmtPct, hashStr } from './util.js?v=20261228081344';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261228081344';
+import { byFirstPitch, gameDate, zoneText } from './times.js?v=20261228081344';
+import { baseMark } from './boxscore.js?v=20261228081344';
+import { wsAwardsSection } from './views-awards.js?v=20261228081344';
 
 // " at Easton Stadium, Los Angeles, Calif." for a host school with a home field.
 const atField = (s, school) => { const t = s.teams[school]; const f = [t?.stadium, t?.city].filter(Boolean).join(', '); return f ? ` at ${esc(f)}` : ''; };
@@ -183,6 +183,13 @@ function infield(days, picked, { count, left, leftNote }) {
     <div class="if-left"><b>${left}</b><span>${leftNote}</span></div>${unused.join('')}${stops.join('')}</div>`;
 }
 
+// Cards or the list: this device's choice, kept for next time.
+const VIEW_KEY = 'mcs-dynasty-full-schedule-view';
+let schedView = 'cards';
+try { if (localStorage.getItem(VIEW_KEY) === 'list') schedView = 'list'; } catch { /* no storage */ }
+const VIEW_ICON = { cards: '<path d="M9 1 17 9 9 17 1 9Z"/>', list: '<path d="M2 4H16M2 9H16M2 14H16"/>' };
+const viewSwitch = () => `<div class="vsw" role="group" aria-label="How to show the games">${[['cards', 'Cards'], ['list', 'List']].map(([v, l]) => `<button type="button" data-view="${v}" aria-pressed="${schedView === v}"><svg viewBox="0 0 18 18" aria-hidden="true">${VIEW_ICON[v]}</svg>${l}</button>`).join('')}</div>`;
+
 export function renderSchedule() {
   const s = S();
   const weeks = weeksOf(s);
@@ -270,8 +277,8 @@ export function renderSchedule() {
     </section>
     ${filterBar}
     ${tourneyStandings(s, games)}
-    ${ui.day ? `<div class="day-row"><h2 class="day-head">${dayName}${today.games[0] ? `, ${gameDate(s, today.games[0])}` : ''} <span class="muted small">${filtering ? `${shown.length} of ${today.games.length} games` : `${today.games.length + today.wait} game${today.games.length + today.wait === 1 ? '' : 's'}`}${today.games[0] ? ` · times in your time zone (${esc(zoneText(s, today.games[0]))})` : ''}</span></h2>${nextBase}</div>` : ''}
-    ${shown.length ? `<div class="games">${shown.map(gameCard).join('')}</div>` : `<div class="empty">${empty}</div>`}
+    ${ui.day ? `<div class="day-row"><h2 class="day-head">${dayName}${today.games[0] ? `, ${gameDate(s, today.games[0])}` : ''} <span class="muted small">${filtering ? `${shown.length} of ${today.games.length} games` : `${today.games.length + today.wait} game${today.games.length + today.wait === 1 ? '' : 's'}`}${today.games[0] ? ` · times in your time zone (${esc(zoneText(s, today.games[0]))})` : ''}</span></h2><div class="day-side">${nextBase}${viewSwitch()}</div></div>` : ''}
+    ${shown.length ? (schedView === 'list' ? gameBoard(shown) : `<div class="games">${shown.map(gameCard).join('')}</div>`) : `<div class="empty">${empty}</div>`}
     ${nextBase && shown.length > 3 ? `<div class="nx-end">${nextBase}</div>` : ''}
     <p class="small muted" style="margin-top:16px">Pick a day on the diamond. Click a game to enter its line score by inning or simulate it. Percentages are pre-game win chances from the teams' OFF, PIT and DEF ratings and the day's starting pitchers (Friday aces, Saturday and Sunday starters, midweek arms). Rotation order and starters can be changed in the game editor. Records show the conference record in parentheses.</p>`;
   $$('[data-week]').forEach(b => (b.onclick = () => { ui.week = Number(b.dataset.week); ui.day = null; renderSchedule(); }));
@@ -280,6 +287,10 @@ export function renderSchedule() {
     if (go.href) { location.hash = go.href; return; }
     if (go.week) { ui.week = go.week; ui.day = null; } else ui.day = go.day;
     renderSchedule(); window.scrollTo(0, 0);
+  }));
+  $$('[data-view]').forEach(b => (b.onclick = () => {
+    schedView = b.dataset.view; try { localStorage.setItem(VIEW_KEY, schedView); } catch { /* no storage */ }
+    renderSchedule(); $(`[data-view="${schedView}"]`)?.focus({ preventScroll: true });
   }));
   $$('[data-sf]').forEach(b => (b.onclick = () => { ui.schedFilter = b.dataset.sf; renderSchedule(); }));
   const tsd = $('details.tstand'); if (tsd) tsd.ontoggle = () => { ui.tstandOpen = tsd.open; };

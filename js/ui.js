@@ -1,20 +1,20 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261228025913';
-import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228025913';
-import { LOGO_ALIASES } from './data.js?v=20261228025913';
-import { ovr, winProbability } from './sim.js?v=20261228025913';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228025913';
-import { latestPoll, pollRankMap } from './polls.js?v=20261228025913';
-import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228025913';
-import { wsLogo } from './ws-logo.js?v=20261228025913';
-import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228025913';
-import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228025913';
-import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228025913';
-import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228025913';
-import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228025913';
-import { esc, hexCode } from './util.js?v=20261228025913';
+import { saveLeague } from './store.js?v=20261228081344';
+import { logoFor, confLogoFor, ncaaLogoFor } from './logos.js?v=20261228081344';
+import { LOGO_ALIASES } from './data.js?v=20261228081344';
+import { ovr, winProbability } from './sim.js?v=20261228081344';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261228081344';
+import { latestPoll, pollRankMap } from './polls.js?v=20261228081344';
+import { afterChange, syncRecruits, applyResult, clearResult, simResult, deleteGame, weekName, lineResult } from './league.js?v=20261228081344';
+import { wsLogo } from './ws-logo.js?v=20261228081344';
+import { regWeeksOf, shownSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261228081344';
+import { isPitcher, isTwoWay, sideRatings, overall, batOvr } from './roster.js?v=20261228081344';
+import { MAX_PER_DAY, DAY_ORDER } from './schedule.js?v=20261228081344';
+import { timeText, inputTime, setFirstPitch, gameDate } from './times.js?v=20261228081344';
+import { playerBox, boxOverview, decisionLine, baseMark } from './boxscore.js?v=20261228081344';
+import { esc, hexCode } from './util.js?v=20261228081344';
 
 export { esc };
 export const ctx = { league: null, render: () => {} };
@@ -137,7 +137,7 @@ export function plateBadge({ head, mid, year, headBg = 'var(--ws-head)', chipBg 
     + (logo ? `<g class="plate-logo"><rect x="24" y="52" width="122" height="50" fill="#fff"/><image href="${esc(logo)}" x="34" y="53" width="102" height="48" preserveAspectRatio="xMidYMid meet" onerror="this.parentNode.remove()"/></g>` : '')
     + `<rect x="34" y="104" width="102" height="36" rx="18" fill="${esc(chipBg)}"/><text x="85" y="131" text-anchor="middle" font-size="25" fill="${esc(ink)}">${esc(year)}</text></svg>`;
 }
-export { wsShort } from './util.js?v=20261228025913';
+export { wsShort } from './util.js?v=20261228081344';
 export function confInfo(c) { return ctx.league.conferences[c] || { abbr: initials(c), color: '#555555' }; }
 export function confColor(c) { return confInfo(c).color || '#555555'; }
 export const confLogoUrl = c => confLogoFor(c, confInfo(c));
@@ -301,6 +301,40 @@ export function gameCard(g) {
     <div class="ga-foot"><span class="gd-info">${tag ? `<span class="ga-tag">${tag}</span>` : ''}${decs ? `<span class="gd-decs">${decs}</span>` : `<span class="ga-where">${time ? `<b class="ga-time">${esc(time)}</b>` : ''}${time && where ? ' · ' : ''}${esc(where)}</span>`}</span>${action}</div></div>`;
 }
 
+// The same day as a list (the owner's pick, 17C): one ballpark scoreboard, every game inning by
+// inning. Innings with runs are diamonds in the team's color. Without room for that it's teams, runs,
+// hits and errors, with the time and the series on a line above.
+export function gameBoard(games) {
+  const s = S(), n = Math.max(7, ...games.filter(isFinal).map(g => Math.max(g.homeLine.length, g.awayLine.length)));
+  const inn = Array.from({ length: n }, (_, i) => i);
+  return `<div class="lb"><div class="lb-board" style="--n:${n};--iw:${n <= 9 ? 34 : n <= 12 ? 28 : 23}px">
+    <div class="lb-head" aria-hidden="true"><span class="lb-when"></span><span></span>${inn.map(i => `<span class="lb-i">${i + 1}</span>`).join('')}<span class="lb-gap"></span><b>R</b><span>H</span><span>E</span></div>
+    <ul>${games.map(g => boardRow(s, g, n)).join('')}</ul></div></div>`;
+}
+function boardRow(s, g, n) {
+  const fin = isFinal(g), w = fin ? winnerOf(g) : null, conf = gameConf(s, g), fav = fin ? null : favorite(s, g), ready = s.teams[g.home] && s.teams[g.away];
+  const ranks = fin ? cache.ranksAt(g.week) : cache.ranks(), played = fin ? Math.max(g.homeLine.length, g.awayLine.length) : 7;
+  const time = fin ? '' : timeText(s, g), when = fin ? `Final${played !== 7 ? `/${played}` : ''}` : esc(time), tag = gameTag(g, true), where = esc(venueText(s, g));
+  const cell = (arr, i, t) => { if (!fin) return i < 7 ? '<svg class="lb-o" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 11 6 6 11 1 6Z"/></svg>' : ''; if (i >= arr.length) return ''; const v = arr[i];
+    return v > 0 ? `<span class="lb-run">${baseMark(teamBg(t), '#fff')}<b style="color:${esc(readableOn(teamBg(t)))}">${v}</b></span>` : v === null ? 'X' : v; };
+  const line = (k, t, arr, R, H, E) => {
+    const seed = seedOf(g, t), poll = showsRank(g.type) ? ranks[t] : null, href = t ? teamHref(t) : '#', c = `lb-${k}${fin && w !== t ? ' lb-lost' : ''}`;
+    return `<span class="lb-team ${c}"><a class="ga-logo" href="${href}" title="${esc(t || '')}" tabindex="-1">${logoImg(teamInfo(t), 22)}</a><span class="lb-name">${poll ? `<span class="ga-rk" title="Poll ranking">${poll}</span>` : ''}${seed ? `<span class="lb-seed" title="Seed">(${seed})</span> ` : ''}<a class="team-link" href="${href}">${esc(t || 'TBD')}</a>${t ? ` <small title="Record (conference record)">${recordAt(t, g, true).replace(/ (\(.*\))$/, ' <span class="lb-cr">$1</span>')}</small>` : ''}</span></span>
+      ${Array.from({ length: n }, (_, i) => `<span class="lb-i ${c}">${cell(arr, i, t)}</span>`).join('')}<span class="lb-gap ${c}"></span><b class="lb-r ${c}">${fin ? R : ''}</b><span class="lb-x ${c}">${fin ? H ?? '' : ''}</span><span class="lb-x ${c}">${fin ? E ?? '' : ''}</span>`;
+  };
+  const pc = fav ? Math.round(fav.home * 100) : 0, ev = g.type === 'regional' || g.type === 'super';
+  const mark = !fin ? `<span class="lb-mark lb-dia"${fav ? ` title="Win chance: ${esc(g.away)} ${100 - pc}%, ${esc(g.home)} ${pc}%"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>${oddsLine(g, fav, null)}</svg><b>${fav ? fav.pct : 'vs'}</b></span>`
+    : conf ? `<a class="lb-mark lb-tile" href="${confHref(conf)}" title="${esc(conf)}" tabindex="-1">${confLogo(conf, 28)}</a>`
+      : g.type === 'mcws' ? `<span class="lb-mark">${wsLogo(s, { size: 40, on: 'sticker', label: false })}</span>`
+        : ev ? `<span class="lb-mark lb-tile lb-ncaa"><img src="${esc(ncaaLogoFor(ctx.league))}" alt="NCAA" onerror="this.parentNode.classList.add('none')"></span>` : '<span class="lb-mark"></span>';
+  const abbr = conf ? esc(confInfo(conf).abbr || conf) : '';
+  return `<li class="lb-row${fin ? '' : ' lb-up'}" data-game="${g.id}" tabindex="0">
+    <span class="lb-when">${when}</span>
+    ${mark}<span class="lb-info"><b class="lb-t2">${when}</b><span class="lb-tag">${tag}</span><span class="lb-sub">${fin ? decisionLine(s, g) : [abbr, where].filter(Boolean).join(' · ')}</span>${abbr ? `<b class="lb-conf">${abbr}</b>` : ''}</span>
+    <span class="lb-act">${fin ? '<span class="ga-link">Box score ›</span>' : ready ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this game and save the result">🎲 Sim</button>` : ''}</span>
+    ${line('a', g.away, g.awayLine, g.awayR, g.awayH, g.awayE)}${line('h', g.home, g.homeLine, g.homeR, g.homeH, g.homeE)}</li>`;
+}
+
 // The read-only box score for a played game; "Edit score" opens the editor.
 function boxScore(g) {
   const s = S();
@@ -383,7 +417,7 @@ export function bindGameCards(root = app) {
     toast(resultText(g));
     changed();
   }));
-  $$('.game[data-game], .bgame[data-game]', root).forEach(el => {
+  $$('.game[data-game], .bgame[data-game], .lb-row[data-game]', root).forEach(el => {
     el.onclick = e => { if (!e.target.closest('a, button')) openGame(Number(el.dataset.game)); };
     el.onkeydown = e => { if (e.key === 'Enter') openGame(Number(el.dataset.game)); };
   });

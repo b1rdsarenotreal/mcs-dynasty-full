@@ -78,6 +78,17 @@ try:
         assert "(" in pg.locator(".conf-game .gd-rec").first.inner_text() and "." not in pg.locator(".gd-rec").first.inner_text()
         pg.goto(url + "#/schedule"); pg.click("[data-week='2']"); pg.wait_for_timeout(200)
         assert pg.locator(".game", has_text="Desert Invitational").count() >= 8; pg.screenshot(path=f"{OUT}/18-showcase-week.png")
+        # Cards or the list: the same games in the same order, and the choice is kept.
+        cards = pg.eval_on_selector_all(".games .game", "l => l.map(e => e.dataset.game)"); pg.click("[data-view=list]"); pg.wait_for_selector(".lb-row")
+        assert pg.eval_on_selector_all(".lb-row", "l => l.map(e => e.dataset.game)") == cards and pg.locator(".games .game").count() == 0 and pg.locator("[data-view=list][aria-pressed=true]").count() == 1
+        first = pg.locator(".lb-row.lb-up").first; gid = first.get_attribute("data-game"); first.locator("[data-simgame]").click(); pg.wait_for_timeout(500); row = pg.locator(f".lb-row[data-game='{gid}']")
+        assert "Final" in row.inner_text() and int(row.locator(".lb-r").nth(0).inner_text()) == sum(int(x) for x in row.locator(".lb-i.lb-a").all_inner_texts() if x.strip().isdigit()), "innings add up to the runs"
+        for w in (1400, 1120, 820, 390):
+            pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(120); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"list fits at {w}"
+        pg.set_viewport_size({"width": int(os.environ.get("VW", "1400")), "height": 1000}); row.locator(".lb-tag").click(); pg.wait_for_selector("dialog[open] .bx"); pg.click("#bx-clear"); pg.wait_for_timeout(500)
+        if pg.locator("dialog[open]").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        pg.wait_for_timeout(600); pg.reload(); pg.wait_for_selector(".lb-row"); assert pg.locator(".lb-row").count() == len(cards), "still the list after a reload"
+        pg.click("[data-view=cards]"); pg.wait_for_selector(".games .game")
         # First pitch: on every card, earliest first, and it can be changed without a score.
         assert pg.locator(".game .ga-time").count() == pg.locator(".game.upcoming").count() > 0 and "times in your time zone" in pg.inner_text(".day-head")
         mins = pg.evaluate("[...document.querySelectorAll('.ga-time')].map(e => { const [, h, m, x] = e.textContent.match(/(\\d+):(\\d+) ([AP])M/); return (h % 12 + (x === 'P' ? 12 : 0)) * 60 + +m; })"); assert mins == sorted(mins), mins
