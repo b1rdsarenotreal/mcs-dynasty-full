@@ -149,6 +149,8 @@ for (const id of tids) {
     const season = { year: 2016 + i % 9, teams: s.teams, settings: s.settings, games: [], nextId: 1, post: {} }, games = season.games = generateSchedule(season, i * 977), meet = {}, day = {}, ev = {};
     for (const g of games) { const k = [g.home, g.away].sort().join('|'); meet[k] = (meet[k] || 0) + 1; for (const t of [g.home, g.away]) (day[`${t}|${g.week}|${g.day}`] ||= []).push(g); if (g.tourney && !g.showcase) (ev[g.tourney] ||= []).push(g); }
     assert.ok(Math.max(...Object.values(meet)) <= 5, 'five meetings at the most');
+    // While there are early tournaments every team has a full weekend: a tournament or a series, never one Thursday game.
+    for (let w = 1; w <= (s.settings.tourneyWeeks ?? 3); w++) for (const t of Object.keys(s.teams)) assert.ok(games.filter(g => g.week === w && !g.midweek && (g.home === t || g.away === t)).length >= 3, `${t} has no weekend in week ${w}`);
     for (const [k, l] of Object.entries(day)) { assert.ok(l.length <= 2, `${k}: ${l.length} games`); if (l.length === 2) assert.ok(Math.abs(firstPitch(season, l[0]) - firstPitch(season, l[1])) >= 2 * 3600000, `${k}: time between games`); }
     for (const l of Object.values(ev)) {
       const n = {}, m = {}, d = {}; for (const g of l) { for (const t of [g.home, g.away]) n[t] = (n[t] || 0) + 1; const k = [g.home, g.away].sort().join('|'); m[k] = (m[k] || 0) + 1; (d[g.day] ||= []).push(g); }

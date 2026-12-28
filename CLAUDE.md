@@ -247,6 +247,7 @@ still plays one or two early tournaments and 42-49 games.
 - **Nobody plays more than two games in a day, under any circumstances**: `MAX_PER_DAY` in the score editor, `campusGames`, `mergeLoneDays`, and `validate` in the bracket builder, which plays a bracket out 60 times to check.
 - Two teams meet at most 5 times in a regular season (`MAX_MEETINGS`, `room` in `generateSchedule`). None went over in 120 schedules.
 - Tournaments at a school (`CAMPUS`, `campusGames`): 3-5 teams, 4-6 games each and not the same number for everyone (they're only a way to get games in, not about a winner), two meetings, 4 games a day on the one field, no last game at night and first the next morning. Neutral-site tournaments have several fields and don't follow these.
+- **No lone Thursday game while there are early tournaments** (he caught Pittsburgh with one in week 1): `tourneyWeek` leaves an even number of teams for the series, and an `idle` team joins an event or makes one of three. Later in the season a bye can still be one Thursday game. `clash` keeps two teams out of the same event if they'd go over five meetings.
 - `js/times.js`: a game's first pitch is worked out from the ballpark's time zone, the day and what else is on that field, never saved, so old seasons have them too. `g.start` is only for a time he set. Shown in the device's time zone. Changing the odds or a hash key there moves every season's times.
 
 ## Starting a season over (December 2026)

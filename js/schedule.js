@@ -21,9 +21,9 @@
 // teams that played fewer weekend games getting a few more so season totals
 // stay close together.
 
-import { isIndependent } from './standings.js?v=20261228101246';
-import { cityPoint, miles } from './geo.js?v=20261228101246';
-import { rng, shuffle, hashStr } from './util.js?v=20261228101246';
+import { isIndependent } from './standings.js?v=20261228103436';
+import { cityPoint, miles } from './geo.js?v=20261228103436';
+import { rng, shuffle, hashStr } from './util.js?v=20261228103436';
 
 export const DEFAULT_REG_WEEKS = 12;
 export const DEFAULT_MIDWEEK_START = 4;
@@ -274,8 +274,8 @@ const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const rival = (teams, a, b) => teams[a].conference === teams[b].conference && !isIndependent(teams[a].conference);
 
 // `k` rounds in which every team plays once, never a conference rival or the
-// same team twice. Otherwise a random draw, not by ratings.
-function showcaseRounds(teams, list, k, met, r) {
+// same team twice, or a pair that's `full` (no meetings left). Otherwise a random draw, not by ratings.
+function showcaseRounds(teams, list, k, met, r, full = () => false) {
   for (let attempt = 0; attempt < 60; attempt++) {
     const seen = new Set(), rounds = [];
     while (rounds.length < k) {
@@ -284,7 +284,7 @@ function showcaseRounds(teams, list, k, met, r) {
       const solve = () => {
         if (!left.size) return true;
         if (++steps > 400) return false;
-        const open = a => [...left].filter(b => b !== a && !rival(teams, a, b) && !seen.has(key(a, b)));
+        const open = a => [...left].filter(b => b !== a && !rival(teams, a, b) && !seen.has(key(a, b)) && !full(a, b));
         let a = null, opts = null;
         for (const x of left) { const o = open(x); if (!opts || o.length < opts.length) { a = x; opts = o; } }
         for (const b of opts.sort((x, y) => c(a, x) - c(a, y))) {
@@ -435,7 +435,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
           const n = {}; field = [];
           for (const t of pool) { const c = teams[t].conference; if (field.length < size && (isIndependent(c) || (n[c] || 0) < cap)) { field.push(t); n[c] = (n[c] || 0) + 1; } }
           if (field.length < size) continue;
-          for (let g = k; g >= 4 && !rounds; g--) rounds = showcaseRounds(teams, field, g, metSeries, r);
+          for (let g = k; g >= 4 && !rounds; g--) rounds = showcaseRounds(teams, field, g, metSeries, r, (a, b) => room(a, b) < 1);
         }
       }
       if (!rounds) continue;
@@ -455,8 +455,11 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     }
     return gone;
   };
+  // Two teams that can't be in the same tournament: conference rivals, or too few meetings left.
+  const clash = (a, b) => rival(teams, a, b) || room(a, b) < CAMPUS.meetings;
   const tourneyWeek = (week, free) => {
     if (week > TW) return [];
+    const [least, most] = CAMPUS.teams;
     const left = TW - week + 1;
     const want = n => tCount[n] < (second.has(n) ? 2 : 1);
     // Teams that still need a first tournament and are running out of weeks go first.
@@ -480,7 +483,7 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
     const used = new Set();
     const pickFrom = (ev, size) => {
       while (ev.length < size) {
-        const open = cands.filter(n => !used.has(n) && !ev.some(x => rival(teams, x, n)));
+        const open = cands.filter(n => !used.has(n) && !ev.some(x => clash(x, n)));
         if (!open.length) return;
         const demand = {};
         for (const n of names) if (want(n)) demand[teams[n].conference] = (demand[teams[n].conference] || 0) + (tCount[n] === 0 ? 3 : 1);
@@ -489,17 +492,29 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
         ev.push(n); used.add(n);
       }
     };
-    const [least, most] = CAMPUS.teams;
     for (let e = 0; e < E; e++) { const ev = [], x = r(); pickFrom(ev, x < 0.2 ? 3 : x < 0.65 ? 4 : 5); if (ev.length < least) { ev.forEach(n => used.delete(n)); break; } events.push(ev); }
     // Anyone who has to play this week and was left out joins an event with room, or gets one of his own.
     for (const n of must) if (!used.has(n)) {
-      const ev = events.find(l => l.length < most && !l.some(x => rival(teams, x, n)));
+      const ev = events.find(l => l.length < most && !l.some(x => clash(x, n)));
       if (ev) { ev.push(n); used.add(n); continue; }
       const own = [n]; used.add(n); pickFrom(own, 4);
       if (own.length < least) own.forEach(t => used.delete(t)); else events.push(own);
     }
-    const out = events;
-    for (const ev of out) {
+    // Everyone else plays a weekend series, so an even number has to be left. An odd team
+    // out joins a tournament with room; if they're all full, one lets a team go.
+    if (events.length && (free.length - used.size) % 2) {
+      const open = free.filter(n => !used.has(n) && tCount[n] < 2).sort((a, b) => tCount[a] - tCount[b] || remaining(a) - remaining(b));
+      let done = false;
+      for (const n of open) { const ev = events.filter(l => l.length < most && !l.some(x => clash(x, n))).sort((a, b) => a.length - b.length)[0]; if (ev) { ev.push(n); used.add(n); done = true; break; } }
+      if (!done) for (const ev of events) if (ev.length > least) {
+        const n = ev.filter(x => !must.includes(x)).sort((a, b) => tCount[b] - tCount[a] || remaining(b) - remaining(a))[0];
+        if (n) { ev.splice(ev.indexOf(n), 1); used.delete(n); break; }
+      }
+    }
+    return events;
+  };
+  const playTourneys = (week, events) => {
+    for (const ev of events) {
       const host = [...ev].sort((a, b) => homeCount[a] - homeCount[b] || (r() - 0.5))[0];
       const id = `${season.year}-t${tNo++}`;
       const name = `${host} ${TOURNEY_NAMES[hashStr(`${season.year}|${host}|${week}`) % TOURNEY_NAMES.length]}`;
@@ -517,7 +532,6 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       ev.forEach((a, i) => ev.slice(i + 1).forEach(b => { if (meets.get(key(a, b))) metSeries.add(key(a, b)); }));
       for (const n of ev) tCount[n]++;
     }
-    return out.flat();
   };
 
   // ---- weekends ----
@@ -533,9 +547,29 @@ export function generateSchedule(season, seed = hashStr(String(season.year)), pr
       addSeries(week, h, aw, true); busy.add(a); busy.add(b);
     }
     const away = showcaseWeek(week, names.filter(n => !busy.has(n)));
-    const inTourney = new Set([...away, ...tourneyWeek(week, names.filter(n => !busy.has(n) && !away.has(n)))]);
+    const events = tourneyWeek(week, names.filter(n => !busy.has(n) && !away.has(n)));
+    const inTourney = new Set([...away, ...events.flat()]);
     const free = names.filter(n => !busy.has(n) && !inTourney.has(n));
-    const { pairs, idle } = nearPairs(free, teams, metSeries, r, played, satWeekend, (a, b) => roadTrip(a, b) + (room(a, b) < 3 ? OVER : 0), { jitter: WEEKEND_JITTER, max: week >= confStart ? BYE_MILES : Infinity });
+    let { pairs, idle } = nearPairs(free, teams, metSeries, r, played, satWeekend, (a, b) => roadTrip(a, b) + (room(a, b) < 3 ? OVER : 0), { jitter: WEEKEND_JITTER, max: week >= confStart ? BYE_MILES : Infinity });
+    // While there are early tournaments nobody sits out a weekend (the owner caught Pittsburgh
+    // with one Thursday game in week 1): a team without a series joins a tournament with
+    // room, or it and the nearest two teams about to play each other make one of three.
+    // If neither works, it takes the place of a team in a series that can join one.
+    if (week <= TW) for (const a of [...idle]) {
+      const spot = t => (tCount[t] >= 2 ? null : events.filter(l => l.length < CAMPUS.teams[1] && !l.some(x => clash(x, t))).sort((x, y) => x.length - y.length)[0]);
+      const far = ([x, y]) => roadTrip(a, x) + roadTrip(a, y), near = [...pairs].sort((x, y) => far(x) - far(y));
+      const ev = spot(a), trio = !ev && tCount[a] < 2 && near.find(p => p.every(x => tCount[x] < 2 && !clash(x, a)));
+      if (ev) ev.push(a);
+      else if (trio) { pairs = pairs.filter(p => p !== trio); events.push([a, ...trio]); trio.forEach(x => inTourney.add(x)); }
+      else {
+        const swap = near.flatMap(p => [p, [p[1], p[0]]].map(([out, stays]) => ({ p, out, stays }))).find(({ out, stays }) => spot(out) && !rival(teams, a, stays) && room(a, stays) >= 3);
+        if (!swap) continue;
+        spot(swap.out).push(swap.out); inTourney.add(swap.out); pairs = pairs.map(p => (p === swap.p ? [a, swap.stays] : p));
+      }
+      if (ev || trio) inTourney.add(a);
+      idle = idle.filter(x => x !== a);
+    }
+    playTourneys(week, events);
     for (const [a, b] of pairs) { const [h, aw] = orient(a, b); addSeries(week, h, aw, false); }
     // A team without a weekend series (a conference bye with nobody else free,
     // or the odd team out) plays a Thursday game, but only a short trip: a

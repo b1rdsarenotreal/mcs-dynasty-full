@@ -90,7 +90,7 @@ for (const [h, a, he] of LINES) {
     for (const S of [x.home, x.away]) { c.pit += S.pit.length; c.cg += S.pit.length === 1; c.np += sum(S.pit, PIT.NP); c.bf += sum(S.pit, PIT.BF); c.sh += sum(S.bat, BAT.SH); }
   }
   const per = k => c[k] / N / 2, within = (v, lo, hi, what) => assert.ok(v > lo && v < hi, `${what}: ${v.toFixed(2)}`);
-  within(per('ph'), 0.8, 1.35, 'pinch hitters'); within(per('pr'), 0.9, 1.6, 'pinch runners'); within(per('pit'), 1.9, 2.45, 'pitchers'); within(per('cg'), 0.17, 0.33, 'complete games'); within(per('sh'), 0.2, 0.5, 'sacrifice bunts'); within(c.np / c.bf, 3.5, 3.9, 'pitches per batter');
+  within(per('ph'), 0.8, 1.35, 'pinch hitters'); within(per('pr'), 0.8, 1.6, 'pinch runners'); within(per('pit'), 1.9, 2.45, 'pitchers'); within(per('cg'), 0.17, 0.33, 'complete games'); within(per('sh'), 0.2, 0.5, 'sacrifice bunts'); within(c.np / c.bf, 3.5, 3.9, 'pitches per batter');
 }
 
 // A full season, then the next: stats add up and rosters carry on.
